@@ -87,7 +87,7 @@ Pure functions: inputs are plain data (entries, events, settings, `now`, tz), ou
 
 ## 6. The shift snapshot (`GET /api/snapshot`)
 
-Durations are integer **seconds**; instants are ISO 8601 with offset; dates are `YYYY-MM-DD`. A project reference is `{"id","name","colour","glyph"}` or null. Themes format everything; the backend sends no preformatted strings except `error`.
+Durations are integer **seconds**; instants are ISO 8601 with offset; dates are `YYYY-MM-DD`. A project reference is `{"id","name","colour","glyph"}` or null. A task reference is `{"id","name"}` or null; in `entries[]` and `timer` it also carries its project's `colour` and `glyph`. Themes format everything; the backend sends no preformatted strings except `error`.
 
 ```json
 {
@@ -189,7 +189,7 @@ No auth (Tailnet is the boundary). Errors use calm-server's shape `{"error": {"k
 
 ## 11. Demo data (`scripts/seed-demo.py`)
 
-Fills a **local** calm-server (refuses any URL whose host isn't `127.0.0.1` or `localhost`) with the Friday data from `ui-concepts.md` and the mockups, **moved one day earlier because 12 Dec 2026 is a Saturday**: the demo shift is **Fri 11 Dec 2026**, *now* = **2026-12-12T02:48+11:00**, the week is Mon 7 – Sun 13 Dec, Reading was last tracked Tue 8 Dec (the mockup images still say 12/13 Dec; ignore their dates, keep their numbers). Projects: **Fjord Labs** (client Fjord Labs, billable) with task **Invoice export** (estimate 30 h), Calm Suite with task Notes (estimate 20 h), Norwegian, Reading, Admin. projects, a task with an estimate, five weekdays of entries adding up to Mon 7:40, Tue 8:15, Wed 6:05, Thu 8:30, Fri 7:10 (with Friday's exact entries and gaps), Thursday's 9h12 overnight timer, a running timer started 50 min before the chosen *now*, settings with a daily goal of 8 h and a weekly goal of 40 h, and (from Phase 2) the calendar events for the day. The dashboard is then viewed with `DASHBOARD_ALLOW_FAKE_NOW=1` and `?now=2026-12-12T02:48:00+11:00`. Its output must make the Lantern page match `lantern.png`'s numbers.
+Fills a **local** calm-server (refuses any URL whose host isn't `127.0.0.1` or `localhost`) with the Friday data from `ui-concepts.md` and the mockups, **moved one day earlier because 12 Dec 2026 is a Saturday**: the demo shift is **Fri 11 Dec 2026**, *now* = **2026-12-12T02:48+11:00**, the week is Mon 7 – Sun 13 Dec, Reading was last tracked Tue 8 Dec (the mockup images still say 12/13 Dec; ignore their dates, keep their numbers). Projects: **Fjord Labs** (client Fjord Labs, billable) with task **Invoice export** (estimate 30 h), Calm Suite with task Notes (estimate 20 h), Norwegian, Reading, Admin; five weekdays of entries adding up to Mon 7:40, Tue 8:15, Wed 6:05, Thu 8:30, Fri 7:10 (with Friday's exact entries and gaps), Thursday's 9h12 overnight timer, a running timer started 50 min before the chosen *now*, settings with a daily goal of 8 h and a weekly goal of 40 h, and (from Phase 2) the calendar events for the day. The dashboard is then viewed with `DASHBOARD_ALLOW_FAKE_NOW=1` and `?now=2026-12-12T02:48:00+11:00`. Its output must make the Lantern page match `lantern.png`'s numbers.
 
 ## 12. Deploy (Tower)
 
