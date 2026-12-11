@@ -1,0 +1,12 @@
+**/.venv
+**/data
+**/.env
+**/__pycache__
+**/.pytest_cache
+server/tests
+web/node_modules
+web/build
+web/.svelte-kit
+scripts
+deploy
+*.md

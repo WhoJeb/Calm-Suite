@@ -88,3 +88,32 @@ _Avoid_: diary, daily page (in code).
 
 **Position** — A fractional key string (`a0`, `a0V`, …) that orders siblings: blocks under one parent, placements under one page, properties, views, favourites. Moving or inserting changes only that row's position. Ties sort by id.
 _Avoid_: index, order, sort_order (in Notes).
+
+## Dashboard
+
+**Rollover hour** — The local hour a day ends for the dashboard (`R`, default 6). Work at 02:00 belongs to the day before.
+_Avoid_: day start, cutoff, midnight (for the boundary).
+
+**Shift** — A shift day D: from D at R:00 to D+1 at R:00, local time. The **current shift** is the one containing *now*. Entries and events crossing a boundary are clipped to the shift.
+_Avoid_: day (alone), session, workday.
+
+**Active window** — From the earliest start of a tracked entry or timed calendar event in the shift to `min(now, shift end)`. No entries or events means no active window, and so no gaps.
+_Avoid_: working hours, awake time.
+
+**Gap** — A maximal stretch inside the active window covered by no entry (a running entry covers up to now), at least `gap_min_minutes` long (default 15). The sum of gaps is the shift's *untracked* time.
+_Avoid_: idle time, break, hole.
+
+**Flag** — A fact the user should see that isn't a gap. Phase 1 has one kind, `long_timer`: a stopped entry longer than `long_timer_hours`, *held out* of totals, goals and streaks until acknowledged (it still covers its time).
+_Avoid_: warning, alert, error.
+
+**Commitment** — Something the user means to do regularly, e.g. "Reading, 30 min a day": an *actual* side (a Calm Time project) and, from Phase 2, a *plan* side (calendar events whose title starts with a prefix).
+_Avoid_: habit, goal (that's the daily/weekly tracked-hours target), routine.
+
+**Source** — One upstream the dashboard reads: `time`, `calendar`, `notes`, `screen`. Not Calendar sync's *origin*, nor a Calm Time entry's `source` field.
+_Avoid_: panel (a panel draws a source), feed, integration.
+
+**Freshness** — A source's state: `live`, `stale` (showing the cached answer from `as_of`), `unavailable` (failed, nothing cached) or `not_connected` (endpoint missing or switched off).
+_Avoid_: status, health, sync state.
+
+**Shift snapshot** — The one JSON object the backend computes for the current shift (`GET /api/snapshot`) and every theme draws. All derived facts live here; themes only format. See ADR 0002.
+_Avoid_: dashboard data, state, view model.

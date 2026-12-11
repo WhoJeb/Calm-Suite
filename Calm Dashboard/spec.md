@@ -34,7 +34,7 @@ The dashboard talks to calm-server **only over its HTTP API** with its own devic
 
 - **Rollover hour** `R` (default 6): the local hour a day ends. The **shift day** D runs from D at R:00 to D+1 at R:00, local time.
 - **Current shift**: the shift day containing *now*.
-- **Active window**: from the earliest start of a tracked entry or timed calendar event in the shift, to `min(now, shift end)`. No entries or events → no active window → no gaps.
+- **Active window**: from the earliest start of a counted (not held-out, rule §5.5) entry or timed calendar event in the shift, to `min(now, shift end)`. No entries or events → no active window → no gaps.
 - **Gap**: a maximal stretch inside the active window covered by no entry (a running entry covers up to now), at least `gap_min_minutes` long (default 15).
 - **Flag**: a fact the user should see that isn't a gap. Phase 1 has one kind, `long_timer`.
 - **Commitment**: something the user means to do regularly, e.g. "Reading, 30 min a day": an *actual* side (a Calm Time project) and, from Phase 2, a *plan* side (calendar events whose title starts with a prefix).
@@ -72,16 +72,17 @@ One failing source never fails the snapshot. `GET /api/snapshot` returns 200 whe
 
 Pure functions: inputs are plain data (entries, events, settings, `now`, tz), outputs are plain data. All test fixtures pass `now` explicitly.
 
+0. **Running time is measured against the dashboard's own `now`** (which may be faked), never against calm-server's `duration_seconds` or the timer's elapsed, which use the server's real clock.
 1. **Time zone**: the `tz` query parameter from the browser (its `Intl` zone), else the dashboard setting `tz_override`, else Calm Time's `home_timezone`.
 2. **Clipping**: an entry or event crossing a shift boundary is clipped to the shift; only the part inside counts.
 3. **Totals**: `tracked` = clipped seconds of entries in the shift (a running entry counts up to now), excluding held-out entries (rule 5). `billable` and `earnings_cents` scale the server's values by the clipped fraction.
 4. **Gaps**: as defined in §2. `untracked` = sum of gap seconds. Mark the longest gap `longest: true` (earliest wins on a tie). For each gap, list what overlapped it: calendar events (title + seconds) and, when `screen` exists, screen-time apps (name + seconds).
-5. **Long timers**: a *stopped* entry longer than `long_timer_hours` is flagged `long_timer` and **held out** of totals, goals and streaks until acknowledged (`POST /api/flags/{entry_id}/ack`, stored with the entry's `updated_at`; a later edit to the entry clears the acknowledgement). Held-out entries still cover their time (they never create a gap). A *running* entry past the threshold is flagged but still counts.
+5. **Long timers**: a *stopped* entry longer than `long_timer_hours` is flagged `long_timer` and **held out** of totals, goals, streaks, estimates' actuals and the active window's start until acknowledged (`POST /api/flags/{entry_id}/ack`, stored with the entry's `updated_at`; a later edit to the entry clears the acknowledgement). Held-out entries still cover their time (they never create a gap). A *running* entry past the threshold is flagged but still counts.
 6. **After midnight**: tracked seconds between local 00:00 and R:00 inside the shift.
 7. **Week**: weeks start on Calm Time's `week_start`. The week of shift day D contains D. Per day: tracked, goal met, is_today.
 8. **Goals**: daily goal met when shift-day tracked ≥ `daily_goal_minutes`. The weekly goal compares the week's tracked against `weekly_goal_minutes`. **Streak** (like Calm Time): consecutive Monday–Friday shift days meeting the daily goal, walking back from today; weekends neither count nor break it; today counts only once met. `best` = the longest run in the 90-day history.
 9. **Commitments**: for each commitment, `tracked` in its period (day = the current shift day; week = the current week); `streak_days` = consecutive shift days (all seven weekdays) with any tracked time on its project, walking back from today, where today counts only once tracked; `last_tracked_day`. From Phase 2: `planned` = seconds of calendar events in the period whose title starts with `plan_prefix` (case-insensitive); an event in the past with zero tracked commitment time overlapping it is `missed`.
-10. **Estimates**: for projects and tasks with `estimate_minutes`: `actual` = all-time tracked (from Calm Time's summary report, `GET /v1/time/reports/summary?from=2000-01-01&to=today&group_by=project,task`), `ratio` = actual / estimate. List projects first, then tasks, each only if it has an estimate.
+10. **Estimates**: for projects and tasks with `estimate_minutes`: `actual` = all-time tracked (from Calm Time's summary report, `GET /v1/time/reports/summary?from=2000-01-01&to=today&group_by=project,task`) **minus held-out entries** (rule 5), `ratio` = actual / estimate. List projects first, then tasks, each only if it has an estimate.
 11. **Week-by-hour grid** (Phase 4, for Telemetry): `hours[7][24]` = tracked minutes per local clock hour for each day of the week (calendar days, not shift days), 0–60.
 
 ## 6. The shift snapshot (`GET /api/snapshot`)
@@ -91,19 +92,19 @@ Durations are integer **seconds**; instants are ISO 8601 with offset; dates are 
 ```json
 {
   "version": 1,
-  "generated_at": "2026-12-13T02:48:00+11:00",
+  "generated_at": "2026-12-12T02:48:00+11:00",
   "tz": "Australia/Sydney",
   "currency": "AUD",
-  "shift": {"day": "2026-12-12", "start": "…T06:00+11:00", "end": "2026-12-13T06:00:00+11:00",
-            "rollover_hour": 6, "active_start": "2026-12-12T13:30:00+11:00", "left": 11520},
+  "shift": {"day": "2026-12-11", "start": "2026-12-11T06:00:00+11:00", "end": "2026-12-12T06:00:00+11:00",
+            "rollover_hour": 6, "active_start": "2026-12-11T13:30:00+11:00", "left": 11520},
   "sources": {
     "time":     {"state": "live", "as_of": "…", "error": null},
     "calendar": {"state": "live", "as_of": "…", "error": null},
-    "notes":    {"state": "stale", "as_of": "2026-12-13T02:31:00+11:00", "error": "couldn't reach calm-server"},
+    "notes":    {"state": "stale", "as_of": "2026-12-12T02:31:00+11:00", "error": "couldn't reach calm-server"},
     "screen":   {"state": "not_connected", "as_of": null, "error": null}
   },
   "timer": {"entry_id": "…", "description": "Dashboard design read", "project": {…}, "task": null,
-            "billable": false, "start": "2026-12-13T01:58:00+11:00", "elapsed": 3000},
+            "billable": false, "start": "2026-12-12T01:58:00+11:00", "elapsed": 3000},
   "entries": [{"id": "…", "start": "…", "end": "…|null", "running": false, "seconds": 2700,
                "description": "Ch. 7 — modal verbs", "project": {…}, "task": null,
                "billable": false, "earnings_cents": 0, "flag": null}],
@@ -121,9 +122,9 @@ Durations are integer **seconds**; instants are ISO 8601 with offset; dates are 
   "totals": {
     "today": {"tracked": 25800, "untracked": 21480, "billable": 13800, "earnings_cents": 38333,
               "after_midnight": 3000, "goal": 28800, "goal_left": 3000},
-    "week":  {"start": "2026-12-08", "end": "2026-12-14", "tracked": 135600, "goal": 144000,
+    "week":  {"start": "2026-12-07", "end": "2026-12-13", "tracked": 135600, "goal": 144000,
               "goal_left": 8400, "billable": 69000, "earnings_cents": 191667, "after_midnight": 33600,
-              "days": [{"day": "2026-12-08", "weekday": 1, "tracked": 27600, "goal_met": false, "is_today": false}]}
+              "days": [{"day": "2026-12-07", "weekday": 1, "tracked": 27600, "goal_met": false, "is_today": false}]}
   },
   "projects": [{"project": {…}, "client": "Fjord Labs|null", "today": 13800, "week": 69000,
                 "billable_week": 69000, "earnings_week_cents": 191667}],
@@ -131,9 +132,9 @@ Durations are integer **seconds**; instants are ISO 8601 with offset; dates are 
                  "estimate": 108000, "actual": 96000, "ratio": 0.889}],
   "goals": {"daily": {"goal": 28800, "tracked": 25800, "met": false},
             "weekly": {"goal": 144000, "tracked": 135600, "met": false},
-            "streak": {"current": 1, "best": 9, "met_days": ["2026-12-09", "2026-12-11"]}},
+            "streak": {"current": 1, "best": 9, "met_days": ["2026-12-08", "2026-12-10"]}},
   "commitments": [{"id": "…", "name": "Reading", "period": "day|week", "target": 1800,
-                   "tracked": 0, "planned": 1800, "streak_days": 0, "last_tracked_day": "2026-12-09",
+                   "tracked": 0, "planned": 1800, "streak_days": 0, "last_tracked_day": "2026-12-08",
                    "missed_event_ids": ["…"]}],
   "notes": {"items": [{"id": "…", "title": "Fjord Labs — Invoice export spec", "kind": "pinned|recent",
                        "edited_at": "…", "url": "calm-notes://page/…|null"}]},
@@ -187,12 +188,12 @@ No auth (Tailnet is the boundary). Errors use calm-server's shape `{"error": {"k
 
 ## 11. Demo data (`scripts/seed-demo.py`)
 
-Fills a **local** calm-server (refuses any URL whose host isn't `127.0.0.1` or `localhost`) with the Friday data from `ui-concepts.md` and the mockups: projects, a task with an estimate, five weekdays of entries adding up to Mon 7:40, Tue 8:15, Wed 6:05, Thu 8:30, Fri 7:10 (with Friday's exact entries and gaps), Thursday's 9h12 overnight timer, a running timer started 50 min before the chosen *now*, settings with a daily goal of 8 h and a weekly goal of 40 h, and (from Phase 2) the calendar events for the day. The dashboard is then viewed with `DASHBOARD_ALLOW_FAKE_NOW=1` and `?now=2026-12-13T02:48:00+11:00`. Its output must make the Lantern page match `lantern.png`'s numbers.
+Fills a **local** calm-server (refuses any URL whose host isn't `127.0.0.1` or `localhost`) with the Friday data from `ui-concepts.md` and the mockups, **moved one day earlier because 12 Dec 2026 is a Saturday**: the demo shift is **Fri 11 Dec 2026**, *now* = **2026-12-12T02:48+11:00**, the week is Mon 7 – Sun 13 Dec, Reading was last tracked Tue 8 Dec (the mockup images still say 12/13 Dec; ignore their dates, keep their numbers). Projects: **Fjord Labs** (client Fjord Labs, billable) with task **Invoice export** (estimate 30 h), Calm Suite with task Notes (estimate 20 h), Norwegian, Reading, Admin. projects, a task with an estimate, five weekdays of entries adding up to Mon 7:40, Tue 8:15, Wed 6:05, Thu 8:30, Fri 7:10 (with Friday's exact entries and gaps), Thursday's 9h12 overnight timer, a running timer started 50 min before the chosen *now*, settings with a daily goal of 8 h and a weekly goal of 40 h, and (from Phase 2) the calendar events for the day. The dashboard is then viewed with `DASHBOARD_ALLOW_FAKE_NOW=1` and `?now=2026-12-12T02:48:00+11:00`. Its output must make the Lantern page match `lantern.png`'s numbers.
 
 ## 12. Deploy (Tower)
 
 Same pattern as `calm-server/deploy/` (read it first):
-- `deploy/tower.sh` (runs on Tower): builds the image; creates the database `calm_dashboard` and its login in `calm-db` if missing; (re)starts container `calm-dashboard` on the `calm` Docker network with `--restart unless-stopped`, `CALM_SERVER_URL=http://calm-server:8787`, publishing `127.0.0.1:8788`; then `tailscale serve --bg --https=8788 http://127.0.0.1:8788`. Secrets live in `/mnt/user/appdata/calm-dashboard/.env` (chmod 600).
+- `deploy/tower.sh` (runs on Tower): builds the image; creates the database `calm_dashboard` and its login in `calm-db` if missing; (re)starts container `calm-dashboard` on the `calm-net` Docker network with `--restart unless-stopped`, `CALM_SERVER_URL=http://calm-server:8787`, publishing `127.0.0.1:8788`; then `tailscale serve --bg --https=8788 http://127.0.0.1:8788`. Secrets live in `/mnt/user/appdata/calm-dashboard/.env` (chmod 600).
 - `deploy/push-to-tower.sh` (runs on the Mac): copies the source to Tower and runs `tower.sh`, like calm-server's.
 - calm-backup's nightly dump must include the new database (a change in `calm-server/deploy/backup.sh` or `tower.sh`, kept minimal).
 
