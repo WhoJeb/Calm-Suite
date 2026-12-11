@@ -1,0 +1,291 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Calm · Telemetry</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=block">
+<style>
+:root{--bg:#F8F9F7;--rule:#CBD0D3;--rule2:#E3E6E7;--ink:#101214;--ink2:#565D63;--ink3:#8D949A;--acc:#E8501A;--alert:#C2361B;--ok:#2F7A55;--fill:#EDEFEE;
+ --fj:#3D5A99;--cs:#FF5A1F;--no:#2F7A55;--rd:#8A4FB8;--ad:#8A8F94}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--rule);color:var(--ink);font:400 12px/16px 'Geist',system-ui,sans-serif}
+.m{font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums}
+.top{height:30px;background:var(--ink);color:#C9CDD0;display:flex;align-items:center;padding:0 14px;gap:20px;font:500 11.5px 'Geist Mono'}
+.top b{color:#fff;font:600 12.5px 'Geist';letter-spacing:.02em}
+.top b i{font-style:normal;font-weight:400;color:#8D949A}
+.top a{color:#C9CDD0;text-decoration:none}.top a span{color:#6F767C}
+.top .r{margin-left:auto;display:flex;gap:16px}
+.top .r .now{color:#fff}
+.grid{display:grid;gap:1px;grid-template-columns:repeat(12,1fr);grid-template-rows:184px 352px 1fr;height:calc(100% - 52px);padding-top:1px}
+.p{background:var(--bg);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.ph{height:24px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid var(--rule2);font:500 10px 'Geist Mono';letter-spacing:.08em;color:var(--ink2);text-transform:uppercase}
+.ph .src{letter-spacing:.02em;text-transform:none;color:var(--ink3);display:flex;align-items:center;gap:5px}
+.ph .src i{width:6px;height:6px;border-radius:50%;background:var(--ok);display:block}
+.pb{padding:8px 10px;flex:1;position:relative}
+.sb{height:22px;background:var(--bg);display:flex;align-items:center;gap:18px;padding:0 10px;font:11px 'Geist Mono';color:var(--ink2);border-top:1px solid var(--rule)}
+.sb .w{color:var(--alert)}
+.g{display:inline-block;width:8px;height:8px;border-radius:2px;vertical-align:0;margin-right:5px}
+/* now */
+.tm{font:500 50px/52px 'Geist Mono';letter-spacing:-.03em;display:flex;align-items:baseline;gap:6px}
+.tm small{font-size:20px;color:var(--ink3);letter-spacing:0}
+.lbl{font:500 10px 'Geist Mono';letter-spacing:.08em;color:var(--ink3);text-transform:uppercase}
+.run{display:flex;align-items:center;gap:6px;color:var(--acc);font:600 10px 'Geist Mono';letter-spacing:.08em}
+.run i{width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.desc{font:500 15px/19px 'Geist';margin-top:4px}
+.sub{color:var(--ink2);font-size:11.5px}
+.nx{position:absolute;left:10px;right:10px;bottom:8px;border-top:1px solid var(--rule2);padding-top:6px;display:flex;justify-content:space-between;font-size:12px}
+.nx b{font-weight:500}
+/* tables */
+table{border-collapse:collapse;width:100%}
+td,th{padding:0 4px;height:24px;white-space:nowrap;border-bottom:1px solid var(--rule2);font-size:12.5px}
+th{font:500 9.5px 'Geist Mono';letter-spacing:.06em;color:var(--ink3);text-align:left;text-transform:uppercase;height:18px}
+td.n,th.n{text-align:right;font-family:'Geist Mono'}
+td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}
+tr.gap td{color:var(--alert);background:repeating-linear-gradient(135deg,transparent 0 4px,rgba(194,54,27,.07) 4px 5px)}
+tr.gap td.d{color:var(--ink2)}
+tr.runr td{color:var(--acc);font-weight:500}
+tr.tot td{border-bottom:0;border-top:1px solid var(--ink);font-weight:500}
+.over{color:var(--alert);font-weight:500}
+.bul{position:relative;height:8px;background:var(--fill);width:90px;display:inline-block;vertical-align:middle}
+.bul i{position:absolute;left:0;top:1px;bottom:1px;background:var(--ink)}
+.bul em{position:absolute;top:-2px;bottom:-2px;width:1.5px;background:var(--ink)}
+.bul.ov i{background:var(--alert)}
+.spark{display:inline-flex;gap:2px;align-items:flex-end;height:14px;vertical-align:middle}
+.spark i{width:5px;background:var(--ink3);display:block}
+.spark i.f{background:var(--ink)}
+.kv{display:grid;grid-template-columns:1fr auto;row-gap:3px;font-size:12.5px}
+.kv .n{font-family:'Geist Mono';text-align:right}
+.big{font:500 22px/24px 'Geist Mono';letter-spacing:-.02em}
+.big small{font:400 11px 'Geist';color:var(--ink2);letter-spacing:0;margin-left:4px}
+.meter{height:8px;background:var(--fill);position:relative;margin:4px 0 2px}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.dots{display:flex;gap:2px;margin:3px 0 0}
+.dots i{width:7px;height:7px;background:var(--no);display:block}
+.dots i.o{background:var(--fill);outline:1px solid var(--rule2)}
+.wk5{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:3px}
+.wk5 span{font:500 10px/18px 'Geist Mono';text-align:center;border:1px solid var(--rule)}
+.wk5 span.y{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wk5 span.o{border-style:dashed;color:var(--ink2)}
+.wk5 span.f{color:var(--ink3);border-color:var(--rule2)}
+.sec{margin-top:9px;padding-top:7px;border-top:1px solid var(--rule2)}
+.cal td{height:26px}
+.stale .ph{background:repeating-linear-gradient(135deg,#F3EEE4 0 5px,#ECE5D8 5px 6px);color:#7A5A20}
+.stale .ph .src{color:#8A5A10}
+.stale .ph .src i{background:#D08A1E}
+.stale .banner{font:11px/15px 'Geist Mono';color:#7A5A20;border:1px solid #E2D2B0;background:#FBF6EC;padding:4px 6px;margin-bottom:6px}
+.stale ul{list-style:none;margin:0;padding:0;opacity:.62}
+.stale li{height:26px;border-bottom:1px solid var(--rule2);display:flex;justify-content:space-between;align-items:center;font-size:12.5px;white-space:nowrap}
+.stale li span{font:10px 'Geist Mono';color:var(--ink3)}
+.flag{font:600 9px 'Geist Mono';color:#fff;background:var(--alert);padding:1px 4px;letter-spacing:.06em}
+.flagO{font:600 9px 'Geist Mono';color:var(--alert);border:1px solid var(--alert);padding:0 3px;letter-spacing:.06em}
+</style></head><body>
+<div class="top"><b>CALM <i>/ telemetry</i></b><a href="#">Time <span>↗</span></a><a href="#">Calendar <span>↗</span></a><a href="#">Notes <span>↗</span></a>
+ <div class="r"><span>day: FRI 12 DEC · rolls 06:00</span><span class="now">SAT 13 DEC 02:48:07 AEDT</span></div></div>
+<div class="grid">
+ <!-- NOW -->
+ <div class="p" style="grid-column:1/4">
+  <div class="ph">Now<span class="src"><i></i>time · live</span></div>
+  <div class="pb">
+   <div class="run"><i></i>RUNNING · SINCE 01:58</div>
+   <div class="tm m">0:50<small>:07</small></div>
+   <div class="desc">Dashboard design read</div>
+   <div class="sub"><span class="g" style="background:var(--cs)"></span>Calm Suite · non-billable</div>
+   <div class="nx"><span class="lbl" style="line-height:16px">Next</span><span><b class="m">03:30</b> Reading — 30 min</span><span class="m" style="color:var(--acc)">T−42m</span></div>
+  </div>
+ </div>
+ <!-- SHIFT -->
+ <div class="p" style="grid-column:4/13">
+  <div class="ph">Shift · Fri 12 Dec · 13:30 → 06:00<span class="src"><i></i>time 02:48 · cal 02:47 · pixel 02:40</span></div>
+  <div class="pb" style="display:flex;gap:14px;padding-top:6px">
+   <svg id="sh" width="860" height="132" style="flex:none;overflow:visible"></svg>
+   <div class="kv" style="flex:1;align-content:start;padding-left:12px;border-left:1px solid var(--rule2)">
+    <span>Tracked</span><span class="n">7:10</span>
+    <span>Untracked (4 &gt;15m)</span><span class="n" style="color:var(--alert)">5:58</span>
+    <span>Longest gap</span><span class="n" style="color:var(--alert)">2:03</span>
+    <span>Billable</span><span class="n">3:50</span>
+    <span>Billable A$</span><span class="n">383</span>
+    <span>Goal left</span><span class="n">0:50</span>
+    <span>Shift left</span><span class="n">3:12</span>
+   </div>
+  </div>
+ </div>
+ <!-- LOG -->
+ <div class="p" style="grid-column:1/5">
+  <div class="ph">Today · entries + gaps<span class="src"><i></i>time</span></div>
+  <div class="pb">
+   <table>
+    <tr><th>Span</th><th>Project</th><th>Description</th><th class="n">$</th><th class="n">Dur</th></tr>
+    <tr><td class="m">13:40–14:25</td><td><span class="g" style="background:var(--no)"></span>Norwegian</td><td>Ch. 7 — modal verbs</td><td class="n"></td><td class="n">0:45</td></tr>
+    <tr class="gap"><td class="m">14:25–15:00</td><td>untracked</td><td></td><td class="n"></td><td class="n">0:35</td></tr>
+    <tr><td class="m">15:00–17:20</td><td><span class="g" style="background:var(--fj)"></span>Fjord Labs</td><td>Invoice export endpoint</td><td class="n">233</td><td class="n">2:20</td></tr>
+    <tr class="gap"><td class="m">17:20–19:05</td><td>untracked</td><td class="d">Pachinko 19:00 not tracked</td><td class="n"></td><td class="n">1:45</td></tr>
+    <tr><td class="m">19:05–20:35</td><td><span class="g" style="background:var(--fj)"></span>Fjord Labs</td><td>Code review + deploy</td><td class="n">150</td><td class="n">1:30</td></tr>
+    <tr class="gap"><td class="m">20:35–22:10</td><td>untracked</td><td class="d">incl. call w/ Mikkel 21:00</td><td class="n"></td><td class="n">1:35</td></tr>
+    <tr><td class="m">22:10–23:55</td><td><span class="g" style="background:var(--cs)"></span>Calm Suite</td><td>Notes: Tower deploy fix</td><td class="n"></td><td class="n">1:45</td></tr>
+    <tr class="gap"><td class="m">23:55–01:58</td><td>untracked</td><td class="d">YouTube 0:48 inside</td><td class="n"></td><td class="n">2:03</td></tr>
+    <tr class="runr"><td class="m">01:58–now</td><td><span class="g" style="background:var(--cs)"></span>Calm Suite</td><td>Dashboard design read</td><td class="n"></td><td class="n">0:50</td></tr>
+    <tr class="tot"><td colspan="3">Tracked of 8:00 goal · untracked 5:58</td><td class="n">383</td><td class="n">7:10</td></tr>
+   </table>
+   <div class="sub m" style="margin-top:6px;font-size:10.5px">13:30–13:40 (0:10) below gap threshold · rate A$100/h</div>
+  </div>
+ </div>
+ <!-- PROJECTS -->
+ <div class="p" style="grid-column:5/9">
+  <div class="ph">Projects · today / week / estimate<span class="src"><i></i>time</span></div>
+  <div class="pb">
+   <table>
+    <tr><th>Project</th><th class="n">Today</th><th class="n">Week</th><th>M T W T F</th><th class="n">A$</th></tr>
+    <tr><td><span class="g" style="background:var(--fj)"></span>Fjord Labs</td><td class="n">3:50</td><td class="n">19:10</td><td><span class="spark" data-v="240,240,180,260,230"></span></td><td class="n">1,917</td></tr>
+    <tr><td><span class="g" style="background:var(--cs)"></span>Calm Suite</td><td class="n">2:35</td><td class="n">12:20</td><td><span class="spark" data-v="150,135,120,180,155"></span></td><td class="n">—</td></tr>
+    <tr><td><span class="g" style="background:var(--no)"></span>Norwegian</td><td class="n">0:45</td><td class="n">3:05</td><td><span class="spark" data-v="35,35,35,35,45"></span></td><td class="n">—</td></tr>
+    <tr><td><span class="g" style="background:var(--ad)"></span>Admin</td><td class="n">0:00</td><td class="n">2:20</td><td><span class="spark" data-v="35,40,30,35,0"></span></td><td class="n">—</td></tr>
+    <tr><td><span class="g" style="background:var(--rd)"></span>Reading</td><td class="n">0:00</td><td class="n">0:45</td><td><span class="spark" data-v="0,45,0,0,0"></span></td><td class="n">—</td></tr>
+    <tr class="tot"><td>All</td><td class="n">7:10</td><td class="n">37:40</td><td></td><td class="n">1,917</td></tr>
+   </table>
+   <div class="sec">
+    <div class="lbl" style="margin-bottom:4px">Estimate vs actual · to date</div>
+    <table>
+     <tr><td><span class="g" style="background:var(--fj)"></span>Fjord · Invoice export</td><td class="n">26:40 / 30:00</td><td><span class="bul"><i style="width:84.7%"></i><em style="left:95.2%"></em></span></td><td class="n">89%</td></tr>
+     <tr><td><span class="g" style="background:var(--cs)"></span>Calm Suite · Notes</td><td class="n over">31:30 / 20:00</td><td><span class="bul ov"><i style="width:100%"></i><em style="left:63.5%"></em></span></td><td class="n over">158%</td></tr>
+    </table>
+    <div class="sub m" style="font-size:10.5px;margin-top:4px">Fjord: 3:20 left on estimate · Notes: +11:30 over · bar scale 0–31:30</div>
+   </div>
+  </div>
+ </div>
+ <!-- HEATMAP -->
+ <div class="p" style="grid-column:9/13">
+  <div class="ph">Week · tracked by hour<span class="src"><i></i>mon 8 – sun 14</span></div>
+  <div class="pb"><svg id="hm" width="336" height="214"></svg>
+   <div class="sec" style="margin-top:4px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="big">37:40<small>of 40:00 · 2:20 left</small></span><span class="m" style="font-size:11px;color:var(--ink2)">94.2%</span></div>
+    <div class="meter"><i style="width:94.2%"></i></div>
+    <div class="sub m" style="font-size:10.5px;margin-top:4px">after 00:00: 9:20 work · Thu 22:28 timer held out</div>
+   </div>
+  </div>
+ </div>
+ <!-- GAPS -->
+ <div class="p" style="grid-column:1/4">
+  <div class="ph">Gaps · flags<span class="src"><i></i>time · cal</span></div>
+  <div class="pb">
+   <table>
+    <tr><td class="m">23:55–01:58</td><td><span class="bul" style="width:110px"><i style="width:100%;background:var(--alert)"></i></span></td><td class="n" style="color:var(--alert)">2:03</td></tr>
+    <tr><td class="m">17:20–19:05</td><td><span class="bul" style="width:110px"><i style="width:85.4%;background:var(--alert)"></i></span></td><td class="n">1:45</td></tr>
+    <tr><td class="m">20:35–22:10</td><td><span class="bul" style="width:110px"><i style="width:77.2%;background:var(--alert)"></i></span></td><td class="n">1:35</td></tr>
+    <tr><td class="m">14:25–15:00</td><td><span class="bul" style="width:110px"><i style="width:28.5%;background:var(--alert)"></i></span></td><td class="n">0:35</td></tr>
+    <tr class="tot"><td colspan="2">Untracked today</td><td class="n">5:58</td></tr>
+   </table>
+   <div class="sec">
+    <div style="display:flex;justify-content:space-between"><span><span class="flag">LONG</span> Thu Fjord Labs · deploy</span><span class="m" style="color:var(--alert)">9:12</span></div>
+    <div class="sub" style="margin-top:2px">Ran overnight, stopped 07:40 Fri. Held out of totals.</div>
+   </div>
+   <div class="sec">
+    <div style="display:flex;justify-content:space-between"><span><span class="flagO">PLAN</span> Reading, week</span><span class="m">0:45 / 3:30</span></div>
+    <div class="meter"><i style="width:21.4%;background:var(--rd)"></i></div>
+    <div class="sub">Tonight 19:00 Pachinko: 0m.</div>
+   </div>
+  </div>
+ </div>
+ <!-- SCREEN -->
+ <div class="p" style="grid-column:4/7">
+  <div class="ph">Pixel · screen time<span class="src"><i></i>pixel 02:40</span></div>
+  <div class="pb">
+   <div style="display:flex;gap:18px">
+    <div><div class="lbl">YouTube today</div><div class="big">1:12<small>0:48 after 00:00</small></div></div>
+    <div><div class="lbl">Instagram</div><div class="big">0:24</div></div>
+   </div>
+   <div class="sec"><div class="lbl" style="display:flex;justify-content:space-between">YouTube by day <span>■ after 00:00</span></div>
+    <svg id="yt" width="336" height="118"></svg></div>
+   <div class="sec kv">
+    <span>YouTube week / last week</span><span class="n">6:50 / 5:10 <span class="over">+32%</span></span>
+    <span>After 00:00 this week · work</span><span class="n">9:20</span>
+    <span>After 00:00 this week · YouTube</span><span class="n" style="color:var(--alert)">3:40</span>
+   </div>
+  </div>
+ </div>
+ <!-- GOALS -->
+ <div class="p" style="grid-column:7/9">
+  <div class="ph">Goals · streaks<span class="src"><i></i>time</span></div>
+  <div class="pb">
+   <div class="lbl">Daily 7:10 / 8:00</div><div class="meter"><i style="width:89.6%"></i></div>
+   <div class="lbl" style="margin-top:6px">Weekly 37:40 / 40:00</div><div class="meter"><i style="width:94.2%"></i></div>
+   <div class="sec"><div style="display:flex;justify-content:space-between"><span class="lbl">Daily goal met</span><span class="m">1 · best 9</span></div>
+    <div class="wk5"><span>M</span><span class="y">T</span><span>W</span><span class="y">T</span><span class="o">F</span><span class="f">S</span><span class="f">S</span></div></div>
+   <div class="sec"><div style="display:flex;justify-content:space-between"><span class="lbl">Norwegian</span><span class="m">23 d</span></div>
+    <div class="dots" id="nd"></div></div>
+   <div class="sec"><div style="display:flex;justify-content:space-between"><span class="lbl">Reading</span><span class="m" style="color:var(--alert)">0 · 3 d off</span></div>
+    <div class="sub">Last tracked Tue 9 Dec.</div></div>
+  </div>
+ </div>
+ <!-- CAL -->
+ <div class="p" style="grid-column:9/11">
+  <div class="ph">Calendar<span class="src"><i></i>cal 02:47</span></div>
+  <div class="pb">
+   <table class="cal">
+    <tr><td class="m" style="color:var(--ink3)">13:30</td><td style="color:var(--ink3)">Norwegian lesson</td><td class="n" style="color:var(--ok)">✓</td></tr>
+    <tr><td class="m" style="color:var(--ink3)">19:00</td><td style="color:var(--ink3)">Reading · Pachinko</td><td class="n" style="color:var(--alert)">0m</td></tr>
+    <tr><td class="m" style="color:var(--ink3)">21:00</td><td style="color:var(--ink3)">Call: Fjord (Mikkel)</td><td class="n"></td></tr>
+    <tr style="background:#FFF1EA"><td class="m" style="color:var(--acc);font-weight:500">03:30</td><td style="font-weight:500">Reading — 30 min</td><td class="n" style="color:var(--acc)">−42m</td></tr>
+   </table>
+   <div class="lbl" style="margin:10px 0 2px">Sat 13 Dec</div>
+   <table class="cal">
+    <tr><td class="m">11:00</td><td>Gym</td><td></td></tr>
+    <tr><td class="m">14:00</td><td>Norwegian lesson</td><td></td></tr>
+   </table>
+  </div>
+ </div>
+ <!-- NOTES (stale) -->
+ <div class="p stale" style="grid-column:11/13">
+  <div class="ph">Notes<span class="src"><i></i>stale · 17m</span></div>
+  <div class="pb">
+   <div class="banner">Couldn't reach Calm Notes · showing 02:31 · retry 02:49</div>
+   <ul>
+    <li>Fjord Labs — Invoice export spec<span>pin</span></li>
+    <li>Norsk — ord og uttrykk<span>pin</span></li>
+    <li>Calm Dashboard — design read<span>pin</span></li>
+    <li>Daily note — Fri 12 Dec<span>new</span></li>
+   </ul>
+  </div>
+ </div>
+</div>
+<div class="sb"><span>TIME ● live</span><span>CAL ● 02:47</span><span>PIXEL ● 02:40</span><span class="w">NOTES ○ stale since 02:31</span><span style="margin-left:auto">A$100/h · AUD · Australia/Sydney · day rolls 06:00</span></div>
+<script>
+const C=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// sparks
+document.querySelectorAll('.spark').forEach(e=>{const v=e.dataset.v.split(',').map(Number);e.innerHTML=v.map((n,i)=>`<i class="${i==4?'f':''}" style="height:${Math.max(n/260*14,1)}px;${n==0?'background:var(--rule)':''}"></i>`).join('')});
+// norwegian dots: 30 days, last 23 on
+let d='';for(let i=0;i<30;i++)d+=`<i class="${i<7?'o':''}"></i>`;document.getElementById('nd').innerHTML=d;
+// shift timeline
+(()=>{const W=860,S=810,L=990;const m=t=>{let[h,mm]=t.split(':').map(Number);if(h<6)h+=24;return h*60+mm-S};const x=t=>m(t)/L*W;let s='';
+ const lanes=[['CAL',4],['TIME',28],['GAP',62],['PIXEL',84]];const X0=0;
+ for(let h=14;h<=30;h++){const t=String(h%24).padStart(2,'0')+':00',X=x(t);s+=`<line x1="${X}" x2="${X}" y1="0" y2="102" stroke="${h==24?C('--ink3'):C('--rule2')}"/>`;s+=`<text x="${X}" y="116" font-family="Geist Mono" font-size="10" fill="${h==24?C('--ink'):C('--ink3')}" text-anchor="middle">${t}</text>`;}
+ s+=`<line x1="0" x2="${W}" y1="102" y2="102" stroke="${C('--ink3')}"/>`;
+ [['13:30','14:30',0],['19:00','19:30',1],['21:00','21:30',0],['03:30','04:00',2]].forEach(([a,b,k])=>{const c=k==1?C('--alert'):k==2?C('--acc'):C('--ink2');s+=`<rect x="${x(a)}" y="4" width="${x(b)-x(a)}" height="16" fill="${k==1?'none':k==2?'#FFF1EA':C('--fill')}" stroke="${c}" ${k==2?'stroke-dasharray="2 2"':''}/>`});
+ s+=`<text x="${x('19:30')+4}" y="16" font-family="Geist Mono" font-size="9.5" fill="${C('--alert')}">Pachinko 0m</text>`;
+ s+=`<text x="${x('04:00')+4}" y="16" font-family="Geist Mono" font-size="9.5" fill="${C('--acc')}">Reading</text>`;
+ [['13:40','14:25','--no'],['15:00','17:20','--fj'],['19:05','20:35','--fj'],['22:10','23:55','--cs'],['01:58','02:48','--cs']].forEach(([a,b,c])=>s+=`<rect x="${x(a)}" y="26" width="${x(b)-x(a)}" height="28" fill="${C(c)}"/>`);
+ [['14:25','15:00','0:35'],['17:20','19:05','1:45'],['20:35','22:10','1:35'],['23:55','01:58','2:03']].forEach(([a,b,l])=>{s+=`<rect x="${x(a)}" y="60" width="${x(b)-x(a)}" height="14" fill="rgba(194,54,27,.12)" stroke="${C('--alert')}" stroke-width=".8"/><text x="${(x(a)+x(b))/2}" y="70.5" font-family="Geist Mono" font-size="9.5" font-weight="500" fill="${C('--alert')}" text-anchor="middle">${l}</text>`});
+ [['14:30','14:42','--rd'],['18:10','18:34','--alert'],['00:20','01:08','--alert'],['01:20','01:32','--rd']].forEach(([a,b,c])=>s+=`<rect x="${x(a)}" y="82" width="${x(b)-x(a)}" height="10" fill="${C(c)}" opacity=".75"/>`);
+ s+=`<text x="${x('01:08')-2}" y="99" font-family="Geist Mono" font-size="9" fill="${C('--ink2')}" text-anchor="end"></text>`;
+ s+=`<rect x="${x('02:48')}" y="26" width="${W-x('02:48')}" height="28" fill="${C('--fill')}"/>`;
+ const N=x('02:48');s+=`<line x1="${N}" x2="${N}" y1="0" y2="106" stroke="${C('--acc')}" stroke-width="1.5"/><rect x="${N-19}" y="104" width="38" height="14" fill="${C('--acc')}"/><text x="${N}" y="114.5" font-family="Geist Mono" font-size="10" fill="#fff" text-anchor="middle" font-weight="600">02:48</text>`;
+ [['cal',15],['time',44],['gap',71],['pixel',91]].forEach(([t,y])=>s+=`<text x="${W-2}" y="${y}" font-family="Geist Mono" font-size="9" fill="${C('--ink3')}" text-anchor="end" letter-spacing=".5">${t.toUpperCase()}</text>`);
+ s+=`<text x="${W-2}" y="130" font-family="Geist Mono" font-size="9" fill="${C('--ink3')}" text-anchor="end">■ yt  ■ ig</text>`;
+ document.getElementById('sh').innerHTML=s;})();
+// heatmap: hours 12..06 (18 cols)
+(()=>{const segs={Mon:[['15:00','17:20'],['20:00','22:10'],['00:00','03:10']],Tue:[['14:00','16:45'],['19:30','22:00'],['00:20','03:20']],Wed:[['15:30','17:20'],['21:30','23:25'],['00:30','02:50']],Thu:[['13:00','16:00'],['16:30','19:30'],['19:50','22:20']],Fri:[['13:40','14:25'],['15:00','17:20'],['19:05','20:35'],['22:10','23:55'],['01:58','02:48']],Sat:[],Sun:[]};
+ const tot={Mon:'7:40',Tue:'8:15',Wed:'6:05',Thu:'8:30',Fri:'7:10',Sat:'—',Sun:'—'};
+ const mm=t=>{let[h,m]=t.split(':').map(Number);if(h<6)h+=24;return h*60+m-720};
+ const cw=14.5,ch=22,x0=28,y0=14;let s='';
+ for(let c=0;c<18;c++){const h=(12+c)%24;if(c%3==0)s+=`<text x="${x0+c*cw}" y="9" font-family="Geist Mono" font-size="9" fill="${h==0?C('--ink'):C('--ink3')}">${String(h).padStart(2,'0')}</text>`;}
+ Object.keys(segs).forEach((d,r)=>{const mins=new Array(18).fill(0);segs[d].forEach(([a,b])=>{const A=mm(a),B=mm(b);for(let c=0;c<18;c++){const lo=c*60,hi=lo+60;mins[c]+=Math.max(0,Math.min(B,hi)-Math.max(A,lo))}});
+  s+=`<text x="0" y="${y0+r*ch+13}" font-family="Geist Mono" font-size="10" fill="${d=='Fri'?C('--ink'):C('--ink2')}">${d}</text>`;
+  mins.forEach((v,c)=>{const a=v/60;s+=`<rect x="${x0+c*cw}" y="${y0+r*ch}" width="${cw-2}" height="${ch-3}" fill="${v?`rgba(16,18,20,${(.12+.8*a).toFixed(2)})`:C('--fill')}"/>`});
+  if(d=='Thu'){const A=mm('22:28');const X=x0+(A/60)*cw;s+=`<rect x="${X}" y="${y0+r*ch}" width="${x0+18*cw-X-2}" height="${ch-3}" fill="none" stroke="${C('--alert')}" stroke-dasharray="2 2"/>`;}
+  s+=`<text x="336" y="${y0+r*ch+13}" font-family="Geist Mono" font-size="10" fill="${d=='Fri'?C('--ink'):C('--ink2')}" text-anchor="end">${tot[d]}</text>`;});
+ const mx=x0+12*cw-1;s+=`<line x1="${mx}" x2="${mx}" y1="${y0-3}" y2="${y0+7*ch}" stroke="${C('--ink')}" stroke-width="1"/>`;
+ const nx=x0+(mm('02:48')/60)*cw;s+=`<line x1="${nx}" x2="${nx}" y1="${y0+4*ch-2}" y2="${y0+5*ch-1}" stroke="${C('--acc')}" stroke-width="2"/>`;
+ s+=`<text x="${x0}" y="${y0+7*ch+12}" font-family="Geist Mono" font-size="9" fill="${C('--ink3')}">light→dark = 0–60 min/h · ┆ = held-out timer</text>`;
+ document.getElementById('hm').innerHTML=s;})();
+// youtube by day
+(()=>{const d=[['M',58,30],['T',85,45],['W',64,32],['T',131,65],['F',72,48]];let s='';const bw=44,g=20,H=86,sc=(H-14)/140;
+ d.forEach(([l,t,a],i)=>{const X=i*(bw+g)+4;const ht=t*sc,ha=a*sc;s+=`<rect x="${X}" y="${H-ht+2}" width="${bw}" height="${ht-ha}" fill="${C('--rule')}"/><rect x="${X}" y="${H-ha+2}" width="${bw}" height="${ha}" fill="${C('--alert')}" opacity="${i==4?1:.7}"/>`;
+ const hm=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');s+=`<text x="${X+bw/2}" y="${H-ht-2}" font-family="Geist Mono" font-size="9.5" fill="${C('--ink2')}" text-anchor="middle">${hm}</text><text x="${X+bw/2}" y="${H+17}" font-family="Geist Mono" font-size="9.5" fill="${i==4?C('--ink'):C('--ink3')}" text-anchor="middle">${l}</text>`;});
+ document.getElementById('yt').innerHTML=s;})();
+</script>
+</body></html>

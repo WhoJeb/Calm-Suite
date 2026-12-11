@@ -1,0 +1,211 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Calm · Lantern</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=block">
+<style>
+@font-face{font-family:'Manrope';src:url('fonts/manrope.ttf') format('truetype');font-weight:200 800;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_regular.ttf');font-weight:400;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_bold.ttf');font-weight:700;}
+:root{--bg:#0B0907;--band:#110E0B;--ink:#C9B79C;--ink2:#8C7C66;--ink3:#5C5044;--hair:#241E18;--hair2:#1A1612;--amb:#CF8D45;--ambd:#7A5530;--red:#B0533A;
+ --fj:#5A6C9A;--cs:#B8592F;--no:#4C8063;--rd:#7C5C99;--ad:#6C6F72}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font:400 14px/20px 'Atkinson Hyperlegible',system-ui,sans-serif}
+.mono{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+a{color:inherit;text-decoration:none}
+.top{height:34px;display:flex;align-items:center;padding:0 64px;gap:26px;font-size:12.5px;color:var(--ink2);border-bottom:1px solid var(--hair2)}
+.top .mark{font:600 14px 'Manrope';color:var(--ink);letter-spacing:.02em}
+.top .mark i{font-style:normal;font-weight:400;color:var(--ink2)}
+.top a span{color:var(--ink3);margin-left:3px}
+.top .r{margin-left:auto;display:flex;gap:20px}
+.hero{display:grid;grid-template-columns:auto 1fr 400px;align-items:end;padding:10px 64px 0;column-gap:40px;height:214px}
+.timer{font:300 196px/160px 'Manrope';color:var(--amb);letter-spacing:-.045em;font-variant-numeric:tabular-nums;margin-left:-10px}
+.lab{font:700 10.5px/14px 'Atkinson Hyperlegible';letter-spacing:.16em;text-transform:uppercase;color:var(--ink2)}
+.run .t{font:500 30px/36px 'Manrope';color:var(--ink);letter-spacing:-.01em;margin:8px 0 6px}
+.run .s{color:var(--ink2);font-size:15px}
+.run .s b{font-weight:400;color:var(--ink)}
+.pip{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--cs);margin-right:8px;vertical-align:1px}
+.nx{border-left:1px solid var(--hair);padding-left:28px;padding-bottom:6px}
+.nx .when{font:400 44px/48px 'Manrope';color:var(--ink);letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.nx .when span{font-size:20px;color:var(--ink2);letter-spacing:0;margin-left:10px}
+.nx .w{font-size:17px;margin-top:6px}
+.nx .w2{font-size:13px;color:var(--ink2);margin-top:10px}
+.tl{margin:28px 64px 0;position:relative;height:262px}
+.tlh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.tlh .x{font-size:12.5px;color:var(--ink2)}
+.tlh .x b{color:var(--ink);font-weight:400}
+svg text{font-family:'Geist Mono',monospace}
+svg text.a{font-family:'Atkinson Hyperlegible',sans-serif}
+.cols{display:grid;grid-template-columns:1.05fr 1.15fr 1.25fr 1fr;margin:6px 64px 0;border-top:1px solid var(--hair)}
+.col{padding:14px 26px 0 26px;border-left:1px solid var(--hair);height:340px}
+.col:first-child{border-left:0;padding-left:0}
+.col:last-child{padding-right:0}
+.col h3{margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+.col h3 .x{font:400 12px 'Atkinson Hyperlegible';letter-spacing:0;text-transform:none;color:var(--ink2)}
+.pr{display:grid;grid-template-columns:10px 1fr auto;column-gap:8px;align-items:center;height:25px;font-size:13.5px}
+.pr i{width:8px;height:8px;border-radius:2px;display:block}
+.pr .n{font:400 13.5px 'Geist Mono';color:var(--ink)}
+.pr .n.d{color:var(--ink2)}
+.goalbar{height:6px;background:var(--hair);border-radius:3px;margin:14px 0 6px;position:relative;overflow:hidden;display:flex}
+.goalbar i{display:block;height:100%}
+.sub{font-size:12.5px;color:var(--ink2)}
+.sub b{font:400 13px 'Geist Mono';color:var(--ink)}
+.big{font:400 24px/28px 'Manrope';color:var(--ink);font-variant-numeric:tabular-nums}
+.big span{font-size:13px;color:var(--ink2);margin-left:6px;font-family:'Atkinson Hyperlegible'}
+.nights{display:grid;grid-template-columns:30px 1fr 42px;column-gap:8px;row-gap:5px;align-items:center;font-size:12.5px;color:var(--ink2);margin:10px 0 12px}
+.nights .b{height:9px;background:var(--hair2);position:relative}
+.nights .b i{position:absolute;left:0;top:0;bottom:0;background:var(--ink3)}
+.nights .b.cur i{background:var(--ambd)}
+.nights .b::after{content:"";position:absolute;left:80%;top:-3px;bottom:-3px;width:1px;background:var(--ink2)}
+.nights .v{font:400 12.5px 'Geist Mono';color:var(--ink);text-align:right}
+.est{font-size:12.5px;color:var(--ink2);line-height:19px}
+.est b{font:400 12.5px 'Geist Mono';color:var(--ink)}
+.est .ov{color:var(--red)}
+.fact{display:grid;grid-template-columns:62px 1fr;column-gap:12px;padding:6px 0;border-bottom:1px solid var(--hair2);font-size:13px;line-height:18px;color:var(--ink2)}
+.fact:last-child{border-bottom:0}
+.fact .k{font:400 15px/18px 'Geist Mono';color:var(--ink);text-align:right}
+.fact .k.r{color:var(--red)}
+.fact b{font-weight:400;color:var(--ink)}
+.st{display:grid;grid-template-columns:1fr auto;row-gap:2px;font-size:13px;margin-bottom:14px}
+.st .n{font:400 13px 'Geist Mono';color:var(--ink);text-align:right}
+.st .s{color:var(--ink2);font-size:12px;grid-column:1/-1;margin:-2px 0 6px}
+.notes{opacity:1}
+.stale{border:1px dashed var(--ink3);border-radius:3px;padding:6px 9px;font-size:12px;color:var(--ink2);margin-bottom:8px;line-height:17px}
+.stale b{font:400 12px 'Geist Mono';color:var(--amb)}
+.notes ul{list-style:none;margin:0;padding:0}
+.notes li{font-size:13px;line-height:22px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notes li::before{content:"↗";color:var(--ink3);margin-right:7px;font-size:11px}
+</style></head><body>
+<div class="top">
+  <span class="mark">Calm <i>· Lantern</i></span>
+  <a href="#">Time<span>↗</span></a><a href="#">Calendar<span>↗</span></a><a href="#">Notes<span>↗</span></a>
+  <div class="r"><span>Sat 13 Dec · <span class="mono" style="color:var(--ink)">02:48</span></span><span>synced 02:47 · Notes stale</span></div>
+</div>
+
+<div class="hero">
+  <div class="timer">0:50</div>
+  <div class="run">
+    <div class="lab" style="color:var(--amb)">● Running since <span class="mono">01:58</span></div>
+    <div class="t">Dashboard design read</div>
+    <div class="s"><span class="pip"></span><b>Calm Suite</b> · not billable · tonight <b class="mono">7:10</b> of 8:00</div>
+  </div>
+  <div class="nx">
+    <div class="lab">Next on the calendar</div>
+    <div class="when mono" style="font-family:'Manrope'">03:30<span>in 42 min</span></div>
+    <div class="w">Reading — 30 min</div>
+    <div class="w2">Shift ends 06:00 · 3h12 to go · Sat 11:00 Gym, 14:00 Norwegian lesson</div>
+  </div>
+</div>
+
+<div class="tl">
+  <div class="tlh"><span class="lab">Friday's shift · 13:30 → 06:00</span><span class="x">tracked <b class="mono">7:10</b> · untracked <b class="mono">5:58</b> · billable <b class="mono">3:50 · A$383</b></span></div>
+  <svg id="tl" width="1312" height="232"></svg>
+</div>
+
+<div class="cols">
+  <div class="col">
+    <h3 class="lab">Tonight <span class="x">by project</span></h3>
+    <div class="pr"><i style="background:var(--fj)"></i>Fjord Labs <span class="n">3:50</span></div>
+    <div class="pr"><i style="background:var(--cs)"></i>Calm Suite <span class="n">2:35</span></div>
+    <div class="pr"><i style="background:var(--no)"></i>Norwegian <span class="n">0:45</span></div>
+    <div class="pr"><i style="background:var(--rd)"></i>Reading <span class="n d">0:00</span></div>
+    <div class="goalbar"><i style="width:47.9%;background:var(--fj)"></i><i style="width:32.3%;background:var(--cs)"></i><i style="width:9.4%;background:var(--no)"></i></div>
+    <div class="sub">Goal 8:00 · <b>0:50</b> left</div>
+    <div style="margin-top:16px" class="big">A$383<span>billable · 3:50 × A$100</span></div>
+  </div>
+  <div class="col">
+    <h3 class="lab">Five nights <span class="x">goal 40:00 · tick = 8h</span></h3>
+    <div class="nights">
+      <span>Mon</span><div class="b"><i style="width:76.7%"></i></div><span class="v">7:40</span>
+      <span>Tue</span><div class="b"><i style="width:82.5%"></i></div><span class="v">8:15</span>
+      <span>Wed</span><div class="b"><i style="width:60.8%"></i></div><span class="v">6:05</span>
+      <span>Thu</span><div class="b"><i style="width:85%"></i></div><span class="v">8:30</span>
+      <span style="color:var(--amb)">Fri</span><div class="b cur"><i style="width:71.7%"></i></div><span class="v">7:10</span>
+    </div>
+    <div class="big">37:40<span>of 40:00 · 2:20 left · A$1,917</span></div>
+    <div class="est" style="margin-top:10px">Fjord <b>19:10</b> · Calm <b>12:20</b> · Norsk <b>3:05</b> · Admin <b>2:20</b> · Reading <b>0:45</b><br>
+    Invoice export <b>26:40</b> of 30:00 est · 89%<br>
+    Calm Notes <b class="ov">31:30</b> of 20:00 est · <span class="ov">158%</span></div>
+  </div>
+  <div class="col">
+    <h3 class="lab">Gaps <span class="x">what the night did</span></h3>
+    <div class="fact"><span class="k r">2:03</span><span>Untracked, <b>23:55–01:58</b>. Longest tonight. YouTube ran 48m inside it.</span></div>
+    <div class="fact"><span class="k">0:00</span><span>Reading tracked at the 19:00 <b>Pachinko</b> slot. This week planned <b>3:30</b>, tracked <b>0:45</b>.</span></div>
+    <div class="fact"><span class="k r">9:12</span><span>Thu <b>Fjord Labs · deploy</b> timer, overnight to 07:40 Fri. Flagged, held out of totals.</span></div>
+    <div class="fact"><span class="k">1:12</span><span>YouTube today, <b>0:48</b> after midnight. Instagram <b>0:24</b>.</span></div>
+    <div class="fact"><span class="k">+32%</span><span>YouTube week <b>6:50</b> vs 5:10. After midnight: <b>9:20</b> work, <b>3:40</b> YouTube.</span></div>
+  </div>
+  <div class="col">
+    <h3 class="lab">Streaks</h3>
+    <div class="st">
+      <span>Norwegian</span><span class="n">23 days</span>
+      <span>Daily goal</span><span class="n">1 · best 9</span>
+      <span>Reading</span><span class="n" style="color:var(--red)">3 days off</span>
+      <span class="s">last tracked Tue 9 Dec</span>
+    </div>
+    <div class="notes">
+      <h3 class="lab" style="margin-bottom:8px">Notes <span class="x" style="color:var(--amb)">stale</span></h3>
+      <div class="stale">Couldn't reach Calm Notes · showing <b>02:31</b>. Retrying.</div>
+      <ul>
+        <li>Fjord Labs — Invoice export spec</li>
+        <li>Norsk — ord og uttrykk</li>
+        <li>Calm Dashboard — design read</li>
+        <li style="color:var(--ink3)">Daily note — Fri 12 Dec</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const W=1312,S=13*60+30,L=990;
+const m=t=>{let[h,mm]=t.split(':').map(Number);if(h<6)h+=24;return h*60+mm-S};
+const x=t=>m(t)/L*W;
+const C=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let s='';
+const Y={cal:8,trk:52,gap:118,ph:168,ax:206};
+// night shading: after midnight
+s+=`<defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${C('--red')}" stroke-opacity=".45" stroke-width="1.2"/></pattern>
+<pattern id="f" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${C('--ink3')}" stroke-opacity=".5" stroke-width="1"/></pattern></defs>`;
+s+=`<rect x="${x('00:00')}" y="0" width="${W-x('00:00')}" height="${Y.ax}" fill="#070504"/>`;
+// hour grid
+for(let h=14;h<=30;h++){const t=String(h%24).padStart(2,'0')+':00';const X=x(t);const mid=h==24;
+ s+=`<line x1="${X}" x2="${X}" y1="0" y2="${Y.ax}" stroke="${mid?C('--ink3'):C('--hair2')}" stroke-width="1" ${mid?'':''}/>`;
+ if(h%2==0||mid) s+=`<text x="${X}" y="${Y.ax+18}" fill="${mid?C('--ink'):C('--ink2')}" font-size="11.5" text-anchor="middle">${mid?'00:00 Sat':t}</text>`;}
+s+=`<line x1="0" x2="${W}" y1="${Y.ax}" y2="${Y.ax}" stroke="${C('--ink3')}"/>`;
+// lane labels
+const lane=(y,t)=>s+=`<text x="-8" y="${y}" fill="${C('--ink3')}" font-size="10" text-anchor="end" letter-spacing="1">${t}</text>`;
+// calendar
+const cal=[['13:30','14:30','Norwegian lesson',''],['19:00','19:30','Pachinko','miss'],['21:00','21:30','Call · Mikkel',''],['03:30','04:00','Reading 30m','next']];
+cal.forEach(([a,b,l,k])=>{const X=x(a),w=x(b)-x(a);
+ const col=k=='miss'?C('--red'):k=='next'?C('--amb'):C('--ink2');
+ s+=`<rect x="${X}" y="${Y.cal}" width="${w}" height="22" fill="none" stroke="${col}" stroke-opacity=".8" ${k=='next'?'stroke-dasharray="3 3"':''} rx="2"/>`;
+ s+=`<text x="${X+5}" y="${Y.cal+36}" fill="${col}" font-size="11" class="a">${l}${k=='miss'?' · 0m read':''}</text>`;});
+// tracked
+const ent=[['13:40','14:25','--no','Ch. 7','0:45'],['15:00','17:20','--fj','Invoice export endpoint','2:20 $'],['19:05','20:35','--fj','Review + deploy','1:30 $'],['22:10','23:55','--cs','Tower deploy fix','1:45'],['01:58','02:48','--cs','Design read','0:50']];
+ent.forEach(([a,b,c,l,d],i)=>{const X=x(a),w=x(b)-x(a);const run=i==4;
+ s+=`<rect x="${X}" y="${Y.trk}" width="${w}" height="44" fill="${C(c)}" fill-opacity="${run?.95:.62}" rx="2"/>`;
+ s+=`<text x="${X+6}" y="${Y.trk+18}" fill="#0B0907" font-size="11.5" class="a" font-weight="700">${w>90?l:''}</text>`;
+ s+=`<text x="${X+6}" y="${Y.trk+35}" fill="#0B0907" font-size="11.5">${d}</text>`;});
+// gaps
+const gap=[['14:25','15:00','0:35'],['17:20','19:05','1:45'],['20:35','22:10','1:35'],['23:55','01:58','2:03']];
+gap.forEach(([a,b,d],i)=>{const X=x(a),w=x(b)-x(a);
+ s+=`<rect x="${X}" y="${Y.gap}" width="${w}" height="16" fill="url(#h)"/>`;
+ s+=`<line x1="${X}" x2="${X+w}" y1="${Y.gap+16}" y2="${Y.gap+16}" stroke="${C('--red')}" stroke-opacity=".7"/>`;
+ s+=`<text x="${X+w/2}" y="${Y.gap+32}" fill="${i==3?C('--red'):C('--ink2')}" font-size="12" text-anchor="middle">${d}${i==3?' longest':''}</text>`;});
+// future
+s+=`<rect x="${x('02:48')}" y="${Y.trk}" width="${W-x('02:48')}" height="44" fill="url(#f)" opacity=".5"/>`;
+// phone
+const ph=[['14:30','14:42','ig'],['18:10','18:34','yt'],['00:20','01:08','yt'],['01:20','01:32','ig']];
+ph.forEach(([a,b,k])=>{const X=x(a),w=x(b)-x(a);
+ s+=`<rect x="${X}" y="${Y.ph}" width="${w}" height="10" fill="${k=='yt'?C('--red'):C('--rd')}" fill-opacity="${k=='yt'?.75:.6}" rx="1"/>`;});
+s+=`<text x="${x('00:20')}" y="${Y.ph+26}" fill="${C('--ink2')}" font-size="11">YouTube 0:48</text>`;
+s+=`<text x="${x('18:10')}" y="${Y.ph+26}" fill="${C('--ink2')}" font-size="11">YouTube 0:24</text>`;
+s+=`<text x="${x('14:30')}" y="${Y.ph+26}" fill="${C('--ink2')}" font-size="11">IG 0:12</text>`;
+s+=`<text x="${x('01:20')+6}" y="${Y.ph-4}" fill="${C('--ink3')}" font-size="10.5"></text>`;
+// lane captions right side of the future zone
+const fx=x('04:20');
+[['CALENDAR',Y.cal+15],['TRACKED',Y.trk+26],['UNTRACKED',Y.gap+12],['PIXEL SCREEN',Y.ph+9]].forEach(([t,y])=>s+=`<text x="${W}" y="${y}" fill="${C('--ink3')}" font-size="10" text-anchor="end" letter-spacing="1.2">${t}</text>`);
+// now
+const N=x('02:48');
+s+=`<line x1="${N}" x2="${N}" y1="0" y2="${Y.ax+4}" stroke="${C('--amb')}" stroke-width="1.5"/>`;
+s+=`<rect x="${N-24}" y="${Y.ax+5}" width="48" height="18" fill="${C('--amb')}" rx="2"/><text x="${N}" y="${Y.ax+18}" fill="#0B0907" font-size="11.5" text-anchor="middle" font-weight="500">02:48</text>`;
+document.getElementById('tl').innerHTML=s;
+</script>
+</body></html>

@@ -1,0 +1,214 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Calm · Logbook</title>
+<style>
+@font-face{font-family:'Literata';src:url('fonts/literata.ttf') format('truetype');font-weight:200 900;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_regular.ttf');font-weight:400;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_bold.ttf');font-weight:700;}
+:root{--bg:#EFE9DF;--band:#E5DDD0;--ink:#1A1A1A;--ink2:#5E584D;--ink3:#8C8475;--hair:#D3C9B6;--acc:#C2410C;
+ --fj:#3D5A99;--cs:#FF5A1F;--no:#2F7A55;--rd:#8A4FB8;--ad:#8A8F94}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font:400 14px/21px 'Atkinson Hyperlegible',system-ui,sans-serif}
+.ser{font-family:'Literata',Georgia,serif}
+.num{font-family:'Literata',Georgia,serif;font-variant-numeric:tabular-nums lining-nums}
+a{color:inherit;text-decoration:none}
+/* chrome */
+.top{height:40px;display:flex;align-items:center;padding:0 64px;border-bottom:1px solid var(--hair);gap:28px;font-size:13px;color:var(--ink2)}
+.top .mark{font:500 17px/1 'Literata';color:var(--ink);letter-spacing:.01em;margin-right:8px}
+.top .mark i{font-style:normal;color:var(--ink2);font-weight:400}
+.top a{border-bottom:1px solid var(--hair);padding-bottom:1px}
+.top a span{color:var(--ink3);font-size:11px;margin-left:3px}
+.top .r{margin-left:auto;display:flex;gap:18px}
+.top .r b{color:var(--ink);font-weight:400}
+/* page */
+.page{display:grid;grid-template-columns:788px 1fr;column-gap:0;padding:22px 64px 0}
+.main{padding-right:52px;border-right:1px solid var(--hair)}
+.side{padding-left:44px}
+.kick{font:700 10.5px/14px 'Atkinson Hyperlegible';letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.mast{display:flex;align-items:baseline;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:8px}
+.mast h1{font:400 34px/40px 'Literata';margin:2px 0 0;letter-spacing:-.01em}
+.mast .m{font-size:13px;color:var(--ink2);text-align:right;line-height:19px}
+.mast .m b{color:var(--ink);font-weight:400}
+.now{display:grid;grid-template-columns:auto 1fr;column-gap:26px;align-items:end;padding:16px 0 14px;border-bottom:1px solid var(--hair)}
+.now .clock{font:300 64px/56px 'Literata';letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.now .what{padding-bottom:3px}
+.now .what .t{font:400 21px/27px 'Literata'}
+.now .what .s{color:var(--ink2);font-size:13.5px;margin-top:2px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:7px;vertical-align:1px}
+.next{padding:9px 0 9px;border-bottom:1px solid var(--hair);font-size:14px;display:flex;gap:10px;align-items:baseline}
+.next .k{width:58px}
+.next b{font-weight:700}
+.next .r{margin-left:auto;color:var(--ink2);font-size:13px}
+/* ledger */
+table{border-collapse:collapse;width:100%}
+.led{margin-top:12px}
+.led th{font:700 10px/14px 'Atkinson Hyperlegible';letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);text-align:left;padding:0 0 5px;border-bottom:1px solid var(--ink)}
+.led th.r,.led td.r{text-align:right}
+.led td{padding:0;height:26px;border-bottom:1px solid var(--hair);vertical-align:middle;white-space:nowrap}
+.led td.tm{width:112px;font:400 13px 'Literata';font-variant-numeric:tabular-nums;color:var(--ink2)}
+.led td.pj{width:150px;color:var(--ink2);font-size:13px}
+.led td.du{width:62px;font:400 14px 'Literata';font-variant-numeric:tabular-nums}
+.led td.bl{width:52px;color:var(--ink2);font-size:12px;text-align:right}
+.g{display:inline-block;width:12px;font-size:9px;line-height:1;vertical-align:1px}
+.led tr.gap td{color:var(--ink2);font-style:normal}
+.led tr.gap td.wh{font:italic 400 13.5px 'Literata';color:var(--ink2)}
+.led tr.gap td.du{font-style:italic;color:var(--ink)}
+.led tr.cal td.wh{color:var(--ink2)}
+.led tr.cal td.wh::before{content:"◇";font-size:10px;margin-right:8px;color:var(--ink2)}
+.led tr.ent td.wh::before{content:"■";font-size:8px;margin-right:9px;vertical-align:1px;color:var(--c)}
+.led tr.gap td.wh::before{content:"";display:inline-block;width:9px;margin-right:9px;border-top:1px dashed var(--ink3);vertical-align:4px}
+.led tr.run td{border-bottom:1px solid var(--ink)}
+.led tr.run td.du{color:var(--acc)}
+.led tr.fut td{color:var(--ink3)}
+.led tr.fut td.wh{color:var(--ink3)}
+.flag{font-size:11.5px;color:var(--ink);border:1px solid var(--ink);padding:0 4px;margin-left:8px;line-height:15px;display:inline-block}
+.miss{font-size:11.5px;color:var(--acc);margin-left:8px}
+.tot{display:flex;gap:26px;padding:9px 0 0;font-size:13px;color:var(--ink2)}
+.tot b{font:400 15px 'Literata';color:var(--ink);font-variant-numeric:tabular-nums;margin-right:3px}
+.tom{margin-top:10px;font-size:13px;color:var(--ink2)}
+.strip{margin-top:14px}
+.sl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink2);margin-bottom:6px}
+.rail{position:relative;height:22px;border-bottom:1px solid var(--ink)}
+.rail i{position:absolute;bottom:0;height:12px;background:var(--ink)}
+.rail i.run{background:var(--acc)}
+.rail em{position:absolute;bottom:14px;height:6px;border:1px solid var(--ink2);border-bottom:0}
+.rail em.fut{border-style:dashed}
+.rail b{position:absolute;bottom:-4px;top:0;width:1px;background:var(--acc)}
+.rail u{position:absolute;bottom:2px;font:italic 11px 'Literata';color:var(--ink2);text-decoration:none;transform:translateX(-50%)}
+.ax{position:relative;height:16px;font:11px 'Literata';color:var(--ink2)}
+.ax span{position:absolute;top:2px;transform:translateX(-50%)}
+.ax span.mid{color:var(--ink)}
+/* side */
+.sec{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--hair)}
+.sec:last-child{border-bottom:0}
+.sh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.sh .x{font-size:12px;color:var(--ink2)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:0 6px;margin-top:2px}
+.days div{font-size:11px;color:var(--ink2);text-align:left}
+.days .v{font:400 15px 'Literata';color:var(--ink);font-variant-numeric:tabular-nums}
+.days .bar{height:3px;background:var(--hair);margin:4px 0 0;position:relative}
+.days .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--ink)}
+.days .open .bar i{background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 5px)}
+.days .fut{color:var(--ink3)}
+.wk{font-size:13px;color:var(--ink2);margin-top:8px}
+.wk b{font:400 15px 'Literata';color:var(--ink)}
+.pt td{height:23px;border-bottom:1px solid var(--hair);font-size:13px;white-space:nowrap}
+.pt tr:last-child td{border-bottom:0}
+.pt td.n{font:400 14px 'Literata';text-align:right;font-variant-numeric:tabular-nums;width:56px}
+.pt td.e{color:var(--ink2);font-size:12px;text-align:right;width:196px;padding-left:14px}
+.pt td.e b{color:var(--ink);font-weight:400}
+.pt td.e .over{color:var(--acc)}
+.facts p{margin:0 0 5px;font-size:13px;line-height:18.5px;padding-left:14px;text-indent:-14px}
+.facts p::before{content:"–";display:inline-block;width:14px;text-indent:0;color:var(--ink3)}
+.facts b{font:400 14px 'Literata';font-variant-numeric:tabular-nums}
+.str{display:grid;grid-template-columns:1fr auto;row-gap:3px;font-size:13px}
+.str .n{font:400 14px 'Literata';text-align:right;font-variant-numeric:tabular-nums}
+.str .s{color:var(--ink2)}
+.stale .sh .x{font-style:italic;color:var(--acc)}
+.stale ul{list-style:none;margin:0;padding:0;color:var(--ink2)}
+.stale li{font-size:13px;line-height:21px;display:flex;justify-content:space-between}
+.stale li a{border-bottom:1px dotted var(--ink3)}
+.stale li span{font-size:11.5px;color:var(--ink3)}
+.stalebar{font-size:12px;color:var(--ink2);border-top:1px dashed var(--ink3);border-bottom:1px dashed var(--ink3);padding:3px 0;margin-bottom:6px;display:flex;justify-content:space-between}
+.stalebar u{text-decoration:none;color:var(--ink)}
+</style></head><body>
+<div class="top">
+  <span class="mark">Calm <i>· Logbook</i></span>
+  <a href="#">Time<span>↗</span></a><a href="#">Calendar<span>↗</span></a><a href="#">Notes<span>↗</span></a>
+  <div class="r"><span>Sat 13 Dec · <b class="num">02:48</b> Sydney</span><span>Time, Calendar, Pixel synced 02:47</span></div>
+</div>
+<div class="page">
+ <div class="main">
+  <div class="mast">
+    <div><div class="kick">Shift report</div><h1>Friday 12 December</h1></div>
+    <div class="m">Began <b class="num">13:30</b> · rolls over <b class="num">06:00</b><br><b class="num">3h12</b> left in the shift</div>
+  </div>
+  <div class="now">
+    <div class="clock">0:50</div>
+    <div class="what"><div class="t"><span class="dot"></span>Dashboard design read</div>
+      <div class="s"><span class="g" style="color:var(--cs)">■</span>Calm Suite · running since <span class="num">01:58</span> · not billable</div></div>
+  </div>
+  <div class="next"><span class="kick k">Next</span><span><b>Reading — 30 min</b> at <span class="num">03:30</span>, in 42 min.</span><span class="r">Daily goal: 50m left.</span></div>
+  <table class="led">
+   <tr><th>Time</th><th>Entry · event · gap</th><th>Project</th><th class="r">$</th><th class="r">Hours</th></tr>
+   <tr class="cal"><td class="tm">13:30–14:30</td><td class="wh">Norwegian lesson</td><td class="pj">Calendar</td><td class="bl"></td><td class="r du"></td></tr>
+   <tr class="ent" style="--c:var(--no)"><td class="tm">13:40–14:25</td><td class="wh">Ch. 7 — modal verbs</td><td class="pj">Norwegian</td><td class="bl"></td><td class="r du">0:45</td></tr>
+   <tr class="gap"><td class="tm">14:25–15:00</td><td class="wh">untracked</td><td class="pj"></td><td class="bl"></td><td class="r du">0:35</td></tr>
+   <tr class="ent" style="--c:var(--fj)"><td class="tm">15:00–17:20</td><td class="wh">Invoice export endpoint</td><td class="pj">Fjord Labs</td><td class="bl">233</td><td class="r du">2:20</td></tr>
+   <tr class="gap"><td class="tm">17:20–19:05</td><td class="wh">untracked</td><td class="pj"></td><td class="bl"></td><td class="r du">1:45</td></tr>
+   <tr class="cal"><td class="tm">19:00–19:30</td><td class="wh">Reading — Pachinko <span class="miss">planned · 0m tracked</span></td><td class="pj">Calendar</td><td class="bl"></td><td class="r du"></td></tr>
+   <tr class="ent" style="--c:var(--fj)"><td class="tm">19:05–20:35</td><td class="wh">Code review + deploy</td><td class="pj">Fjord Labs</td><td class="bl">150</td><td class="r du">1:30</td></tr>
+   <tr class="gap"><td class="tm">20:35–22:10</td><td class="wh">untracked · call with Mikkel inside it</td><td class="pj"></td><td class="bl"></td><td class="r du">1:35</td></tr>
+   <tr class="cal"><td class="tm">21:00–21:30</td><td class="wh">Call: Fjord Labs (Mikkel)</td><td class="pj">Calendar</td><td class="bl"></td><td class="r du"></td></tr>
+   <tr class="ent" style="--c:var(--cs)"><td class="tm">22:10–23:55</td><td class="wh">Notes: Tower deploy fix</td><td class="pj">Calm Suite</td><td class="bl"></td><td class="r du">1:45</td></tr>
+   <tr class="gap"><td class="tm">23:55–01:58</td><td class="wh">untracked · 48m YouTube on the Pixel <span class="flag">longest</span></td><td class="pj"></td><td class="bl"></td><td class="r du">2:03</td></tr>
+   <tr class="ent run" style="--c:var(--cs)"><td class="tm" style="color:var(--ink)">01:58–now</td><td class="wh">Dashboard design read</td><td class="pj">Calm Suite</td><td class="bl"></td><td class="r du">0:50</td></tr>
+   <tr class="cal fut"><td class="tm">03:30–04:00</td><td class="wh">Reading — 30 min</td><td class="pj">Calendar</td><td class="bl"></td><td class="r du"></td></tr>
+  </table>
+  <div class="tot"><span><b>7:10</b> tracked of 8:00</span><span><b>3:50</b> billable · <b>A$383</b></span><span><b>5:58</b> untracked in 4 gaps over 15m</span></div>
+  <div class="strip"><div class="sl"><span class="kick">The shift, to scale</span><span class="x">■ tracked&nbsp;&nbsp;◇ calendar&nbsp;&nbsp;blank = untracked</span></div><div class="rail" id="rail"></div><div class="ax" id="ax"></div></div>
+  <div class="tom">Tomorrow, Sat 13: <span class="num">11:00</span> Gym · <span class="num">14:00</span> Norwegian lesson.</div>
+ </div>
+
+ <div class="side">
+  <div class="sec">
+   <div class="sh"><span class="kick">This week · Mon 8 – Sun 14</span><span class="x">goal 40:00</span></div>
+   <div class="days">
+     <div>Mon<div class="v">7:40</div><div class="bar"><i style="width:95.8%"></i></div></div>
+     <div>Tue<div class="v">8:15</div><div class="bar"><i style="width:100%"></i></div></div>
+     <div>Wed<div class="v">6:05</div><div class="bar"><i style="width:76%"></i></div></div>
+     <div>Thu<div class="v">8:30</div><div class="bar"><i style="width:100%"></i></div></div>
+     <div class="open">Fri<div class="v">7:10</div><div class="bar"><i style="width:89.6%"></i></div></div>
+     <div class="fut">Sat<div class="v" style="color:var(--ink3)">—</div><div class="bar"></div></div>
+     <div class="fut">Sun<div class="v" style="color:var(--ink3)">—</div><div class="bar"></div></div>
+   </div>
+   <div class="wk"><b>37:40</b> of 40:00 · <b>2:20</b> left · billable <b>A$1,917</b></div>
+  </div>
+  <div class="sec">
+   <div class="sh"><span class="kick">By project · today / week</span><span class="x">estimate</span></div>
+   <table class="pt">
+    <tr><td><span class="g" style="color:var(--fj)">■</span>Fjord Labs</td><td class="n" style="color:var(--ink2)">3:50</td><td class="n">19:10</td><td class="e">Invoice export <b>26:40</b> / 30:00 · 89%</td></tr>
+    <tr><td><span class="g" style="color:var(--cs)">■</span>Calm Suite</td><td class="n" style="color:var(--ink2)">2:35</td><td class="n">12:20</td><td class="e">Notes <b>31:30</b> / 20:00 · <span class="over">158%</span></td></tr>
+    <tr><td><span class="g" style="color:var(--no)">■</span>Norwegian</td><td class="n" style="color:var(--ink2)">0:45</td><td class="n">3:05</td><td class="e"></td></tr>
+    <tr><td><span class="g" style="color:var(--ad)">■</span>Admin</td><td class="n" style="color:var(--ink2)">—</td><td class="n">2:20</td><td class="e"></td></tr>
+    <tr><td><span class="g" style="color:var(--rd)">■</span>Reading</td><td class="n" style="color:var(--ink2)">—</td><td class="n">0:45</td><td class="e">planned <b>3:30</b> this week</td></tr>
+   </table>
+  </div>
+  <div class="sec facts">
+   <div class="sh"><span class="kick">Gaps</span><span class="x">facts, no verdicts</span></div>
+   <p>Reading planned <b>3h30</b> this week. Tracked <b>0h45</b>. Tonight's 19:00 slot: 0m.</p>
+   <p>Thu “Fjord Labs · deploy” ran <b>9h12</b> overnight, stopped 07:40 Fri. Held out of totals until reviewed.</p>
+   <p>YouTube <b>1h12</b> today, <b>48m</b> after midnight. Instagram <b>24m</b>.</p>
+   <p>YouTube this week <b>6h50</b>, last week 5h10 (+32%).</p>
+   <p>After midnight this week: <b>9h20</b> tracked work, <b>3h40</b> YouTube.</p>
+  </div>
+  <div class="sec">
+   <div class="sh"><span class="kick">Streaks</span><span class="x">days in a row</span></div>
+   <div class="str">
+    <span>Norwegian, tracked daily</span><span class="n">23</span>
+    <span>Daily goal met <span class="s">· Tue, Thu this week · best 9</span></span><span class="n">1</span>
+    <span>Reading <span class="s">· last tracked Tue 9 Dec</span></span><span class="n" style="color:var(--ink2)">0 <span style="font:12px 'Atkinson Hyperlegible'">· 3 days since</span></span>
+   </div>
+  </div>
+  <div class="sec stale">
+   <div class="sh"><span class="kick">Notes · pinned &amp; recent</span><span class="x">stale</span></div>
+   <div class="stalebar"><span>Couldn't reach Calm Notes · showing <u class="num">02:31</u></span><span>retrying each minute</span></div>
+   <ul>
+    <li><a href="#">Fjord Labs — Invoice export spec</a><span>pinned</span></li>
+    <li><a href="#">Norsk — ord og uttrykk</a><span>pinned</span></li>
+    <li><a href="#">Calm Dashboard — design read</a><span>pinned</span></li>
+    <li><a href="#">Daily note — Fri 12 Dec</a><span>recent</span></li>
+   </ul>
+  </div>
+ </div>
+</div>
+<script>
+const W=736,S=13*60+30,L=(24+6)*60-S;const m=t=>{let[h,mm]=t.split(':').map(Number);if(h<6)h+=24;return h*60+mm-S};const x=t=>m(t)/L*W;
+const r=document.getElementById('rail');let h='';
+[['13:40','14:25'],['15:00','17:20'],['19:05','20:35'],['22:10','23:55']].forEach(([a,b])=>h+=`<i style="left:${x(a)}px;width:${x(b)-x(a)}px"></i>`);
+h+=`<i class="run" style="left:${x('01:58')}px;width:${x('02:48')-x('01:58')}px"></i>`;
+[['13:30','14:30'],['19:00','19:30'],['21:00','21:30']].forEach(([a,b])=>h+=`<em style="left:${x(a)}px;width:${x(b)-x(a)}px"></em>`);
+h+=`<em class="fut" style="left:${x('03:30')}px;width:${x('04:00')-x('03:30')}px"></em>`;
+[['17:20','19:05','1:45'],['20:35','22:10','1:35'],['23:55','01:58','2:03']].forEach(([a,b,l])=>h+=`<u style="left:${(x(a)+x(b))/2}px">${l}</u>`);
+h+=`<b style="left:${x('02:48')}px"></b>`;r.innerHTML=h;
+let a='';['14:00','16:00','18:00','20:00','22:00','00:00','02:00','04:00','06:00'].forEach(t=>a+=`<span class="${t=='00:00'?'mid':''}" style="left:${x(t)}px">${t=='00:00'?'Sat 00:00':t}</span>`);
+a+=`<span style="left:${x('02:48')}px;top:2px;color:var(--acc)"></span>`;document.getElementById('ax').innerHTML=a;
+</script></body></html>
