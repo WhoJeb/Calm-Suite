@@ -15,6 +15,7 @@ import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import * as api from "./api";
 import { homePath, endPosition } from "./tree";
 import { today } from "./format";
+import { lastPageId } from "./deeplink";
 import { currentTheme, setTheme as applyTheme, systemDark } from "./theme";
 import { generateKeyBetween, newId, sortByPosition } from "@calm/notes-editor";
 import type { EditorHandle } from "@calm/notes-editor";
@@ -94,6 +95,18 @@ class App {
       this.remoteTick++;
       void this.reload();
     });
+    // A calm-notes://page/<id> link opened while running (issue #58). An
+    // unknown id lands on the page view's own "not found".
+    await api.onUrls((urls) => {
+      const id = lastPageId(urls);
+      if (id && id !== this.pageId) this.open(id);
+    }).catch(() => {});
+    // Launched by such a link: open that page instead of the last one.
+    const linked = lastPageId(await api.launchUrls());
+    if (linked) {
+      if (linked !== this.pageId) this.open(linked);
+      return;
+    }
     // Open where you were, else the first favourite, else the first page.
     const last = (() => {
       try {

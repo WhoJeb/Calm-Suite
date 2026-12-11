@@ -77,6 +77,14 @@ relation. "⋯" imports a CSV into the database or exports the view as CSV. ⌘K
 copy shows "≠" in the gutter and "conflict copy ▾": keep this / keep that / keep both.
 A linked view in a page has "⚙ view" for its own type, filter and sort.
 
+## Links into the app
+
+`calm-notes://page/<id>` opens that page (the Calm Dashboard uses these). It works whether
+the app is running or not; an unknown id shows the usual "not found"; any other
+`calm-notes://` address is ignored. The scheme is registered when the built app is in
+/Applications (or opened once from anywhere); try it with `open calm-notes://page/<id>`.
+Parsing is in `src/lib/deeplink.ts`.
+
 ## Tests
 
 ```sh

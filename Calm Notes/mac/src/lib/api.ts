@@ -17,6 +17,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrent as deepLinkCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import * as mock from "./mock";
 import type {
   ApiErrorKind, Backlink, DatabaseData, Page, PageData, RowPatch, SearchHit, Sidebar, StoredAsset, SyncStatus, Block,
@@ -127,4 +128,18 @@ export const dataFolder = () => call<string>("data_folder");
 export async function onEvent<T>(name: "data-changed" | "sync-status", handler: (payload: T) => void): Promise<() => void> {
   if (!isTauri) return mock.onEvent(name, handler as (p: unknown) => void);
   return listen<T>(name, (e) => handler(e.payload));
+}
+
+// ---- calm-notes:// links (deeplink.ts parses them) ----
+
+/** The URLs the app was launched with (cold start), if any. */
+export async function launchUrls(): Promise<string[]> {
+  if (!isTauri) return [];
+  return (await deepLinkCurrent().catch(() => null)) ?? [];
+}
+
+/** URLs opened while the app runs (macOS forwards them to this window). */
+export async function onUrls(handler: (urls: string[]) => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  return onOpenUrl(handler);
 }

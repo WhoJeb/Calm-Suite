@@ -16,6 +16,11 @@
 //! ~/Library/Application Support/app.calm.notes/), starts the sync engine and
 //! registers `calm-asset://`, the address images are loaded from.
 //!
+//! `calm-notes://page/<id>` links (issue #58) open a page: the deep-link
+//! plugin registers the scheme (tauri.conf.json) and hands URLs to the UI,
+//! which parses them (src/lib/deeplink.ts). Single-instance makes a second
+//! launch pass its URL to the running window instead of opening another.
+//!
 //! Works fully offline: every change is saved locally first and waits in the
 //! outbox; pairing with a server is optional.
 
@@ -34,10 +39,28 @@ pub mod sync;
 use std::sync::{Arc, Mutex};
 
 use tauri::{Emitter, Manager};
+use tauri_plugin_deep_link::DeepLinkExt;
+
+/// Bring the main window forward (a link was opened, or the app launched again).
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // Must be the first plugin. With its `deep-link` feature a second launch's
+    // URL is forwarded to the deep-link plugin's `onOpenUrl` in this instance.
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)));
+    }
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         // Images in pages: `calm-asset://localhost/<sha256>`. Served from the
         // local cache, fetched from the server first when another device added it.
         .register_asynchronous_uri_scheme_protocol("calm-asset", |ctx, request, responder| {
@@ -76,6 +99,9 @@ pub fn run() {
             let engine = sync::SyncEngine::new(db.clone(), &dir, emit);
             app.manage(commands::AppState { db, sync: engine.clone(), data_dir: dir });
             engine.start();
+            // The UI listens for the URLs itself; here we only bring the window forward.
+            let handle = app.handle().clone();
+            app.deep_link().on_open_url(move |_| show_main(&handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
