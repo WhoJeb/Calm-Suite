@@ -59,3 +59,17 @@ export function freshness(src: SourceState, name: SourceName, tz: string): Fresh
       return { tone: "off", text: "not connected", line: `${n} not connected yet` };
   }
 }
+
+const SHORT: Record<SourceName, string> = { time: "time", calendar: "cal", notes: "notes", screen: "screen" };
+
+/**
+ * A compact source stamp for dense panel headers and status bars:
+ * "time 02:47" (live, with its fetch time), "notes stale · 02:31",
+ * "cal no data", "screen not connected".
+ */
+export function sourceStamp(src: SourceState, name: SourceName, tz: string): { tone: FreshTone; text: string } {
+  const n = SHORT[name];
+  const f = freshness(src, name, tz);
+  if (f.tone === "live") return { tone: "live", text: src.as_of ? `${n} ${clock(src.as_of, tz)}` : `${n} live` };
+  return { tone: f.tone, text: `${n} ${f.text}` };
+}

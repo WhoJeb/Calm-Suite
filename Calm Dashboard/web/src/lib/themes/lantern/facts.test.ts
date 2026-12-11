@@ -69,3 +69,12 @@ describe("tonight and nights", () => {
     expect(n.rows.at(-1)!.seconds).toBe(26400);
   });
 });
+
+describe("gapFacts without the gaps (Logbook lists them in its ledger)", () => {
+  it("keeps the other facts", () => {
+    const f = gapFacts(fixture("friday")!, { gaps: false, max: 4 });
+    expect(f.map((x) => x.key)).toEqual(["0:00", "9:12", "1:12", "+32%"]);
+    const p = gapFacts(fixture("phase1")!, { gaps: false });
+    expect(p.map((x) => x.key)).toEqual(["9:12", "0:50"]);
+  });
+});

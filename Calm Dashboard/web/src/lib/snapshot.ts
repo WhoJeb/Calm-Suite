@@ -138,6 +138,7 @@ export interface Estimate {
   kind: "project" | "task";
   label: string;
   project: ProjectRef | null;
+  task?: { id: string; name: string } | null;
   estimate: Seconds;
   actual: Seconds;
   ratio: number;
@@ -158,6 +159,7 @@ export interface Goals {
 export interface Commitment {
   id: string;
   name: string;
+  project?: ProjectRef | null;
   period: "day" | "week";
   target: Seconds;
   tracked: Seconds;
@@ -213,6 +215,7 @@ export interface Snapshot {
   commitments: Commitment[];
   notes: { items: NoteItem[] };
   screen: Screen | null;
+  /** Phase 4: tracked minutes per local clock hour, [calendar day of the week][hour 0–23], 0–60. */
   hours: number[][] | null;
   links: { time: string | null; calendar: string | null; notes: string | null };
 }

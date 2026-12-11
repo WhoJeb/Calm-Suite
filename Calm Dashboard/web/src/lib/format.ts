@@ -45,6 +45,12 @@ export function inTime(seconds: Seconds): string {
   return `in ${hmCompact(Math.ceil(seconds / 60) * 60)}`;
 }
 
+/** "T−42m", "T−1h05", "T−0m" at or past the start: a countdown, rounded up like inTime. */
+export function tMinus(seconds: Seconds): string {
+  if (seconds <= 0) return "T−0m";
+  return `T−${minutesShort(Math.ceil(seconds / 60) * 60)}`;
+}
+
 /** "A$383", "A$1,917", "$12", "€40": whole units, the currency's usual symbol. */
 export function money(cents: number, currency: string): string {
   try {
@@ -58,6 +64,23 @@ export function money(cents: number, currency: string): string {
   } catch {
     return `${currency} ${Math.round(cents / 100).toLocaleString("en-US")}`;
   }
+}
+
+/** "A$", "$", "€": the currency's usual symbol, as money() writes it. */
+export function currencySymbol(currency: string): string {
+  try {
+    const part = new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "symbol" })
+      .formatToParts(0)
+      .find((p) => p.type === "currency");
+    return part?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
+/** "383", "1,917": whole currency units without a symbol, for a column headed by the currency. */
+export function amount(cents: number): string {
+  return Math.round(cents / 100).toLocaleString("en-US");
 }
 
 /**
@@ -106,6 +129,10 @@ function formatterFor(tz: string): Intl.DateTimeFormat {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Wall-clock parts of an instant in a zone. */
@@ -126,6 +153,12 @@ export function localParts(at: Instant | number, tz: string): LocalParts {
 export function clock(at: Instant | number, tz: string): string {
   const p = localParts(at, tz);
   return `${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** "02:48:07": the wall clock with seconds (zone offsets are whole minutes). */
+export function clockSeconds(at: Instant | number, tz: string): string {
+  const t = typeof at === "number" ? at : Date.parse(at);
+  return `${clock(t, tz)}:${pad(Math.floor(t / 1000) % 60)}`;
 }
 
 /** "23:55–01:58". */
@@ -156,6 +189,20 @@ export function dayOf(at: Instant | number, tz: string): string {
   return dateLabel(localDate(at, tz));
 }
 
+/** "Friday 11 December" for a date: a report's heading. */
+export function dateLong(date: ISODate): string {
+  const p = dateParts(date);
+  return `${WEEKDAYS_LONG[p.weekday - 1]} ${p.d} ${MONTHS_LONG[p.m - 1]}`;
+}
+
+/** "Mon 7 – Sun 13" for a span inside one month, "Mon 28 Dec – Sun 3 Jan" across two. */
+export function dateSpan(a: ISODate, b: ISODate): string {
+  const pa = dateParts(a);
+  const pb = dateParts(b);
+  if (pa.m === pb.m && pa.y === pb.y) return `${WEEKDAYS[pa.weekday - 1]} ${pa.d} – ${WEEKDAYS[pb.weekday - 1]} ${pb.d}`;
+  return `${dateLabel(a)} – ${dateLabel(b)}`;
+}
+
 /** "Mon" for a date. */
 export function weekdayShort(date: ISODate): string {
   return WEEKDAYS[dateParts(date).weekday - 1];
@@ -174,6 +221,11 @@ export function daysBetween(a: ISODate, b: ISODate): number {
 }
 
 // ---- numbers and words ------------------------------------------------------
+
+/** "94.2%": one decimal, for a meter's readout. */
+export function percent1(ratio: number): string {
+  return `${(Math.round(ratio * 1000) / 10).toFixed(1)}%`;
+}
 
 /** "89%", "158%". */
 export function percent(ratio: number): string {

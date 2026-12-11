@@ -37,6 +37,23 @@ Settings come from the environment or `server/.env` (spec §8):
 
 For web work, `cd web && npm run dev` serves the page on `127.0.0.1:5178` and proxies `/api` to the backend on 8788.
 
+### The web page and its themes
+
+Three themes draw the same shift snapshot (spec §6, §10); pick one with the switcher in the top strip (saved per browser in `localStorage["calm-dashboard-theme"]`, applied instantly):
+
+- **Lantern** (default): dim and warm, for the night. `web/src/lib/themes/lantern/`.
+- **Logbook**: the Paper look as a written shift report; a ledger of entries, calendar events and gaps in time order, the shift to scale, and a margin column with the week, projects and estimates, gaps facts, streaks and notes. `themes/logbook/`.
+- **Telemetry**: an instrument panel; every panel header names its sources and their freshness, a status bar along the bottom, and the week by hour from `snapshot.hours` (one quiet line plus bars by day while `hours` is null). Sources that aren't connected leave the grid and say so in the status bar. `themes/telemetry/`.
+- **Auto**: Logbook between local sunrise and sunset, Lantern otherwise (Calm Calendar's sun maths, `lib/sun.ts`).
+
+Themes only lay out; every number comes from shared, unit-tested modules: `lib/format.ts` (all formatting), `lib/time.ts` (live totals, the shift axis), `lib/shift.ts` (the ledger, the week by day, projects with estimates and plans, streaks, the week-by-hour grid), `lib/facts.ts` (gap facts), `lib/status.ts` (freshness). Fonts are bundled with `@fontsource` (Manrope, Atkinson Hyperlegible, Geist, Geist Mono, Literata); the page makes no third-party requests. Each theme's colours and fonts are registered in `design/tokens.json` under `themes.<id>.dashboard` (a test keeps them equal to `themes/<id>/tokens.ts`).
+
+Without a backend, `npm run dev` draws fixtures: `/?fixture=friday` (the demo Friday), `no-screen`, `phase1` (calendar, notes and screen not connected, no hour grid), `stale` (calm-server unreachable), `idle` (nothing running), `calendar-unavailable`, and `friday&unreachable=1` (the dashboard itself goes away after the first load). `/settings?fixture=1` uses an in-memory API. Each theme draws 1280×800 and up without page scroll.
+
+```sh
+cd web && npm test && npm run check && npm run build
+```
+
 ## Tests
 
 ```sh

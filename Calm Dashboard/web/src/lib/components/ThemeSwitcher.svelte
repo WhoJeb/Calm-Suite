@@ -1,6 +1,7 @@
-<!-- The theme switcher in the top strip. Lists the registered themes plus Auto
-     (Logbook by daylight, Lantern after dark, once Logbook is registered). The
-     choice is saved per browser in localStorage["calm-dashboard-theme"]. -->
+<!-- The theme switcher in the top strip: Lantern, Logbook, Telemetry and Auto
+     (Logbook between local sunrise and sunset, Lantern otherwise). Switching is
+     instant, no reload; the choice is saved per browser in
+     localStorage["calm-dashboard-theme"]. -->
 <script lang="ts">
   import { THEMES } from "../themes/registry";
   import { currentTheme } from "../themes/current.svelte";

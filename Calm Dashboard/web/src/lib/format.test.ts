@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  amount,
   capitalise,
   change,
   clock,
   clockRange,
+  clockSeconds,
   countWord,
+  currencySymbol,
   dateLabel,
+  dateLong,
+  dateSpan,
   dayOf,
   daysBetween,
   eventShortTitle,
@@ -19,8 +24,10 @@ import {
   minutesShort,
   money,
   percent,
+  percent1,
   plural,
   shortName,
+  tMinus,
   weekdayLong,
   weekdayShort,
 } from "./format";
@@ -135,5 +142,31 @@ describe("numbers and words", () => {
     expect(eventShortTitle("Reading", "Reading")).toBe("Reading");
     expect(eventShortTitle("Call · Mikkel", null)).toBe("Call · Mikkel");
     expect(eventShortTitle("Readingroom tour", "Reading")).toBe("Readingroom tour");
+  });
+});
+
+describe("helpers for Logbook and Telemetry", () => {
+  it("writes report dates and week spans", () => {
+    expect(dateLong("2026-12-11")).toBe("Friday 11 December");
+    expect(dateSpan("2026-12-07", "2026-12-13")).toBe("Mon 7 – Sun 13");
+    expect(dateSpan("2026-12-28", "2027-01-03")).toBe("Mon 28 Dec – Sun 3 Jan");
+  });
+  it("writes bare amounts, currency symbols and one-decimal percentages", () => {
+    expect(amount(23333)).toBe("233");
+    expect(amount(191667)).toBe("1,917");
+    expect(currencySymbol("AUD")).toBe("A$");
+    expect(currencySymbol("USD")).toBe("$");
+    expect(currencySymbol("??")).toBe("??");
+    expect(percent1(135600 / 144000)).toBe("94.2%");
+    expect(percent1(1)).toBe("100.0%");
+  });
+  it("counts down T-minus, rounding up", () => {
+    expect(tMinus(42 * 60)).toBe("T−42m");
+    expect(tMinus(41 * 60 + 1)).toBe("T−42m");
+    expect(tMinus(65 * 60)).toBe("T−1h05");
+    expect(tMinus(0)).toBe("T−0m");
+  });
+  it("reads the clock with seconds in the zone", () => {
+    expect(clockSeconds(Date.parse("2026-12-12T02:48:07+11:00"), SYD)).toBe("02:48:07");
   });
 });

@@ -109,8 +109,10 @@
   ],
   "estimates": [
     {"kind": "task", "label": "Fjord Labs · Invoice export", "project": {"id": "p-fjord", "name": "Fjord Labs", "colour": "#5A6C9A", "glyph": "●"},
+     "task": {"id": "t-invoice-export", "name": "Invoice export"},
      "estimate": 108000, "actual": 96000, "ratio": 0.889},
     {"kind": "task", "label": "Calm Suite · Notes", "project": {"id": "p-calm", "name": "Calm Suite", "colour": "#B8592F", "glyph": "●"},
+     "task": {"id": "t-notes", "name": "Notes"},
      "estimate": 72000, "actual": 113400, "ratio": 1.575}
   ],
   "goals": {
@@ -119,9 +121,9 @@
     "streak": {"current": 1, "best": 9, "met_days": ["2026-12-08", "2026-12-10"]}
   },
   "commitments": [
-    {"id": "c-norsk", "name": "Norwegian", "period": "day", "target": 900, "tracked": 2700, "planned": null,
+    {"id": "c-norsk", "name": "Norwegian", "project": {"id": "p-norsk", "name": "Norwegian", "colour": "#4C8063", "glyph": "●"}, "period": "day", "target": 900, "tracked": 2700, "planned": null,
      "streak_days": 23, "last_tracked_day": "2026-12-11", "missed_event_ids": []},
-    {"id": "c-reading", "name": "Reading", "period": "week", "target": 12600, "tracked": 2700, "planned": 12600,
+    {"id": "c-reading", "name": "Reading", "project": {"id": "p-reading", "name": "Reading", "colour": "#7C5C99", "glyph": "●"}, "period": "week", "target": 12600, "tracked": 2700, "planned": 12600,
      "streak_days": 0, "last_tracked_day": "2026-12-08", "missed_event_ids": ["ev-pachinko"]}
   ],
   "notes": {
@@ -144,6 +146,14 @@
       {"start": "2026-12-12T01:20:00+11:00", "app": "Instagram", "seconds": 720}
     ]
   },
-  "hours": null,
+  "hours": [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 10, 0, 35, 60, 30, 60, 30, 0, 0, 0, 0, 0, 5],
+    [60, 60, 50, 0, 0, 0, 0, 0, 0, 0, 0, 35, 60, 60, 30, 60, 30, 0, 0, 45, 0, 0, 0, 5],
+    [60, 60, 50, 0, 0, 0, 0, 0, 0, 0, 60, 10, 30, 5, 0, 60, 25, 0, 0, 0, 0, 0, 0, 5],
+    [60, 60, 50, 0, 0, 0, 0, 0, 0, 30, 60, 60, 20, 35, 60, 60, 35, 60, 60, 30, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 25, 60, 60, 20, 0, 55, 35, 0, 50, 55],
+    [0, 2, 48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  ],
   "links": {"time": "calm-time://", "calendar": "calm-calendar://", "notes": "calm-notes://"}
 }

@@ -1,5 +1,5 @@
 // Fixture snapshots for development and tests: the mockups' Friday (now
-// Sat 13 Dec 02:48, Sydney) and variants for the states a theme must draw.
+// Sat 12 Dec 2026 02:48, Sydney; spec §11) and variants for the states a theme must draw.
 // Open the page with `?fixture=<name>` under `npm run dev` (see routes/+page.svelte).
 
 import type { Snapshot } from "../snapshot";
@@ -16,6 +16,7 @@ function phase1(): Snapshot {
   s.calendar = { today: [], next: null, tomorrow: [] };
   s.notes = { items: [] };
   s.screen = null;
+  s.hours = null; // the week-by-hour grid arrives in Phase 4
   s.gaps = s.gaps.map((g) => ({ ...g, overlaps: [] }));
   s.commitments = s.commitments.map((c) => ({ ...c, planned: null, missed_event_ids: [] }));
   return s;
@@ -61,6 +62,7 @@ function idle(): Snapshot {
   s.projects = s.projects.map((p) => (p.project.id === "p-calm" ? { ...p, today: p.today - run, week: p.week - run } : p));
   s.goals.daily.tracked -= run;
   s.goals.weekly.tracked -= run;
+  if (s.hours) s.hours[5] = s.hours[5].map(() => 0); // the running 01:58–02:48 was Saturday's only time
   return s;
 }
 

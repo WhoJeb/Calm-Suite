@@ -23,6 +23,23 @@ describe("resolveTheme", () => {
     expect(isDaylight(night, SYD)).toBe(false);
     expect(isDaylight(Date.parse("2026-12-12T05:30:00+11:00"), SYD)).toBe(false); // sunrise ≈ 5:39
     expect(isDaylight(Date.parse("2026-12-12T05:50:00+11:00"), SYD)).toBe(true);
+    expect(isDaylight(Date.parse("2026-12-12T19:55:00+11:00"), SYD)).toBe(true); // sunset ≈ 20:03
+    expect(isDaylight(Date.parse("2026-12-12T20:15:00+11:00"), SYD)).toBe(false);
+  });
+  it("auto switches at sunrise and sunset", () => {
+    const all = ["lantern", "logbook", "telemetry"];
+    const at = (t: string) => resolveTheme("auto", all, Date.parse(t), SYD);
+    expect(at("2026-12-12T05:30:00+11:00")).toBe("lantern");
+    expect(at("2026-12-12T05:50:00+11:00")).toBe("logbook");
+    expect(at("2026-12-12T19:55:00+11:00")).toBe("logbook");
+    expect(at("2026-12-12T20:15:00+11:00")).toBe("lantern");
+    // winter in London: a short day
+    expect(resolveTheme("auto", all, Date.parse("2026-12-12T08:30:00Z"), "Europe/London")).toBe("logbook");
+    expect(resolveTheme("auto", all, Date.parse("2026-12-12T16:30:00Z"), "Europe/London")).toBe("lantern");
+  });
+  it("offers every registered theme by id", () => {
+    expect(resolveTheme("telemetry", ["lantern", "logbook", "telemetry"], night, SYD)).toBe("telemetry");
+    expect(resolveTheme("logbook", ["lantern", "logbook", "telemetry"], day, SYD)).toBe("logbook");
   });
 });
 

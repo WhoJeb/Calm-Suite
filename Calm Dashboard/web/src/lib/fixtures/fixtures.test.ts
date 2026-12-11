@@ -23,6 +23,21 @@ describe("friday fixture", () => {
     for (const e of s.entries.filter((x) => x.end)) expect((Date.parse(e.end!) - Date.parse(e.start)) / 1000).toBe(e.seconds);
     expect((Date.parse(s.generated_at) - Date.parse(s.timer!.start)) / 1000).toBe(3000);
   });
+  it("has a week-by-hour grid that adds up to the week (calendar days, held-out timer excluded)", () => {
+    const h = s.hours!;
+    expect(h).toHaveLength(7);
+    for (const row of h) {
+      expect(row).toHaveLength(24);
+      for (const m of row) expect(m >= 0 && m <= 60).toBe(true);
+    }
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    expect(sum(h.map(sum)) * 60).toBe(s.totals.week.tracked);
+    // Friday's calendar day holds its four stopped entries (6:20); Saturday the running 0:50
+    expect(sum(h[4]) * 60).toBe(s.totals.today.tracked - 3000);
+    expect(sum(h[5]) * 60).toBe(3000);
+    expect(fixture("phase1")!.hours).toBeNull();
+    expect(sum(fixture("idle")!.hours![5])).toBe(0);
+  });
   it("every variant builds", () => {
     for (const name of Object.keys(FIXTURES)) expect(fixture(name)?.version).toBe(1);
     expect(fixture("nope")).toBeNull();

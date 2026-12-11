@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixture } from "./fixtures";
-import { freshness, syncLine } from "./status";
+import { freshness, sourceStamp, syncLine } from "./status";
 
 describe("syncLine", () => {
   it("names the latest live fetch and the stale sources", () => {
@@ -38,5 +38,18 @@ describe("freshness", () => {
     expect(freshness({ state: "unavailable", as_of: null, error: null }, "notes", tz).line).toBe(
       "Couldn't reach Notes. Nothing cached yet.",
     );
+  });
+});
+
+describe("sourceStamp", () => {
+  const tz = "Australia/Sydney";
+  it("stamps a live source with its fetch time and the rest with their state", () => {
+    const s = fixture("friday")!;
+    expect(sourceStamp(s.sources.time, "time", tz)).toEqual({ tone: "live", text: "time 02:47" });
+    expect(sourceStamp(s.sources.calendar, "calendar", tz)).toEqual({ tone: "live", text: "cal 02:47" });
+    expect(sourceStamp(s.sources.notes, "notes", tz)).toEqual({ tone: "stale", text: "notes stale · 02:31" });
+    expect(sourceStamp({ state: "not_connected", as_of: null, error: null }, "screen", tz)).toEqual({ tone: "off", text: "screen not connected" });
+    expect(sourceStamp({ state: "unavailable", as_of: null, error: "x" }, "calendar", tz)).toEqual({ tone: "unavailable", text: "cal no data" });
+    expect(sourceStamp({ state: "live", as_of: null, error: null }, "time", tz).text).toBe("time live");
   });
 });
