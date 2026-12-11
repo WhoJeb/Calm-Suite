@@ -1,0 +1,136 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>broadsheet-phone</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,0..100;1,9..144,300..800,0..100&family=Literata:ital,opsz,wght@1,7..72,300..700&family=Geist+Mono:wght@400;500&display=block">
+<style>
+@font-face{font-family:'Manrope';src:url('fonts/manrope.ttf') format('truetype');font-weight:200 800;}
+@font-face{font-family:'Literata';src:url('fonts/literata.ttf') format('truetype');font-weight:200 900;font-style:normal;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_regular.ttf');font-weight:400;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_bold.ttf');font-weight:700;}
+
+*,*::before,*::after{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.day{--bg:#F7F5F0;--band:#EFECE5;--surface:#FFFFFF;--ink:#1C2230;--ink2:#555C6E;--ink3:rgba(28,34,48,.4);--hair:#DCD8CE;--acc:#E58A1F;--today:#F2A541;--frost:rgba(255,255,255,.78);--work:#2F4F8F;--garden:#4F6B3A;--home:#8A3B2E;--read:#6B4C7A;--paper:#F7F5F0;--codebg:#1C2230}
+.night{--bg:#10131F;--band:#151A2A;--surface:#1A1F30;--ink:#E8E6F0;--ink2:#A3A8BC;--ink3:rgba(232,230,240,.38);--hair:#2A3046;--acc:#F2A541;--today:#F2A541;--frost:rgba(30,36,56,.82);--work:#8DA6DE;--garden:#A3BF8E;--home:#D9907F;--read:#C3A3D2;--paper:#151A2A;--codebg:#0B0D16}
+body{background:var(--bg);color:var(--ink);font:400 18px/29px 'Literata',Georgia,serif;font-variation-settings:"opsz" 14}
+.cap{font-family:'Manrope',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
+.fr{font-family:'Fraunces',serif;font-variation-settings:"SOFT" 50,"WONK" 0}
+.mast{height:60px;display:flex;align-items:center;padding:0 28px 0 20px;gap:30px;border-bottom:3px double var(--ink)}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.night .lights i{filter:brightness(.8)}
+.word{font:italic 700 23px/1 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 72;letter-spacing:-.02em;margin-right:8px}
+.word b{font-style:normal;font-weight:800}
+.tabs{display:flex;gap:26px;height:100%;align-items:stretch}
+.tabs span{display:flex;align-items:center;font:600 15px 'Manrope';color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-3px;gap:7px}
+.tabs span.on{color:var(--ink);border-color:var(--sec)}
+.tabs span .td{width:6px;height:6px;border-radius:50%;background:var(--today)}
+.tabs span.add{color:var(--ink3)}
+.srch{margin-left:auto;display:flex;align-items:center;gap:12px;font:500 13.5px 'Manrope';color:var(--ink2)}
+.srch kbd{font:600 11px 'Manrope';border:1px solid var(--hair);border-radius:5px;padding:2px 6px;color:var(--ink2)}
+.rh{display:flex;justify-content:space-between;align-items:center;height:38px;padding:0 120px;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--hair)}
+.rh .fo{color:var(--ink3)}
+.spread{display:grid;grid-template-columns:700px 260px;gap:72px;padding:22px 0 0;justify-content:center;margin-left:-40px}
+.cover{height:132px;border-radius:2px;overflow:hidden;display:block}
+h1{font:600 48px/52px 'Fraunces';font-variation-settings:"SOFT" 50,"opsz" 96;letter-spacing:-.015em;margin:18px 0 8px}
+.props{font-size:11.5px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.props .s{color:var(--sec)}.props i{font-style:normal;color:var(--ink3)}
+.lede{margin:16px 0 0;position:relative}
+.drop{float:left;font:600 64px/52px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 144;color:var(--sec);margin:5px 10px 0 -2px;padding-right:2px}
+.blk{position:relative}
+.sect{position:absolute;left:-36px;top:2px;font:700 15px/26px 'Manrope';color:var(--ink3);width:22px;height:26px;text-align:center;border-radius:4px}
+.blk.hov .sect{color:var(--ink);background:var(--band)}
+h2{font:500 24px/30px 'Fraunces';font-variation-settings:"SOFT" 50,"opsz" 48;margin:22px 0 4px}
+ol{list-style:none;margin:0;padding:0}
+ol li{position:relative;padding-left:0}
+ol li .nm{position:absolute;left:-34px;width:24px;text-align:right;font:500 20px/29px 'Fraunces';color:var(--sec);font-variant-numeric:oldstyle-nums}
+ol li.dn{color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--ink3)}
+.pull{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);margin:16px 0 0;padding:10px 0 12px;font:italic 400 21px/29px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 36}
+.pull .cap{display:block;font-style:normal;font-size:10.5px;color:var(--sec);margin-bottom:2px}
+.dbx{border-top:3px double var(--ink);border-bottom:3px double var(--ink);margin-top:20px}
+.dbx .hd{display:flex;align-items:center;gap:16px;height:38px;border-bottom:1px solid var(--hair);font-size:11px}
+.dbx .hd .t{font:600 17px 'Fraunces';text-transform:none;letter-spacing:0;color:var(--ink)}
+.dbx .hd .v{color:var(--ink3)}.dbx .hd .v b{color:var(--ink);font-weight:800}
+.dbx .hd .sum{margin-left:auto;color:var(--ink2)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr)}
+.cols>div{padding:10px 16px 6px 0}.cols>div+div{padding-left:16px;border-left:1px solid var(--hair)}
+.cols .ch{font-size:10.5px;color:var(--ink2);margin-bottom:6px}.cols .ch b{color:var(--sec)}
+.it{padding:6px 0 7px;border-bottom:1px solid var(--hair)}.it:last-child{border:0}
+.it .h{font:700 14.5px/19px 'Manrope'}.it .st{font:400 13px/18px 'Literata';color:var(--ink2);margin-top:2px}
+.rail{border-left:1px solid var(--hair);padding:2px 0 0 26px;font-size:15px}
+.rail .rl{font-size:10.5px;color:var(--ink2);margin:0 0 10px;display:flex;justify-content:space-between}
+.rail .rl+*{margin-top:0}
+.rail .grp{margin-bottom:26px}
+.rail .pg{font:500 14.5px/30px 'Manrope';color:var(--ink2);display:flex;justify-content:space-between;border-bottom:1px solid var(--hair)}
+.rail .pg.on{color:var(--ink);font-weight:700}.rail .pg.on span:last-child{color:var(--sec)}
+.cite{margin-bottom:12px}.cite .ct{font:700 14px/20px 'Manrope'}.cite .cq{font:italic 400 14px/20px 'Literata';color:var(--ink2)}
+.ol{font:500 13.5px/26px 'Manrope';color:var(--ink2)}.ol.on{color:var(--ink)}.ol.in{padding-left:14px}
+.ada{display:inline-block;font-size:9.5px;color:var(--ink2);border:1px solid var(--hair);padding:0 5px;border-radius:3px;margin-left:6px;vertical-align:2px;line-height:16px}
+/* frosted slash */
+.slash{position:absolute;width:520px;background:var(--frost);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px);border:1px solid var(--hair);border-radius:14px;box-shadow:0 1px 2px rgba(28,34,48,.08),0 20px 50px rgba(28,34,48,.18);display:grid;grid-template-columns:150px 1fr;overflow:hidden;z-index:5}
+.slash .cats{border-right:1px solid var(--hair);padding:10px 8px}
+.slash .cats div{font-size:10.5px;color:var(--ink2);padding:8px 10px;border-radius:7px}.slash .cats .on{background:var(--ink);color:var(--bg)}
+.slash .items{padding:8px}
+.slash .si{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:8px;border-radius:9px;align-items:center}
+.slash .si.on{background:var(--band)}
+.slash .pv{height:36px;border:1px solid var(--hair);border-radius:6px;background:var(--surface);display:flex;align-items:center;justify-content:center;font:600 13px 'Fraunces';color:var(--ink2)}
+.slash .nm2{font:700 14px/18px 'Manrope'}.slash .ds{font:13px/17px 'Literata';color:var(--ink2)}
+.dateline{font:italic 400 14px/20px 'Literata';color:var(--ink2);text-align:center}
+.dateline .cap{font-style:normal;font-size:10px;color:var(--ink3);margin:0 8px}
+
+.ph{position:absolute;inset:0;background:var(--bg);overflow:hidden}
+.pm{display:flex;gap:22px;height:50px;align-items:stretch;padding:0 18px;border-bottom:3px double var(--ink);overflow:hidden;white-space:nowrap}
+.pm span{display:flex;align-items:center;font:600 15px 'Manrope';color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-3px}
+.pm span.on{color:var(--ink);border-color:var(--sec)}
+.prh{font-size:10px;color:var(--ink2);padding:10px 20px 0}
+.pc{padding:10px 20px 0}
+.ph h1{font-size:34px;line-height:36px;margin:14px 0 8px}
+.ph .props{font-size:10.5px;gap:8px;flex-wrap:wrap}
+.ph .lede{font-size:17px;line-height:27px}
+.ph .drop{font-size:58px;line-height:46px}
+.tool{position:absolute;left:24px;top:calc(100% + 10px);display:flex;background:var(--ink);color:var(--bg);border-radius:10px;padding:0 4px;height:38px;align-items:center;box-shadow:0 8px 20px rgba(28,34,48,.25)}
+.tool span{font-size:10.5px;padding:0 10px;height:100%;display:flex;align-items:center}.tool span+span{border-left:1px solid rgba(255,255,255,.15)}
+.night .tool span+span{border-left-color:rgba(0,0,0,.15)}
+.tool::after{content:"";position:absolute;left:150px;top:-5px;width:10px;height:10px;background:var(--ink);transform:rotate(45deg)}
+.selw{background:color-mix(in srgb,var(--sec) 22%,transparent);border-radius:2px}
+.pdb{margin:6px 0 0 20px;border-top:3px double var(--ink);border-bottom:3px double var(--ink)}
+.pdb .hd{display:flex;justify-content:space-between;align-items:center;height:34px;font-size:10.5px;border-bottom:1px solid var(--hair);padding-right:20px}
+.pdb .hd .t{font:600 16px 'Fraunces';text-transform:none;letter-spacing:0}
+.pcols{display:flex;gap:0;overflow:hidden}
+.pcols>div{flex:none;width:150px;padding:8px 14px 8px 0}.pcols>div+div{padding-left:14px;border-left:1px solid var(--hair)}
+.pcols .ch{font-size:10px;color:var(--ink2);margin-bottom:4px}.pcols .ch b{color:var(--sec)}
+.bbar{position:absolute;left:0;right:0;bottom:0;height:88px;background:var(--frost);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--hair);display:flex;justify-content:space-around;padding-top:12px}
+.bbar span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;color:var(--ink2)}.bbar span b{height:34px;display:flex;align-items:center;font:400 22px/26px 'Manrope';color:var(--ink);letter-spacing:0}
+.bbar span.new b{width:52px;height:34px;border-radius:17px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;font-size:22px}
+.ph .dateline{font-size:12.5px;margin-top:14px}
+.a-status{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 22px 0 26px;font:500 14px/1 'Manrope',sans-serif;letter-spacing:.01em}
+.a-icons{display:flex;gap:6px;align-items:center}
+.a-pill{position:absolute;left:50%;bottom:8px;width:108px;height:4px;border-radius:2px;transform:translateX(-50%)}</style></head><body class="day"><div class="ph" style="--sec:var(--work)"><div class="a-status" style="color:var(--ink)"><span>14:02</span><span class="a-icons">
+<svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 0.5 3.2A10.6 10.6 0 0 1 15.5 3.2Z" fill="currentColor"/></svg>
+<svg width="14" height="12" viewBox="0 0 14 12"><path d="M1 11h12V1Z" fill="currentColor"/></svg>
+<svg width="9" height="14" viewBox="0 0 9 14"><rect x="0.5" y="1.5" width="8" height="12" rx="1.5" fill="none" stroke="currentColor"/><rect x="2" y="4.5" width="5" height="7.5" rx=".5" fill="currentColor"/><rect x="3" y="0" width="3" height="1.5" fill="currentColor"/></svg>
+<span style="font-size:13px;margin-left:2px">87%</span></span></div>
+<div class="pm"><span><i class="td" style="width:6px;height:6px;border-radius:50%;background:var(--today);margin-right:6px"></i>Today</span><span class="on">Work</span><span>Home</span><span>Reading</span><span>Garden</span></div>
+<div class="prh cap">Work — Calm Notes</div>
+<div class="pc"><svg class="cover" viewBox="0 0 372 96" preserveAspectRatio="xMidYMid slice" style="height:96px;width:100%">
+<defs><pattern id="pd1" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.3" fill="var(--work)"/></pattern>
+<pattern id="pd2" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2.4" fill="var(--work)"/></pattern>
+<pattern id="pd3" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="2.5" cy="2.5" r=".9" fill="var(--work)"/></pattern></defs>
+<rect width="372" height="96" fill="var(--paper)"/>
+<rect width="372" height="96" fill="url(#pd3)" opacity=".55"/>
+<circle cx="249.24" cy="44.160000000000004" r="28.799999999999997" fill="url(#pd2)"/>
+<circle cx="249.24" cy="44.160000000000004" r="28.799999999999997" fill="none" stroke="var(--work)" stroke-width="1.5"/>
+<path d="M0 67.19999999999999 C63.24 43.2 111.6 52.800000000000004 159.96 63.36 S275.28 48 372 59.519999999999996 V96 H0Z" fill="url(#pd1)"/>
+<path d="M0 82.56 C85.56 63.36 148.8 91.19999999999999 223.2 74.88 S327.36 67.19999999999999 372 76.80000000000001 V96 H0Z" fill="var(--work)"/>
+<path d="M60 96 L60 57.599999999999994 M54 63.36 L60 57.599999999999994 L66 63.36" stroke="var(--work)" stroke-width="2" fill="none"/>
+</svg>
+<h1>Design<br>review</h1>
+<div class="props cap"><span class="s">◆ Doing</span><i>·</i><span>Mon 14 Dec</span><i>·</i><span>■ Calm</span></div>
+<p class="lede"><span class="drop">W</span>e agreed the board should group by status, not owner — the owner is always me.</p>
+<div class="blk" style="position:relative;margin-top:12px;margin-bottom:56px"><div class="tool cap"><span><b>B</b></span><span><i>I</i></span><span>Link</span><span>§ Turn into</span><span>⋯</span></div>
+What's left is making sync <span class="selw">visible without being loud</span>.</div>
+</div>
+<div class="pdb"><div class="hd cap"><span class="t">Tasks</span><span style="color:var(--ink2)">Board ▾</span></div>
+<div class="pcols"><div><div class="ch cap"><b>○</b> To do · 3</div><div class="it"><div class="h">Icon set</div><div class="st">One glyph per block type.</div></div><div class="it"><div class="h">Search filters</div><div class="st">Typed filters in ⌘K.</div></div></div>
+<div><div class="ch cap"><b>◆</b> Doing · 2</div><div class="it"><div class="h">Quiet sync</div><div class="st">Fold sync into the dateline.</div></div><div class="it"><div class="h">Board grouping</div><div class="st">By status, never owner.</div></div></div>
+<div><div class="ch cap"><b>●</b> Review · 1</div><div class="it"><div class="h">Slash previews</div><div class="st">Show the block.</div></div></div></div></div>
+<div class="dateline" style="padding:0 20px">Filed 3 Dec<span class="cap">·</span>revised 14:02<span class="cap">·</span>on Tower</div>
+<div class="bbar cap"><span><b>⌕</b>Search</span><span class="new"><b>＋</b>New</span><span><b>≡</b>Index</span></div>
+<div class="a-pill" style="background:var(--ink)"></div></div></body></html>

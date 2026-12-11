@@ -1,0 +1,106 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>broadsheet-mac-database</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,0..100;1,9..144,300..800,0..100&family=Literata:ital,opsz,wght@1,7..72,300..700&family=Geist+Mono:wght@400;500&display=block">
+<style>
+@font-face{font-family:'Manrope';src:url('fonts/manrope.ttf') format('truetype');font-weight:200 800;}
+@font-face{font-family:'Literata';src:url('fonts/literata.ttf') format('truetype');font-weight:200 900;font-style:normal;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_regular.ttf');font-weight:400;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_bold.ttf');font-weight:700;}
+
+*,*::before,*::after{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.day{--bg:#F7F5F0;--band:#EFECE5;--surface:#FFFFFF;--ink:#1C2230;--ink2:#555C6E;--ink3:rgba(28,34,48,.4);--hair:#DCD8CE;--acc:#E58A1F;--today:#F2A541;--frost:rgba(255,255,255,.78);--work:#2F4F8F;--garden:#4F6B3A;--home:#8A3B2E;--read:#6B4C7A;--paper:#F7F5F0;--codebg:#1C2230}
+.night{--bg:#10131F;--band:#151A2A;--surface:#1A1F30;--ink:#E8E6F0;--ink2:#A3A8BC;--ink3:rgba(232,230,240,.38);--hair:#2A3046;--acc:#F2A541;--today:#F2A541;--frost:rgba(30,36,56,.82);--work:#8DA6DE;--garden:#A3BF8E;--home:#D9907F;--read:#C3A3D2;--paper:#151A2A;--codebg:#0B0D16}
+body{background:var(--bg);color:var(--ink);font:400 18px/29px 'Literata',Georgia,serif;font-variation-settings:"opsz" 14}
+.cap{font-family:'Manrope',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
+.fr{font-family:'Fraunces',serif;font-variation-settings:"SOFT" 50,"WONK" 0}
+.mast{height:60px;display:flex;align-items:center;padding:0 28px 0 20px;gap:30px;border-bottom:3px double var(--ink)}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.night .lights i{filter:brightness(.8)}
+.word{font:italic 700 23px/1 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 72;letter-spacing:-.02em;margin-right:8px}
+.word b{font-style:normal;font-weight:800}
+.tabs{display:flex;gap:26px;height:100%;align-items:stretch}
+.tabs span{display:flex;align-items:center;font:600 15px 'Manrope';color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-3px;gap:7px}
+.tabs span.on{color:var(--ink);border-color:var(--sec)}
+.tabs span .td{width:6px;height:6px;border-radius:50%;background:var(--today)}
+.tabs span.add{color:var(--ink3)}
+.srch{margin-left:auto;display:flex;align-items:center;gap:12px;font:500 13.5px 'Manrope';color:var(--ink2)}
+.srch kbd{font:600 11px 'Manrope';border:1px solid var(--hair);border-radius:5px;padding:2px 6px;color:var(--ink2)}
+.rh{display:flex;justify-content:space-between;align-items:center;height:38px;padding:0 120px;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--hair)}
+.rh .fo{color:var(--ink3)}
+.spread{display:grid;grid-template-columns:700px 260px;gap:72px;padding:22px 0 0;justify-content:center;margin-left:-40px}
+.cover{height:132px;border-radius:2px;overflow:hidden;display:block}
+h1{font:600 48px/52px 'Fraunces';font-variation-settings:"SOFT" 50,"opsz" 96;letter-spacing:-.015em;margin:18px 0 8px}
+.props{font-size:11.5px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.props .s{color:var(--sec)}.props i{font-style:normal;color:var(--ink3)}
+.lede{margin:16px 0 0;position:relative}
+.drop{float:left;font:600 64px/52px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 144;color:var(--sec);margin:5px 10px 0 -2px;padding-right:2px}
+.blk{position:relative}
+.sect{position:absolute;left:-36px;top:2px;font:700 15px/26px 'Manrope';color:var(--ink3);width:22px;height:26px;text-align:center;border-radius:4px}
+.blk.hov .sect{color:var(--ink);background:var(--band)}
+h2{font:500 24px/30px 'Fraunces';font-variation-settings:"SOFT" 50,"opsz" 48;margin:22px 0 4px}
+ol{list-style:none;margin:0;padding:0}
+ol li{position:relative;padding-left:0}
+ol li .nm{position:absolute;left:-34px;width:24px;text-align:right;font:500 20px/29px 'Fraunces';color:var(--sec);font-variant-numeric:oldstyle-nums}
+ol li.dn{color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--ink3)}
+.pull{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);margin:16px 0 0;padding:10px 0 12px;font:italic 400 21px/29px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 36}
+.pull .cap{display:block;font-style:normal;font-size:10.5px;color:var(--sec);margin-bottom:2px}
+.dbx{border-top:3px double var(--ink);border-bottom:3px double var(--ink);margin-top:20px}
+.dbx .hd{display:flex;align-items:center;gap:16px;height:38px;border-bottom:1px solid var(--hair);font-size:11px}
+.dbx .hd .t{font:600 17px 'Fraunces';text-transform:none;letter-spacing:0;color:var(--ink)}
+.dbx .hd .v{color:var(--ink3)}.dbx .hd .v b{color:var(--ink);font-weight:800}
+.dbx .hd .sum{margin-left:auto;color:var(--ink2)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr)}
+.cols>div{padding:10px 16px 6px 0}.cols>div+div{padding-left:16px;border-left:1px solid var(--hair)}
+.cols .ch{font-size:10.5px;color:var(--ink2);margin-bottom:6px}.cols .ch b{color:var(--sec)}
+.it{padding:6px 0 7px;border-bottom:1px solid var(--hair)}.it:last-child{border:0}
+.it .h{font:700 14.5px/19px 'Manrope'}.it .st{font:400 13px/18px 'Literata';color:var(--ink2);margin-top:2px}
+.rail{border-left:1px solid var(--hair);padding:2px 0 0 26px;font-size:15px}
+.rail .rl{font-size:10.5px;color:var(--ink2);margin:0 0 10px;display:flex;justify-content:space-between}
+.rail .rl+*{margin-top:0}
+.rail .grp{margin-bottom:26px}
+.rail .pg{font:500 14.5px/30px 'Manrope';color:var(--ink2);display:flex;justify-content:space-between;border-bottom:1px solid var(--hair)}
+.rail .pg.on{color:var(--ink);font-weight:700}.rail .pg.on span:last-child{color:var(--sec)}
+.cite{margin-bottom:12px}.cite .ct{font:700 14px/20px 'Manrope'}.cite .cq{font:italic 400 14px/20px 'Literata';color:var(--ink2)}
+.ol{font:500 13.5px/26px 'Manrope';color:var(--ink2)}.ol.on{color:var(--ink)}.ol.in{padding-left:14px}
+.ada{display:inline-block;font-size:9.5px;color:var(--ink2);border:1px solid var(--hair);padding:0 5px;border-radius:3px;margin-left:6px;vertical-align:2px;line-height:16px}
+/* frosted slash */
+.slash{position:absolute;width:520px;background:var(--frost);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px);border:1px solid var(--hair);border-radius:14px;box-shadow:0 1px 2px rgba(28,34,48,.08),0 20px 50px rgba(28,34,48,.18);display:grid;grid-template-columns:150px 1fr;overflow:hidden;z-index:5}
+.slash .cats{border-right:1px solid var(--hair);padding:10px 8px}
+.slash .cats div{font-size:10.5px;color:var(--ink2);padding:8px 10px;border-radius:7px}.slash .cats .on{background:var(--ink);color:var(--bg)}
+.slash .items{padding:8px}
+.slash .si{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:8px;border-radius:9px;align-items:center}
+.slash .si.on{background:var(--band)}
+.slash .pv{height:36px;border:1px solid var(--hair);border-radius:6px;background:var(--surface);display:flex;align-items:center;justify-content:center;font:600 13px 'Fraunces';color:var(--ink2)}
+.slash .nm2{font:700 14px/18px 'Manrope'}.slash .ds{font:13px/17px 'Literata';color:var(--ink2)}
+.dateline{font:italic 400 14px/20px 'Literata';color:var(--ink2);text-align:center}
+.dateline .cap{font-style:normal;font-size:10px;color:var(--ink3);margin:0 8px}
+
+.alm{width:1200px;margin:0 auto;padding-top:18px}
+.ah{display:flex;align-items:flex-end;gap:40px;padding-bottom:14px}
+.month{font:300 112px/88px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 144;letter-spacing:-.03em;color:var(--ink)}
+.month em{font-style:italic;font-weight:400;color:var(--sec)}
+.yr{font:500 24px/1 'Fraunces';color:var(--ink2);margin-bottom:8px;font-variant-numeric:oldstyle-nums}
+.ameta{margin-left:auto;text-align:right}
+.ameta .t{font:600 26px/30px 'Fraunces'}.ameta .v{font-size:11px;color:var(--ink3);margin-top:8px}.ameta .v b{color:var(--ink);font-weight:800}.ameta .sum{font-size:11px;color:var(--ink2);margin-top:6px}
+.grid{border-top:3px double var(--ink);border-bottom:3px double var(--ink)}
+.wd{display:grid;grid-template-columns:repeat(7,1fr);font-size:10.5px;color:var(--ink2);border-bottom:1px solid var(--ink);height:30px;align-items:center}
+.wd span{padding-left:10px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:1px solid var(--hair);height:104px}.wk:last-child{border-bottom:0}
+.dc{padding:6px 10px;border-left:1px solid var(--hair);color:var(--ink2);position:relative}.dc:first-child{border-left:0}
+.dc .dn{font:500 22px/28px 'Fraunces';font-variant-numeric:lining-nums;display:inline-block;min-width:30px}
+.dc.out .dn{color:var(--ink3);font-weight:300}
+.dc .en{font:13.5px/18px 'Literata';margin-top:3px;color:var(--ink2)}.dc .en .cap{font-size:9.5px;color:var(--sec);letter-spacing:.1em}
+.dc.cur{color:var(--ink)}.dc.cur .en{color:var(--ink)}
+.dc.today .dn{background:var(--today);color:#1C2230;border-radius:50%;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;margin:-3px 0 0 -6px}
+.wk.curw{background:var(--surface)}
+.bot{display:flex;justify-content:space-between;align-items:center;padding:12px 0 0;font-size:10.5px;color:var(--ink2)}
+</style></head><body class="day"><div style="--sec:var(--garden)"><div class="mast"><div class="lights"><i></i><i></i><i></i></div><div class="word">Calm <b>Notes</b></div>
+<div class="tabs"><span class=""><i class="td"></i>Today</span><span class="">Work</span><span class="">Home</span><span class="">Reading</span><span class="on">Garden</span><span class="add">+</span></div>
+<div class="srch">Search everything <kbd>⌘K</kbd><span style="color:var(--ink3)">·</span><span>Index ≡</span></div></div>
+<div class="rh cap"><span>Garden — Garden log</span><span class="fo">27 entries · 9 this month</span><span>Friday 11 December 2026</span></div>
+<div class="alm"><div class="ah"><div class="month">Dec<em>ember</em></div><div class="yr">2026</div>
+<div class="ameta"><div class="t">Garden log</div><div class="v cap">Table &nbsp; Board &nbsp; <b>Almanac</b> &nbsp; Timeline &nbsp; List</div><div class="sum cap">‹ Nov &nbsp;·&nbsp; filter: outdoors ▾ &nbsp;·&nbsp; Jan ›</div></div></div>
+<div class="grid"><div class="wd cap"><span>Monday</span><span>Tuesday</span><span>Wednesday</span><span>Thursday</span><span>Friday</span><span>Saturday</span><span>Sunday</span></div>
+<div class="wk "><div class="dc out  "><span class="dn">30</span></div><div class="dc   "><span class="dn">1</span></div><div class="dc   "><span class="dn">2</span><div class="en"><span class="cap">Lift</span> Dahlias</div></div><div class="dc   "><span class="dn">3</span></div><div class="dc   "><span class="dn">4</span><div class="en"><span class="cap">Sow</span> Broad beans</div></div><div class="dc   "><span class="dn">5</span></div><div class="dc   "><span class="dn">6</span></div></div><div class="wk curw"><div class="dc  cur "><span class="dn">7</span><div class="en"><span class="cap">Order</span> Seed catalogue</div></div><div class="dc  cur "><span class="dn">8</span><div class="en"><span class="cap">Mulch</span> Rose bed</div></div><div class="dc  cur "><span class="dn">9</span><div class="en"><span class="cap">Sow</span> Sweet peas, indoors</div></div><div class="dc  cur "><span class="dn">10</span></div><div class="dc  cur today"><span class="dn">11</span><div class="en"><span class="cap">Prune</span> Apple, west wall</div><div class="en"><span class="cap">Check</span> Fleece on kale</div></div><div class="dc  cur "><span class="dn">12</span><div class="en"><span class="cap">Harvest</span> Leeks</div></div><div class="dc  cur "><span class="dn">13</span></div></div><div class="wk "><div class="dc   "><span class="dn">14</span></div><div class="dc   "><span class="dn">15</span><div class="en"><span class="cap">Plant</span> Garlic, row 3</div></div><div class="dc   "><span class="dn">16</span></div><div class="dc   "><span class="dn">17</span><div class="en"><span class="cap">Clean</span> Pots & trays</div></div><div class="dc   "><span class="dn">18</span></div><div class="dc   "><span class="dn">19</span></div><div class="dc   "><span class="dn">20</span><div class="en"><span class="cap">Force</span> Rhubarb</div></div></div><div class="wk "><div class="dc   "><span class="dn">21</span><div class="en"><span class="cap">Solstice</span> Shortest day</div></div><div class="dc   "><span class="dn">22</span></div><div class="dc   "><span class="dn">23</span></div><div class="dc   "><span class="dn">24</span><div class="en"><span class="cap">Harvest</span> Sprouts</div></div><div class="dc   "><span class="dn">25</span></div><div class="dc   "><span class="dn">26</span></div><div class="dc   "><span class="dn">27</span></div></div><div class="wk "><div class="dc   "><span class="dn">28</span><div class="en"><span class="cap">Plan</span> Beds for 2027</div></div><div class="dc   "><span class="dn">29</span></div><div class="dc   "><span class="dn">30</span></div><div class="dc   "><span class="dn">31</span><div class="en"><span class="cap">Review</span> Garden log</div></div><div class="dc out  "><span class="dn">1</span></div><div class="dc out  "><span class="dn">2</span></div><div class="dc out  "><span class="dn">3</span></div></div></div>
+<div class="bot"><span class="cap">◆ Sow &nbsp; ■ Prune &nbsp; ▲ Harvest &nbsp; ○ Chores</span><span class="dateline">Last entry filed 11 Dec 09:12 by Ada<span class="cap">·</span>revised 14:02<span class="cap">·</span>on Tower</span></div>
+</div></div></body></html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>switchboard-mac</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=block">
+<style>
+@font-face{font-family:'Manrope';src:url('fonts/manrope.ttf') format('truetype');font-weight:200 800;}
+@font-face{font-family:'Literata';src:url('fonts/literata.ttf') format('truetype');font-weight:200 900;font-style:normal;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_regular.ttf');font-weight:400;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_bold.ttf');font-weight:700;}
+
+*,*::before,*::after{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.day{--bg:#EFE9DF;--band:#E5DDD0;--surface:#F7F3EB;--ink:#1A1A1A;--ink2:#5E584D;--ink3:rgba(26,22,16,.40);--hair:#D3C9B6;--hair2:rgba(60,45,20,.07);--acc:#FF5A1F;--accs:#C93D08;--shadow:0 1px 3px rgba(17,19,21,.08),0 12px 32px rgba(17,19,21,.14);
+ --kw:#3D5A99;--str:#2F7A55;--num:#8A4FB8;--com:#8A8F94;--t-doing:rgba(255,90,31,.15);--t-todo:rgba(60,45,20,.07);--t-done:rgba(47,122,85,.15);--t-blue:rgba(61,90,153,.14);--hl:rgba(255,200,60,.38)}
+.night{--bg:#0D0E0F;--band:#121314;--surface:#16181A;--ink:#ECEDEA;--ink2:#9A9EA3;--ink3:rgba(236,237,234,.34);--hair:#26292C;--hair2:rgba(236,237,234,.06);--acc:#FF6A2E;--accs:#FF7A45;--shadow:0 1px 3px rgba(0,0,0,.5),0 16px 40px rgba(0,0,0,.55);
+ --kw:#8FA8E0;--str:#7CC49A;--num:#C79BEA;--com:#6E7378;--t-doing:rgba(255,106,46,.18);--t-todo:rgba(236,237,234,.07);--t-done:rgba(124,196,154,.16);--t-blue:rgba(143,168,224,.16);--hl:rgba(255,200,60,.22)}
+body{background:var(--bg);color:var(--ink);font:400 15px/24px 'Geist',system-ui,sans-serif;font-feature-settings:"ss01"}
+.mono{font-family:'Geist Mono',ui-monospace,monospace}
+.win{position:absolute;inset:0;display:grid;grid-template-rows:38px 1fr 30px;grid-template-columns:248px 1fr 288px}
+.win.noinsp{grid-template-columns:248px 1fr}
+.title{grid-column:1/-1;display:flex;align-items:center;background:var(--band);border-bottom:1px solid var(--hair);padding:0 14px;gap:14px}
+.lights{display:flex;gap:8px;width:220px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.night .lights i{filter:saturate(.8) brightness(.85)}
+.navarrows{color:var(--ink3);font-size:13px;letter-spacing:10px}
+.crumb{font-size:12.5px;color:var(--ink2);flex:1}.crumb b{color:var(--ink);font-weight:500}.crumb s{text-decoration:none;color:var(--ink3);margin:0 7px}
+.kpill{display:flex;align-items:center;gap:10px;height:24px;padding:0 6px 0 10px;border:1px solid var(--hair);background:var(--surface);border-radius:7px;font-size:12px;color:var(--ink2);width:250px}
+.kpill span{flex:1}
+kbd{font:500 10.5px/1 'Geist Mono',monospace;color:var(--ink2);border:1px solid var(--hair);border-bottom-width:1.5px;border-radius:4px;padding:2px 4px;background:var(--surface)}
+.sync{font:11px 'Geist Mono',monospace;color:var(--ink2);display:flex;align-items:center;gap:6px}.sync i{width:6px;height:6px;border-radius:50%;background:var(--ink2);display:block}
+.side{background:var(--band);border-right:1px solid var(--hair);padding:14px 10px;overflow:hidden}
+.lab{display:flex;justify-content:space-between;font:500 10.5px/16px 'Geist',sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);padding:0 8px;margin:14px 0 4px}
+.lab:first-child{margin-top:0}.lab kbd{font-size:9.5px;padding:1px 3px}
+.row{display:flex;align-items:center;gap:7px;height:26px;padding:0 8px;border-radius:6px;font-size:13px;color:var(--ink);white-space:nowrap}
+.row .g{width:14px;text-align:center;font-size:10px;color:var(--ink2)}.row .tw{width:10px;color:var(--ink3);font-size:9px}
+.row .n{margin-left:auto;font:11px 'Geist Mono',monospace;color:var(--ink2)}
+.row.sel{background:var(--ink);color:var(--surface)}.row.sel .g,.row.sel .tw,.row.sel .n{color:var(--surface);opacity:.75}
+.row.agent .n{color:var(--ink2)}
+.ind1{padding-left:22px}.ind2{padding-left:36px}.ind3{padding-left:50px}
+.main{background:var(--surface);overflow:hidden;position:relative}
+.col{width:760px;margin:0 auto;padding:30px 0 0}
+.ptitle{display:flex;align-items:baseline;gap:12px;margin-left:34px}
+.ptitle h1{font:600 26px/32px 'Geist';letter-spacing:-.02em;margin:0}
+.ptitle .ic{font-size:16px;color:var(--ink2)}
+.meta{margin:6px 0 18px 34px;font:11.5px 'Geist Mono';color:var(--ink2);display:flex;gap:14px}
+.meta b{font-weight:500;color:var(--ink)}
+.blk{display:grid;grid-template-columns:34px 1fr;position:relative;min-height:28px}
+.gm{font:500 10px/24px 'Geist Mono';color:var(--ink3);text-align:left;padding-left:4px;padding-top:2px;letter-spacing:-.02em;white-space:nowrap}
+.blk.live::before{content:"";position:absolute;left:-6px;top:4px;bottom:4px;width:2px;background:var(--acc);border-radius:1px}
+.blk.live .gm{color:var(--acc)}
+.blk.hov .gm{color:var(--ink2)}
+.p{padding:2px 0}
+.h2{font:600 17px/24px 'Geist';letter-spacing:-.01em;padding:18px 0 4px}
+.blk.h .gm{padding-top:18px}
+code.i{font:13.5px 'Geist Mono';background:var(--hair2);border:1px solid var(--hair);border-radius:4px;padding:0 4px}
+a.l{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink3);text-underline-offset:3px}
+mark{background:var(--hl);color:inherit;padding:0 2px;border-radius:2px}
+.todo{display:flex;gap:10px;align-items:flex-start;padding:2px 0}
+.cb{width:15px;height:15px;border:1.5px solid var(--ink2);border-radius:4px;margin-top:5px;flex:none;display:flex;align-items:center;justify-content:center}
+.cb.on{background:var(--ink);border-color:var(--ink);color:var(--surface);font-size:10px;line-height:1}
+.done{color:var(--ink2);text-decoration:line-through;text-decoration-color:var(--ink3)}
+.amark{position:absolute;right:calc(100% + 2px);top:5px;font:600 9px/14px 'Geist Mono';color:var(--ink2);border:1px solid var(--hair);border-radius:3px;padding:0 3px;background:var(--surface)}
+.nest{border-left:1px solid var(--hair);margin-left:7px;padding-left:16px}
+.chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:5px;font:500 11.5px/1 'Geist Mono';color:var(--ink);white-space:nowrap}
+.chip .gl{font-size:9px}
+.c-doing{background:var(--t-doing)}.c-todo{background:var(--t-todo)}.c-done{background:var(--t-done)}.c-blue{background:var(--t-blue)}
+.caret{display:inline-block;width:1.5px;height:18px;background:var(--acc);vertical-align:-3px;margin-left:1px}
+/* linked view */
+.lv{border:1px solid var(--hair);border-radius:10px;margin:6px 0 2px;overflow:hidden;background:var(--surface)}
+.lvh{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;border-bottom:1px solid var(--hair);font-size:12.5px;background:var(--bg)}
+.night .lvh{background:var(--band)}
+.lvh b{font-weight:600}.lvh .q{font:11.5px 'Geist Mono';color:var(--ink2)}.lvh .q u{color:var(--ink);text-decoration-color:var(--ink3);text-underline-offset:3px}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px 12px 12px}
+.bcol .bh{display:flex;align-items:center;gap:6px;font:500 11.5px/20px 'Geist';color:var(--ink2);margin-bottom:6px}.bcol .bh .n{font-family:'Geist Mono';color:var(--ink3)}
+.card{border:1px solid var(--hair);border-radius:7px;padding:7px 9px;margin-bottom:6px;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.card .t{font:500 12.5px/18px 'Geist'}.card .m{display:flex;gap:6px;margin-top:5px}.card .m .chip{height:17px;font-size:10.5px;padding:0 5px}
+/* code */
+.codeb{border:1px solid var(--hair);border-radius:10px;background:var(--bg);margin:6px 0;overflow:hidden}
+.night .codeb{background:#101112}
+.codeh{display:flex;justify-content:space-between;align-items:center;height:28px;padding:0 10px;border-bottom:1px solid var(--hair);font:11px 'Geist Mono';color:var(--ink2)}
+.codebody{display:grid;grid-template-columns:34px 1fr;font:12.5px/20px 'Geist Mono';padding:8px 0}
+.ln{color:var(--ink3);text-align:right;padding-right:12px}
+.k{color:var(--kw)}.s{color:var(--str)}.nu{color:var(--num)}.c{color:var(--com);font-style:italic}.f{font-weight:600}
+/* slash */
+.slash{position:absolute;width:330px;background:var(--surface);border:1px solid var(--hair);border-radius:10px;box-shadow:var(--shadow);padding:6px;z-index:5}
+.slash .sl{font:500 10px/16px 'Geist';letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);padding:6px 8px 2px}
+.si{display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:6px;font-size:13px}
+.si .ico{width:22px;height:22px;border:1px solid var(--hair);border-radius:5px;display:flex;align-items:center;justify-content:center;font:500 10px 'Geist Mono';color:var(--ink2)}
+.si .sc{margin-left:auto;font:11px 'Geist Mono';color:var(--ink3)}
+.si.on{background:var(--ink);color:var(--surface)}.si.on .ico{border-color:transparent;background:rgba(255,255,255,.12);color:var(--surface)}.si.on .sc{color:var(--surface);opacity:.6}
+.night .si.on .ico{background:rgba(0,0,0,.1)}
+.si em{font-style:normal;text-decoration:underline;text-underline-offset:3px}
+.slf{border-top:1px solid var(--hair);margin-top:4px;padding:6px 8px 2px;font:10.5px 'Geist Mono';color:var(--ink3);display:flex;gap:12px}
+/* inspector */
+.insp{background:var(--band);border-left:1px solid var(--hair);padding:14px 16px;overflow:hidden}
+.insp .lab{padding:0;margin:20px 0 8px}.insp .lab:first-child{margin-top:0}
+.prop{display:grid;grid-template-columns:78px 1fr;align-items:center;min-height:28px;font-size:13px}
+.prop .pk{color:var(--ink2);font-size:12px}.prop .pv{display:flex;gap:5px;flex-wrap:wrap}
+.prop .mv{font:12px 'Geist Mono'}
+.bl{display:flex;gap:8px;font-size:13px;height:26px;align-items:center}.bl .ar{color:var(--ink3);font-family:'Geist Mono';font-size:11px}
+.ctx{font-size:11.5px;color:var(--ink2);margin:-4px 0 6px 19px;line-height:16px}
+.ol{font-size:12.5px;color:var(--ink2);height:24px;display:flex;align-items:center}.ol.on{color:var(--ink);font-weight:500}
+.prov{margin-top:20px;border:1px dashed var(--hair);border-radius:8px;padding:9px 11px;font-size:12px;color:var(--ink2);line-height:18px}
+.prov b{font:600 11px 'Geist Mono';color:var(--ink)}
+/* strip */
+.strip{grid-column:1/-1;background:var(--band);border-top:1px solid var(--hair);display:flex;align-items:center;gap:18px;padding:0 14px;font:11.5px 'Geist Mono';color:var(--ink2)}
+.strip .cmd{color:var(--ink)}.strip .cmd b{color:var(--acc);font-weight:600}
+.strip .h{display:flex;gap:6px;align-items:center}.strip .sp{flex:1}
+.strip kbd{font-size:10px;padding:1px 4px}
+/* database screen */
+.dbh{padding:26px 36px 0}
+.dbt{display:flex;align-items:baseline;gap:12px}.dbt h1{font:600 26px/32px 'Geist';letter-spacing:-.02em;margin:0}
+.dbt .cnt{margin-left:auto;font:12px 'Geist Mono';color:var(--ink2)}
+.tabs{display:flex;gap:4px;margin-top:16px;border-bottom:1px solid var(--hair)}
+.tab{display:flex;gap:7px;align-items:center;height:34px;padding:0 12px;font-size:13px;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:var(--ink);border-color:var(--ink);font-weight:500}.tab .tg{font:10px 'Geist Mono';color:var(--ink3)}
+.tab.add{color:var(--ink3)}
+.qs{margin-top:14px;font:13px/26px 'Geist Mono';color:var(--ink2)}
+.qs u{color:var(--ink);text-decoration:underline;text-decoration-color:var(--ink3);text-underline-offset:4px;text-decoration-thickness:1px}
+.qs .kw2{color:var(--ink3)}.qs .sub{padding-left:46px;border-left:1px solid var(--hair);margin-left:22px}
+.qs .tools{float:right;display:flex;gap:16px;color:var(--ink2);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+.tbl{margin:14px 36px 0}
+th{font:500 11px/16px 'Geist';text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);text-align:left;padding:8px 10px;border-bottom:1px solid var(--hair);white-space:nowrap}
+th .ty{font-family:'Geist Mono';color:var(--ink3);margin-right:5px;letter-spacing:0}
+th.sorted{color:var(--ink)}
+td{padding:0 10px;height:33px;border-bottom:1px solid var(--hair2);white-space:nowrap}
+td.id{font:11.5px 'Geist Mono';color:var(--ink3);width:52px}
+td.num,th.num{text-align:right;font-family:'Geist Mono';font-size:12px}
+td.dt{font:12px 'Geist Mono'}td.dt.over{color:var(--accs)}
+td.nm{font-weight:500}
+tr.grp td{height:36px;border-bottom:1px solid var(--hair);font:500 12px 'Geist';color:var(--ink2);padding-top:8px}
+tr.grp td .chip{margin-right:8px}
+tr.hover td{background:var(--hair2)}
+tr.sel td{background:var(--ink);color:var(--surface)}tr.sel td .chip{color:var(--surface);background:rgba(255,255,255,.14)}tr.sel td.id{color:color-mix(in srgb,var(--surface) 55%,transparent)}
+.night tr.sel td .chip{background:rgba(0,0,0,.12)}
+td.focus{box-shadow:inset 0 0 0 1.5px var(--acc);border-radius:3px}
+tr.sum td{border-bottom:0;border-top:1px solid var(--hair);font:11.5px 'Geist Mono';color:var(--ink2);height:32px}
+.open{font:11px 'Geist Mono';color:var(--ink2);border:1px solid var(--hair);border-radius:4px;padding:1px 5px;margin-left:8px;background:var(--surface)}
+.av{font:600 9px 'Geist Mono';border:1px solid var(--hair);border-radius:3px;padding:0 3px;color:var(--ink2);margin-left:6px}
+</style></head><body class="day"><div class="win">
+<div class="title"><div class="lights"><i></i><i></i><i></i></div>
+<span class="navarrows">◂▸</span><div class="crumb">Work<s>/</s>Projects<s>/</s>Calm Notes<s>/</s><b>Design review</b></div>
+<div class="kpill"><span>⌕&nbsp; Search or run a command</span><kbd>⌘K</kbd></div>
+<div class="sync"><i></i>synced 14:02</div></div>
+<div class="side">
+<div class="lab"><span>Favourites</span><kbd>⌘1</kbd></div>
+<div class="row"><span class="g">◇</span>Today · Fri 11 Dec<span class="n"></span></div>
+<div class="row"><span class="g">□</span>Inbox<span class="n">12</span></div>
+<div class="row"><span class="g">■</span>Calm roadmap<span class="n"></span></div>
+<div class="lab"><span>Pages</span><kbd>⌘2</kbd></div>
+<div class="row"><span class="tw">▾</span><span class="g">■</span>Work</div>
+<div class="row ind1"><span class="tw">▾</span><span class="g">■</span>Projects</div>
+<div class="row ind2"><span class="tw">▾</span><span class="g">■</span>Calm Notes</div>
+<div class="row ind3 sel"><span class="tw"></span><span class="g">¶</span>Design review</div>
+<div class="row ind3"><span class="tw"></span><span class="g">¶</span>Sync protocol</div>
+<div class="row ind3"><span class="tw"></span><span class="g">¶</span>Icon brief<span class="av">a</span></div>
+<div class="row ind2"><span class="tw">▸</span><span class="g">■</span>Calm Time</div>
+<div class="row ind1"><span class="tw">▸</span><span class="g">■</span>Meetings<span class="n">34</span></div>
+<div class="row"><span class="tw">▸</span><span class="g">○</span>Home</div>
+<div class="row"><span class="tw">▸</span><span class="g">▲</span>Reading</div>
+<div class="row"><span class="tw">▸</span><span class="g">◆</span>Garden</div>
+<div class="row"><span class="tw">▸</span><span class="g">◇</span>Daily notes<span class="n">341</span></div>
+<div class="lab"><span>Databases</span><kbd>⌘3</kbd></div>
+<div class="row "><span class="g">⌗</span>Tasks<span class="n">148</span></div>
+<div class="row"><span class="g">⌗</span>Reading list<span class="n">61</span></div>
+<div class="row"><span class="g">⌗</span>Plantings<span class="n">27</span></div>
+<div class="row"><span class="g">⌗</span>Recipes<span class="n">90</span></div>
+</div>
+<div class="main"><div class="col">
+<div class="ptitle"><span class="ic">¶</span><h1>Design review</h1></div>
+<div class="meta"><span>in <b>■ Calm Notes</b> · <b>⌗ Tasks</b></span><span>created 2026-12-03</span><span>612 words</span></div>
+<div class="blk"><div class="gm">¶</div><div class="p">We agreed the board should group by <b>status</b>, not owner — the owner is always me. Next step is making the <code class="i">sync_state</code> visible without being loud; see <a class="l" href="#">Sync protocol</a> and <mark>keep it off the main canvas</mark>.</div></div>
+<div class="blk h"><div class="gm">H2</div><div class="h2">Open questions</div></div>
+<div class="blk"><div class="gm">[ ]</div><div class="todo"><span class="cb"></span><span>Pick a code theme that works in both aluminium and anodised</span></div></div>
+<div class="blk"><div class="gm">[x]</div><div class="todo"><span class="cb on">✓</span><span class="done">Mermaid diagrams in dark mode</span></div></div>
+<div class="blk"><div class="gm"><span class="amark">a</span>[ ]</div><div class="todo"><span class="cb"></span><span>Should Ada's rows land in an inbox view first?</span></div></div>
+<div class="blk live"><div class="gm">/</div><div class="p" style="color:var(--ink)">/c<span class="caret"></span> <span style="color:var(--ink3)">&nbsp;Filter blocks…</span></div></div>
+<div class="blk"><div class="gm">▸</div><div class="p"><span style="color:var(--ink2)">▸</span>&nbsp; Notes from Tuesday's walkthrough <span class="mono" style="font-size:11px;color:var(--ink3)">· 4 blocks</span></div></div>
+<div class="blk"><div class="gm">⌗</div><div class="lv">
+ <div class="lvh"><span style="font-family:'Geist Mono';color:var(--ink2)">⌗</span><b>Tasks</b><span style="color:var(--ink2)">·</span><span>Board ▾</span><span class="q">where <u>Project is Calm Notes</u> and <u>Status ≠ Done</u></span><span style="margin-left:auto" class="q">6 rows</span></div>
+ <div class="board">
+  <div class="bcol"><div class="bh"><span class="chip c-todo"><span class="gl">○</span>Todo</span><span class="n">3</span></div>
+   <div class="card"><div class="t">Icon set for page types</div><div class="m"><span class="chip c-blue">12-14</span><span class="chip c-todo">1</span></div></div>
+   <div class="card"><div class="t">Search filters panel</div><div class="m"><span class="chip c-blue">12-18</span><span class="chip c-todo">3</span></div></div></div>
+  <div class="bcol"><div class="bh"><span class="chip c-doing"><span class="gl">◆</span>Doing</span><span class="n">2</span></div>
+   <div class="card"><div class="t">Quiet sync indicator</div><div class="m"><span class="chip c-blue">12-12</span><span class="chip c-todo">3</span></div></div>
+   <div class="card"><div class="t">Board grouping</div><div class="m"><span class="chip c-blue">12-13</span><span class="chip c-todo">2</span></div></div></div>
+  <div class="bcol"><div class="bh"><span class="chip c-done"><span class="gl">●</span>Review</span><span class="n">1</span></div>
+   <div class="card"><div class="t">Slash menu shortcuts</div><div class="m"><span class="chip c-blue">12-10</span><span class="chip c-todo">1</span></div></div></div>
+ </div></div></div>
+<div class="blk h"><div class="gm">H2</div><div class="h2">Sync sketch</div></div>
+<div class="blk"><div class="gm">```</div><div class="codeb"><div class="codeh"><span>TypeScript ▾</span><span>⧉ copy</span></div>
+<div class="codebody"><div class="ln">1<br>2<br>3<br>4</div><div><span class="c">// a block is dirty until Tower acknowledges its version</span><br><span class="k">export function</span> <span class="f">isSettled</span>(b: Block, ack: <span class="k">number</span>) {<br>&nbsp;&nbsp;<span class="k">return</span> b.version &lt;= ack &amp;&amp; b.status !== <span class="s">"conflict"</span>;<br>}</div></div></div></div>
+</div>
+<div class="slash" style="left:calc(50% - 380px + 34px);top:404px">
+ <div class="sl">Text</div>
+ <div class="si on"><span class="ico">[ ]</span>To-do list<span class="sc">[]</span></div>
+ <div class="si"><span class="ico">!</span><span><em>C</em>allout</span><span class="sc">&gt;!</span></div>
+ <div class="sl">Code &amp; diagrams</div>
+ <div class="si"><span class="ico">{}</span><span><em>C</em>ode block</span><span class="sc">```</span></div>
+ <div class="si"><span class="ico">◇→</span>Mermaid diagram<span class="sc">```mmd</span></div>
+ <div class="sl">Database</div>
+ <div class="si"><span class="ico">⌗</span><span><em>C</em>alendar view of…</span><span class="sc">/cal</span></div>
+ <div class="si"><span class="ico">||</span><span><em>C</em>olumns</span><span class="sc">/col</span></div>
+ <div class="slf"><span>↑↓ choose</span><span>⏎ insert</span><span>⇥ nest</span><span>esc</span></div>
+</div>
+</div>
+<div class="insp">
+ <div class="lab"><span>Properties</span><kbd>⌘I</kbd></div>
+ <div class="prop"><span class="pk">Status</span><span class="pv"><span class="chip c-doing"><span class="gl">◆</span>Doing</span></span></div>
+ <div class="prop"><span class="pk">Due</span><span class="pv mv">2026-12-14 Mon</span></div>
+ <div class="prop"><span class="pk">Project</span><span class="pv"><span class="chip c-todo"><span class="gl">■</span>Calm Notes</span></span></div>
+ <div class="prop"><span class="pk">Effort</span><span class="pv mv">3</span></div>
+ <div class="prop"><span class="pk">Tags</span><span class="pv"><span class="chip c-todo"><span class="gl">○</span>design</span><span class="chip c-todo"><span class="gl">○</span>sync</span></span></div>
+ <div class="prop"><span class="pk">Modified</span><span class="pv mv" style="color:var(--ink2)">today 13:58</span></div>
+ <div class="lab"><span>Backlinks · 3</span><kbd>⌘B</kbd></div>
+ <div class="bl"><span class="ar">←</span>Weekly plan</div><div class="ctx">…finish the <u>Design review</u> before Monday…</div>
+ <div class="bl"><span class="ar">←</span>Calm roadmap</div>
+ <div class="bl"><span class="ar">←</span><span class="mono" style="font-size:12.5px">2026-12-09</span></div>
+ <div class="lab"><span>Outline</span><kbd>⌘O</kbd></div>
+ <div class="ol on">Open questions</div><div class="ol">&nbsp;&nbsp;Notes from Tuesday</div><div class="ol">Tasks · Board</div><div class="ol">Sync sketch</div>
+ <div class="prov"><b>a · 1 block</b> added by Ada at 09:12 via API. Edit it and the mark goes away. <span style="color:var(--ink)">Review ›</span></div>
+</div>
+<div class="strip"><span class="cmd"><b>›</b> /c</span><span class="h"><kbd>↑</kbd><kbd>↓</kbd> choose</span><span class="h"><kbd>⏎</kbd> insert</span><span class="h"><kbd>⌘⇧↑↓</kbd> move block</span><span class="h"><kbd>⌘.</kbd> collapse</span><span class="sp"></span><span>edited 2m ago</span><span>a 1</span><span>612 w</span></div>
+</div></body></html>

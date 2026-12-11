@@ -1,0 +1,117 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>broadsheet-mac</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..800,0..100;1,9..144,300..800,0..100&family=Literata:ital,opsz,wght@1,7..72,300..700&family=Geist+Mono:wght@400;500&display=block">
+<style>
+@font-face{font-family:'Manrope';src:url('fonts/manrope.ttf') format('truetype');font-weight:200 800;}
+@font-face{font-family:'Literata';src:url('fonts/literata.ttf') format('truetype');font-weight:200 900;font-style:normal;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_regular.ttf');font-weight:400;}
+@font-face{font-family:'Atkinson Hyperlegible';src:url('fonts/atkinson_bold.ttf');font-weight:700;}
+
+*,*::before,*::after{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+.day{--bg:#F7F5F0;--band:#EFECE5;--surface:#FFFFFF;--ink:#1C2230;--ink2:#555C6E;--ink3:rgba(28,34,48,.4);--hair:#DCD8CE;--acc:#E58A1F;--today:#F2A541;--frost:rgba(255,255,255,.78);--work:#2F4F8F;--garden:#4F6B3A;--home:#8A3B2E;--read:#6B4C7A;--paper:#F7F5F0;--codebg:#1C2230}
+.night{--bg:#10131F;--band:#151A2A;--surface:#1A1F30;--ink:#E8E6F0;--ink2:#A3A8BC;--ink3:rgba(232,230,240,.38);--hair:#2A3046;--acc:#F2A541;--today:#F2A541;--frost:rgba(30,36,56,.82);--work:#8DA6DE;--garden:#A3BF8E;--home:#D9907F;--read:#C3A3D2;--paper:#151A2A;--codebg:#0B0D16}
+body{background:var(--bg);color:var(--ink);font:400 18px/29px 'Literata',Georgia,serif;font-variation-settings:"opsz" 14}
+.cap{font-family:'Manrope',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
+.fr{font-family:'Fraunces',serif;font-variation-settings:"SOFT" 50,"WONK" 0}
+.mast{height:60px;display:flex;align-items:center;padding:0 28px 0 20px;gap:30px;border-bottom:3px double var(--ink)}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.lights i:nth-child(1){background:#FF5F57}.lights i:nth-child(2){background:#FEBC2E}.lights i:nth-child(3){background:#28C840}
+.night .lights i{filter:brightness(.8)}
+.word{font:italic 700 23px/1 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 72;letter-spacing:-.02em;margin-right:8px}
+.word b{font-style:normal;font-weight:800}
+.tabs{display:flex;gap:26px;height:100%;align-items:stretch}
+.tabs span{display:flex;align-items:center;font:600 15px 'Manrope';color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-3px;gap:7px}
+.tabs span.on{color:var(--ink);border-color:var(--sec)}
+.tabs span .td{width:6px;height:6px;border-radius:50%;background:var(--today)}
+.tabs span.add{color:var(--ink3)}
+.srch{margin-left:auto;display:flex;align-items:center;gap:12px;font:500 13.5px 'Manrope';color:var(--ink2)}
+.srch kbd{font:600 11px 'Manrope';border:1px solid var(--hair);border-radius:5px;padding:2px 6px;color:var(--ink2)}
+.rh{display:flex;justify-content:space-between;align-items:center;height:38px;padding:0 120px;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--hair)}
+.rh .fo{color:var(--ink3)}
+.spread{display:grid;grid-template-columns:700px 260px;gap:72px;padding:22px 0 0;justify-content:center;margin-left:-40px}
+.cover{height:132px;border-radius:2px;overflow:hidden;display:block}
+h1{font:600 48px/52px 'Fraunces';font-variation-settings:"SOFT" 50,"opsz" 96;letter-spacing:-.015em;margin:18px 0 8px}
+.props{font-size:11.5px;color:var(--ink2);display:flex;gap:10px;align-items:center}
+.props .s{color:var(--sec)}.props i{font-style:normal;color:var(--ink3)}
+.lede{margin:16px 0 0;position:relative}
+.drop{float:left;font:600 64px/52px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 144;color:var(--sec);margin:5px 10px 0 -2px;padding-right:2px}
+.blk{position:relative}
+.sect{position:absolute;left:-36px;top:2px;font:700 15px/26px 'Manrope';color:var(--ink3);width:22px;height:26px;text-align:center;border-radius:4px}
+.blk.hov .sect{color:var(--ink);background:var(--band)}
+h2{font:500 24px/30px 'Fraunces';font-variation-settings:"SOFT" 50,"opsz" 48;margin:22px 0 4px}
+ol{list-style:none;margin:0;padding:0}
+ol li{position:relative;padding-left:0}
+ol li .nm{position:absolute;left:-34px;width:24px;text-align:right;font:500 20px/29px 'Fraunces';color:var(--sec);font-variant-numeric:oldstyle-nums}
+ol li.dn{color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--ink3)}
+.pull{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);margin:16px 0 0;padding:10px 0 12px;font:italic 400 21px/29px 'Fraunces';font-variation-settings:"SOFT" 100,"opsz" 36}
+.pull .cap{display:block;font-style:normal;font-size:10.5px;color:var(--sec);margin-bottom:2px}
+.dbx{border-top:3px double var(--ink);border-bottom:3px double var(--ink);margin-top:20px}
+.dbx .hd{display:flex;align-items:center;gap:16px;height:38px;border-bottom:1px solid var(--hair);font-size:11px}
+.dbx .hd .t{font:600 17px 'Fraunces';text-transform:none;letter-spacing:0;color:var(--ink)}
+.dbx .hd .v{color:var(--ink3)}.dbx .hd .v b{color:var(--ink);font-weight:800}
+.dbx .hd .sum{margin-left:auto;color:var(--ink2)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr)}
+.cols>div{padding:10px 16px 6px 0}.cols>div+div{padding-left:16px;border-left:1px solid var(--hair)}
+.cols .ch{font-size:10.5px;color:var(--ink2);margin-bottom:6px}.cols .ch b{color:var(--sec)}
+.it{padding:6px 0 7px;border-bottom:1px solid var(--hair)}.it:last-child{border:0}
+.it .h{font:700 14.5px/19px 'Manrope'}.it .st{font:400 13px/18px 'Literata';color:var(--ink2);margin-top:2px}
+.rail{border-left:1px solid var(--hair);padding:2px 0 0 26px;font-size:15px}
+.rail .rl{font-size:10.5px;color:var(--ink2);margin:0 0 10px;display:flex;justify-content:space-between}
+.rail .rl+*{margin-top:0}
+.rail .grp{margin-bottom:26px}
+.rail .pg{font:500 14.5px/30px 'Manrope';color:var(--ink2);display:flex;justify-content:space-between;border-bottom:1px solid var(--hair)}
+.rail .pg.on{color:var(--ink);font-weight:700}.rail .pg.on span:last-child{color:var(--sec)}
+.cite{margin-bottom:12px}.cite .ct{font:700 14px/20px 'Manrope'}.cite .cq{font:italic 400 14px/20px 'Literata';color:var(--ink2)}
+.ol{font:500 13.5px/26px 'Manrope';color:var(--ink2)}.ol.on{color:var(--ink)}.ol.in{padding-left:14px}
+.ada{display:inline-block;font-size:9.5px;color:var(--ink2);border:1px solid var(--hair);padding:0 5px;border-radius:3px;margin-left:6px;vertical-align:2px;line-height:16px}
+/* frosted slash */
+.slash{position:absolute;width:520px;background:var(--frost);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px);border:1px solid var(--hair);border-radius:14px;box-shadow:0 1px 2px rgba(28,34,48,.08),0 20px 50px rgba(28,34,48,.18);display:grid;grid-template-columns:150px 1fr;overflow:hidden;z-index:5}
+.slash .cats{border-right:1px solid var(--hair);padding:10px 8px}
+.slash .cats div{font-size:10.5px;color:var(--ink2);padding:8px 10px;border-radius:7px}.slash .cats .on{background:var(--ink);color:var(--bg)}
+.slash .items{padding:8px}
+.slash .si{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:8px;border-radius:9px;align-items:center}
+.slash .si.on{background:var(--band)}
+.slash .pv{height:36px;border:1px solid var(--hair);border-radius:6px;background:var(--surface);display:flex;align-items:center;justify-content:center;font:600 13px 'Fraunces';color:var(--ink2)}
+.slash .nm2{font:700 14px/18px 'Manrope'}.slash .ds{font:13px/17px 'Literata';color:var(--ink2)}
+.dateline{font:italic 400 14px/20px 'Literata';color:var(--ink2);text-align:center}
+.dateline .cap{font-style:normal;font-size:10px;color:var(--ink3);margin:0 8px}
+</style></head><body class="day"><div style="--sec:var(--work)"><div class="mast"><div class="lights"><i></i><i></i><i></i></div><div class="word">Calm <b>Notes</b></div>
+<div class="tabs"><span class=""><i class="td"></i>Today</span><span class="on">Work</span><span class="">Home</span><span class="">Reading</span><span class="">Garden</span><span class="add">+</span></div>
+<div class="srch">Search everything <kbd>⌘K</kbd><span style="color:var(--ink3)">·</span><span>Index ≡</span></div></div>
+<div class="rh cap"><span>Work — Projects — Calm Notes</span><span class="fo">Page 4 of 11 in this section</span><span>Friday 11 December 2026</span></div>
+<div class="spread"><div class="col">
+<svg class="cover" viewBox="0 0 700 132" preserveAspectRatio="xMidYMid slice" style="height:132px;width:100%">
+<defs><pattern id="cd1" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.3" fill="var(--work)"/></pattern>
+<pattern id="cd2" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2.4" fill="var(--work)"/></pattern>
+<pattern id="cd3" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="2.5" cy="2.5" r=".9" fill="var(--work)"/></pattern></defs>
+<rect width="700" height="132" fill="var(--paper)"/>
+<rect width="700" height="132" fill="url(#cd3)" opacity=".55"/>
+<circle cx="469" cy="60.720000000000006" r="39.6" fill="url(#cd2)"/>
+<circle cx="469" cy="60.720000000000006" r="39.6" fill="none" stroke="var(--work)" stroke-width="1.5"/>
+<path d="M0 92.39999999999999 C119.00000000000001 59.4 210 72.60000000000001 301 87.12 S518 66 700 81.84 V132 H0Z" fill="url(#cd1)"/>
+<path d="M0 113.52 C161 87.12 280 125.39999999999999 420 102.96000000000001 S616 92.39999999999999 700 105.60000000000001 V132 H0Z" fill="var(--work)"/>
+<path d="M60 132 L60 79.2 M54 87.12 L60 79.2 L66 87.12" stroke="var(--work)" stroke-width="2" fill="none"/>
+</svg>
+<h1>Design review</h1>
+<div class="props cap"><span class="s">◆ Doing</span><i>·</i><span>Due Mon 14 Dec</span><i>·</i><span>■ Calm Notes</span><i>·</i><span>Effort 3</span></div>
+<p class="lede"><span class="drop">W</span>e agreed the board should group by status, not owner — the owner is always me. What's left is making sync visible without ever being loud, so that a page reads like a page and not like a dashboard.</p>
+<div class="blk hov"><span class="sect">§</span><h2>Open questions</h2></div>
+<ol><li><span class="nm">1</span>Which code theme holds up on both paper and night?</li>
+<li class="dn"><span class="nm">2</span>Mermaid diagrams in dark mode</li>
+<li><span class="nm">3</span>Should Ada's new rows land in an inbox first?<span class="ada cap">Filed by Ada</span></li></ol>
+<div class="pull"><span class="cap">Decision</span>The rail shows siblings, citations and the outline — never settings.</div>
+<div class="dbx"><div class="hd cap"><span class="t">Tasks</span><span class="v"><b>Board</b> &nbsp; Table &nbsp; Calendar &nbsp; Timeline</span><span class="sum">6 open · filter: Calm Notes ▾</span></div>
+<div class="cols"><div><div class="ch cap"><b>○</b> To do · 3</div><div class="it"><div class="h">Icon set for page types</div><div class="st">One glyph per block type, drawn on a 16px grid.</div></div></div>
+<div><div class="ch cap"><b>◆</b> Doing · 2</div><div class="it"><div class="h">Quiet sync indicator</div><div class="st">Fold sync state into the dateline.</div></div></div>
+<div><div class="ch cap"><b>●</b> Review · 1</div><div class="it"><div class="h">Slash menu previews</div><div class="st">Each item shows how the block will look.</div></div></div></div></div>
+</div>
+<div class="rail">
+<div class="grp"><div class="rl cap"><span>In this section</span><span>11</span></div>
+<div class="pg"><span>Roadmap</span><span></span></div><div class="pg on"><span>Design review</span><span>◆</span></div><div class="pg"><span>Sync protocol</span><span></span></div><div class="pg"><span>Icon brief</span><span class="ada cap" style="margin:0;align-self:center">Ada</span></div><div class="pg"><span>Field guide</span><span></span></div></div>
+<div class="grp"><div class="rl cap"><span>Cited by</span><span>3</span></div>
+<div class="cite"><div class="ct">Weekly plan</div><div class="cq">“…finish the design review before Monday…”</div></div>
+<div class="cite"><div class="ct">Calm roadmap</div><div class="cq">“…see design review for the board…”</div></div>
+<div class="cite"><div class="ct">Wednesday 9 December</div><div class="cq">“…walkthrough notes moved to…”</div></div></div>
+<div class="grp"><div class="rl cap"><span>Outline</span><span></span></div>
+<div class="ol">Lede</div><div class="ol on">Open questions</div><div class="ol in">Decision</div><div class="ol">Tasks</div></div>
+<div class="grp" style="border-top:3px double var(--ink);padding-top:12px"><div class="rl cap"><span>Dateline</span><span></span></div><div style="font:italic 400 14.5px/22px Literata;color:var(--ink2)">Filed 3 Dec · revised today 14:02 · on Tower. Item 3 filed by Ada, 09:12.</div></div>
+</div></div></div></body></html>
