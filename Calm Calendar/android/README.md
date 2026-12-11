@@ -53,7 +53,7 @@ app/src/main/java/app/calm/calendar/
 - Deleting a label takes it off events and overrides as separate `label_ids` upserts, then deletes
   the label; untouched sample rows are changed locally without being uploaded (as on the Mac).
 
-- Server URL defaults to `http://100.124.253.88:8787`. Cleartext HTTP is allowed only for that
+- Server URL defaults to Tower, `https://unraid-server.tailfc0f2a.ts.net:8787`. Pairing is always offered in Settings (a phone paired with a server that has gone away can pair again), and switching servers unpairs first. Cleartext HTTP is allowed only for the old Mac address `100.124.253.88`
   host and loopback (`res/xml/network_security_config.xml`); during development the phone can reach
   the Mac's server through `adb reverse tcp:8787 tcp:8787` at `http://127.0.0.1:8787`.
 - Pinch: spreading two fingers on the agenda opens the month; pinching them together returns.

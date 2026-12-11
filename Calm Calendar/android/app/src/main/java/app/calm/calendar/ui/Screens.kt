@@ -221,16 +221,26 @@ fun SettingsScreen(repo: Repository, snap: Snapshot, onBack: () -> Unit) {
             Text("Sync", style = Calm.type.section)
             Text("Your calendar syncs only with your own server.", style = Calm.type.small)
             Field(url, { url = it }, "Server URL", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            if (url.trim().trimEnd('/') != snap.serverUrl) TextAction("Use this server") { scope.launch { repo.setServerUrl(url); message = "Server saved." } }
-            if (!snap.paired) {
-                Field(code, { code = it }, "Pairing code", keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
-                TextAction("Pair this phone", strong = true, enabled = code.isNotBlank()) {
-                    scope.launch {
-                        repo.setServerUrl(url)
-                        message = "Pairing…"
-                        val r = repo.pair(code)
-                        message = if (r is SyncOutcome.Ok) "Paired." else outcomeText(r)
-                    }
+            if (url.trim().trimEnd('/') != snap.serverUrl) TextAction("Use this server") {
+                scope.launch {
+                    val dropped = repo.setServerUrl(url)
+                    message = if (dropped) "Server saved. This phone was paired with the old server, so enter this server's pairing code below."
+                              else "Server saved. Enter its pairing code below."
+                }
+            }
+            // Always offered: a phone paired with a server that has gone away must be able to pair again.
+            Text(
+                if (snap.paired) "Paired with ${snap.serverUrl}. To pair again, enter a new code." else "Enter the pairing code from your server.",
+                style = Calm.type.small,
+            )
+            Field(code, { code = it }, "Pairing code", keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+            TextAction(if (snap.paired) "Pair again" else "Pair this phone", strong = true, enabled = code.isNotBlank()) {
+                scope.launch {
+                    if (url.trim().trimEnd('/') != snap.serverUrl) repo.setServerUrl(url)
+                    message = "Pairing…"
+                    val r = repo.pair(code)
+                    message = if (r is SyncOutcome.Ok) "Paired." else outcomeText(r)
+                    if (r is SyncOutcome.Ok) code = ""
                 }
             }
             FormRow("Status") { Text(if (snap.syncing) "Syncing…" else (snap.status ?: if (snap.paired) "Paired" else "Not paired"), style = Calm.type.line) }

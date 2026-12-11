@@ -22,7 +22,7 @@ object Keys {
     const val LAST_STATUS = "last_status"
     const val WEEK_START = "week_start"
     const val SEEDED = "seeded"
-    const val DEFAULT_SERVER = "http://100.124.253.88:8787"
+    const val DEFAULT_SERVER = "https://unraid-server.tailfc0f2a.ts.net:8787"
 }
 
 sealed interface SyncOutcome {

@@ -147,12 +147,24 @@ class Repository(private val context: Context, val store: Store) {
 
     // ---- settings ----
 
-    suspend fun setServerUrl(url: String) = withContext(Dispatchers.IO) {
+    /**
+     * Switch to another server. A pairing belongs to one server, so if this phone is paired it is
+     * unpaired first (revoked on the old server, best effort); the user then pairs with the new one.
+     * Returns true when an existing pairing was dropped.
+     */
+    suspend fun setServerUrl(url: String): Boolean = withContext(Dispatchers.IO) {
         val clean = url.trim().trimEnd('/')
+        var dropped = false
         if (clean != (store.getValue(Keys.SERVER_URL) ?: Keys.DEFAULT_SERVER)) {
+            if (store.getValue(Keys.TOKEN) != null) {
+                stopLive()
+                syncMutex.withLock { engine().unpair() }
+                dropped = true
+            }
             store.setValue(Keys.SERVER_URL, clean)
         }
         reload()
+        dropped
     }
 
     suspend fun setWeekStart(monday: Boolean) = withContext(Dispatchers.IO) {

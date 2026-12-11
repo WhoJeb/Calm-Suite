@@ -5,6 +5,7 @@
 #
 # Layout under /mnt/user/appdata/calm:
 #   app/       the source this script builds from (replaced on every deploy)
+#   assets/    Calm Notes attachments, owned by uid 10001 (the container's user)
 #   .env       secrets, made on first run: POSTGRES_PASSWORD, CALM_PAIRING_CODE (chmod 600)
 #   postgres/  the Postgres 17 data
 #   backups/   nightly pg_dump files, 14 days kept
@@ -26,6 +27,9 @@ PORT=8787
 
 mkdir -p "$BASE/postgres" "$BASE/backups"
 chmod 700 "$BASE/backups"
+# Calm Notes attachments (images, files). The container runs as uid 10001, so it must own them.
+mkdir -p "$BASE/assets"
+chown 10001 "$BASE/assets"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   echo "First run: making secrets in $ENV_FILE"
@@ -72,6 +76,7 @@ docker run -d --name calm-server --network "$NET" --restart unless-stopped \
   -e CALM_PAIRING_CODE="$CALM_PAIRING_CODE" \
   -e CALM_DATABASE_URL="postgresql+psycopg://calm:${POSTGRES_PASSWORD}@calm-db:5432/calm" \
   -e CALM_TIMEZONE="$CALM_TIMEZONE" -e TZ="$TZ" \
+  -e CALM_ASSETS_DIR=/assets -v "$BASE/assets:/assets" \
   -p "127.0.0.1:$PORT:$PORT" \
   "$IMAGE" >/dev/null
 
