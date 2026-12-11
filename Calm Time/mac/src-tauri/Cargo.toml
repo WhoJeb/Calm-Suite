@@ -1,6 +1,6 @@
 [package]
 name = "calm-time"
-version = "0.1.0"
+version = "0.2.0"
 description = "Calm Time - Mac desktop app (personal time tracker)"
 authors = ["Project Calm"]
 edition = "2024"

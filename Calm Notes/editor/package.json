@@ -1,6 +1,6 @@
 {
   "name": "@calm/notes-editor",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Calm Notes block editor: framework-free TypeScript on ProseMirror, shared by the Mac app (ES module) and the Android WebView (IIFE bundle)",
   "type": "module",
   "private": true,
