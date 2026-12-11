@@ -6,7 +6,7 @@ Self-hosted productivity suite (Calm Calendar first, then notes and a time track
 
 ### Issue tracker
 
-Issues live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on `WhoJeb/Calm-Suite` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
