@@ -86,7 +86,7 @@ export function ledger(s: Snapshot, now: number, opts: { events?: boolean } = {}
       project: e.project,
       billable: e.billable,
       earnings_cents: e.earnings_cents,
-      flagged: !!e.flag,
+      flagged: isHeldOut(s, e),
     });
   }
   for (const g of s.gaps) {
@@ -362,4 +362,16 @@ export function hourGrid(s: Snapshot, l: Live): HourGrid | null {
 
   const n = gridPos(now, weekStart, R, tz);
   return { hours, rows, held, now: n.row >= 0 && n.row < rows.length ? { row: n.row, at: n.col } : null };
+}
+
+
+/**
+ * Held out of totals (spec §5.5): a *stopped* long timer that hasn't been
+ * acknowledged. A running long timer is flagged but still counts, so it is
+ * drawn and listed like any other entry.
+ */
+export function isHeldOut(s: Snapshot, e: { id: string; flag: string | null; running: boolean }): boolean {
+  if (!e.flag || e.running) return false;
+  const f = s.flags.find((x) => x.entry_id === e.id);
+  return f ? f.held_out : true;
 }

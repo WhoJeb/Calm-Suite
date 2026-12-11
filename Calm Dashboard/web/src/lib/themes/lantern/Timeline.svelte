@@ -6,6 +6,7 @@
   import { clock, eventShortTitle, hm, localDate, weekdayShort } from "../../format";
   import type { Snapshot } from "../../snapshot";
   import { freshness } from "../../status";
+  import { isHeldOut } from "../../shift";
   import { hourTicks, midnightIn, ms, shiftAxis, xOf } from "../../time";
 
   let { snapshot: s, now }: { snapshot: Snapshot; now: number } = $props();
@@ -69,7 +70,7 @@
 
   const blocks = $derived(
     s.entries
-      .filter((e) => !e.flag)
+      .filter((e) => !isHeldOut(s, e))
       .map((e) => {
         const end = e.running ? now : e.end ? ms(e.end) : now;
         const x0 = x(ms(e.start));

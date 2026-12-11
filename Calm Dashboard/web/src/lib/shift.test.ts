@@ -11,7 +11,9 @@ import {
   streakCells,
   weekDays,
   type LedgerRow,
+  isHeldOut,
 } from "./shift";
+import type { Snapshot } from "./snapshot";
 import { live, ms } from "./time";
 
 const NOW = ms("2026-12-12T02:48:00+11:00");
@@ -143,5 +145,20 @@ describe("hourGrid", () => {
     const g = hourGrid(s, live(s, NOW + 10 * 60_000))!;
     expect(g.rows[4].cells[20]).toBe(58);
     expect(g.rows[4].seconds).toBe(25800 + 600);
+  });
+});
+
+describe("isHeldOut", () => {
+  const base = { flags: [] } as unknown as Snapshot;
+  it("never holds out a running long timer", () => {
+    expect(isHeldOut(base, { id: "a", flag: "long_timer", running: true })).toBe(false);
+  });
+  it("holds out a stopped long timer unless its flag says otherwise", () => {
+    expect(isHeldOut(base, { id: "a", flag: "long_timer", running: false })).toBe(true);
+    const acked = { flags: [{ entry_id: "a", held_out: false }] } as unknown as Snapshot;
+    expect(isHeldOut(acked, { id: "a", flag: "long_timer", running: false })).toBe(false);
+  });
+  it("ignores unflagged entries", () => {
+    expect(isHeldOut(base, { id: "a", flag: null, running: false })).toBe(false);
   });
 });
