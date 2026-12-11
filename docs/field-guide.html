@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calm Suite — Field Guide</title>
+<style>
+  :root {
+    --bg: #F7F5F0; --surface: #FFFFFF; --ink: #1C2230; --ink2: #555C6E; --line: #DCD8CE;
+    --sun: #F2A541; --amber: #B85F0A; --signal: #D7400A; --blue: #2F5FA6; --green: #2E7D52;
+    --sky: linear-gradient(180deg, #F3D9C3 0%, #FAF8F3 30%, #F7E6C9 62%, #E5D3DA 82%, #C3C9DF 100%);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #10131F; --surface: #1A1F30; --ink: #E8E6F0; --ink2: #A3A8BC; --line: #2A3046; --amber: #F2A541; --signal: #FF7A45; --blue: #8DB2EC; --green: #7CCB9C;
+      --sky: linear-gradient(180deg, #2A2233 0%, #1D2236 40%, #2B2430 70%, #10131F 100%); }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  .wrap { display: flex; flex-wrap: wrap; max-width: 1240px; margin: 0 auto; }
+  nav { flex: 1 1 220px; max-width: 260px; padding: 40px 24px; }
+  nav ol { list-style: none; margin: 0; padding: 0; position: sticky; top: 24px; }
+  nav li { margin: 2px 0; }
+  nav a { color: var(--ink2); text-decoration: none; font-size: 15px; display: block; padding: 4px 10px; border-radius: 8px; }
+  nav a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+  main { flex: 999 1 560px; min-width: 0; padding: 40px 32px 120px; max-width: 900px; }
+  header.hero { border-radius: 18px; background: var(--sky); padding: 44px 40px; margin-bottom: 40px; border: 1px solid var(--line); }
+  header.hero h1 { margin: 0; font-size: 44px; letter-spacing: -0.03em; line-height: 1.1; }
+  header.hero p { margin: 12px 0 0; color: var(--ink2); max-width: 620px; }
+  h2 { font-size: 28px; letter-spacing: -0.02em; margin: 64px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 20px; margin: 32px 0 8px; }
+  p, li { max-width: 72ch; }
+  a { color: var(--blue); }
+  code, kbd, pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.88em; }
+  code { background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 5px; border-radius: 5px; }
+  pre { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; }
+  kbd { border: 1px solid var(--line); border-bottom-width: 2px; background: var(--surface); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+  .table { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink2); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 20px 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .card h4 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--ink2); font-size: 15px; }
+  .note { border-radius: 12px; padding: 14px 18px; background: color-mix(in srgb, var(--sun) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--sun) 45%, transparent); }
+  .muted { color: var(--ink2); }
+  figure { margin: 24px 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { counter-increment: s; position: relative; padding-left: 44px; margin: 14px 0; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--sun); color: #1C2230; font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+  .svg-ink { fill: var(--ink); } .svg-ink2 { fill: var(--ink2); } .svg-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .svg-line { stroke: var(--ink2); stroke-width: 1.5; fill: none; } .svg-sun { fill: var(--sun); }
+  @media (max-width: 720px) { nav { max-width: none; padding: 20px 16px 0; } nav ol { position: static; columns: 2; } main { padding: 20px 16px 80px; } header.hero { padding: 28px 22px; } header.hero h1 { font-size: 34px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Contents">
+  <ol>
+    <li><a href="#what">1. What Calm is</a></li>
+    <li><a href="#start">2. Getting started</a></li>
+    <li><a href="#calendar">3. Calm Calendar</a></li>
+    <li><a href="#time">4. Calm Time</a></li>
+    <li><a href="#themes">5. Themes</a></li>
+    <li><a href="#server">6. The server</a></li>
+    <li><a href="#architecture">7. Architecture</a></li>
+    <li><a href="#sync">8. How sync works</a></li>
+    <li><a href="#repo">9. The repository</a></li>
+    <li><a href="#dev">10. Building &amp; testing</a></li>
+    <li><a href="#trouble">11. Troubleshooting</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>Calm Suite<br>Field Guide</h1>
+  <p>How to install and use Calm Calendar and Calm Time, how to run the server that syncs them, and how the whole thing is built. Release v0.1.0.</p>
+</header>
+
+<!-- ======================================================= -->
+<h2 id="what">1. What Calm is</h2>
+<p>Calm is a small, self-hosted productivity suite. Every app keeps its own database on the device and works fully offline. When you pair a device with your own <strong>calm-server</strong>, reached privately over Tailscale, the devices swap changes through it. There's no cloud, no third-party accounts and no telemetry.</p>
+<div class="cards">
+  <div class="card"><h4>Calm Calendar</h4><p>Calendar for Mac and Android. Month, Week, Day and Agenda views; repeating events; reminders; natural-language quick add; .ics import and export.</p></div>
+  <div class="card"><h4>Calm Time</h4><p>Time tracker for Mac. One running timer, quick-entry grammar, projects, tasks and tags, idle detection, reports with CSV export, and MCP tools for an AI assistant.</p></div>
+  <div class="card"><h4>calm-server</h4><p>One small Python server for all apps: device pairing, sync for each app, Calm Time's REST API and MCP endpoint. SQLite locally, Postgres on a home server.</p></div>
+</div>
+<p class="muted">Planned next: notes, Calm Time for Android, and automatic activity tracking on the Mac.</p>
+
+<!-- ======================================================= -->
+<h2 id="start">2. Getting started</h2>
+
+<h3>Install the Mac apps</h3>
+<ol class="steps">
+  <li>Download <code>Calm-Calendar-mac.zip</code> and <code>Calm-Time-mac.zip</code> from the release and unzip them.</li>
+  <li>Drag <strong>Calm Calendar.app</strong> and <strong>Calm Time.app</strong> into <code>/Applications</code>.</li>
+  <li>The apps aren't signed by an Apple developer account, so macOS blocks the first launch. Either right-click the app → <strong>Open</strong> → <strong>Open</strong>, or clear the download flag once in Terminal:
+<pre><code>xattr -dr com.apple.quarantine "/Applications/Calm Calendar.app" "/Applications/Calm Time.app"</code></pre></li>
+  <li>Open them. Both start with sample data and work on their own straight away (“Local only”).</li>
+</ol>
+
+<h3>Install Calm Calendar on Android</h3>
+<p>Requires Android 14 (API 34) or newer. Download <code>Calm-Calendar-android.apk</code> and install it, either on the phone (allow installs from your browser or file manager) or from a Mac with <code>adb</code>:</p>
+<pre><code>adb install --user 0 -r Calm-Calendar-android.apk</code></pre>
+<p class="muted"><code>--user 0</code> installs only for the phone's main user, leaving other profiles alone.</p>
+
+<h3>Pair with your server</h3>
+<p>Skip this if you only use one device. Otherwise run <a href="#server">calm-server</a> first, then on each device:</p>
+<ol class="steps">
+  <li>Open <strong>Settings → Sync</strong> (Calm Calendar on Mac: the gear at the bottom of the sidebar).</li>
+  <li>Enter the server address (for example <code>http://127.0.0.1:8787</code> on the same Mac, or your server's Tailscale name with <code>https://</code>) and the server's <strong>pairing code</strong>.</li>
+  <li>Press <strong>Pair this Mac</strong> (or <em>Pair this phone</em>). The device gets its own secret token; the pairing code isn't stored.</li>
+</ol>
+<p>The same pairing code pairs every Calm app. <strong>Unpair</strong> revokes the device on the server and keeps your local data.</p>
+
+<!-- ======================================================= -->
+<h2 id="calendar">3. Calm Calendar</h2>
+
+<h3>Views</h3>
+<div class="table"><table>
+  <tr><th>View</th><th>Key</th><th>What it shows</th></tr>
+  <tr><td>Month</td><td><kbd>M</kbd></td><td>The month grid with all-day banners and timed events as lines; “+ N more” when a day is full.</td></tr>
+  <tr><td>Week</td><td><kbd>W</kbd></td><td>Seven days on an hour grid, painted with each day's sky in the Daylight theme. Drag events to move them, drag the bottom edge to resize.</td></tr>
+  <tr><td>Day</td><td><kbd>D</kbd></td><td>One day, wider, with location and a line of notes on each event.</td></tr>
+  <tr><td>Agenda</td><td><kbd>A</kbd></td><td>A scrolling list from the selected day forward, with a “now” marker.</td></tr>
+</table></div>
+<p>On Android the app opens on the Agenda with a week strip; Month and Day are a tap away.</p>
+
+<h3>Keyboard (Mac)</h3>
+<div class="table"><table>
+  <tr><th>Keys</th><th>Action</th></tr>
+  <tr><td><kbd>T</kbd></td><td>Go to today</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>K</kbd> / <kbd>→</kbd> <kbd>J</kbd></td><td>Previous / next month, week or day</td></tr>
+  <tr><td><kbd>N</kbd></td><td>New event on the selected day</td></tr>
+  <tr><td><kbd>⌘K</kbd></td><td>Quick add (and commands)</td></tr>
+  <tr><td><kbd>/</kbd> or <kbd>⌘F</kbd></td><td>Search</td></tr>
+  <tr><td><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td><td>Undo / redo any change: edits, moves, deletes, even a whole import</td></tr>
+  <tr><td><kbd>\</kbd></td><td>Show or hide the sidebar</td></tr>
+  <tr><td><kbd>⌥</kbd> + arrows on a selected event</td><td>Move 15 minutes or a day; <kbd>⌥⇧↑/↓</kbd> changes the end time</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Cancel a drag, close a list, close the editor</td></tr>
+</table></div>
+
+<h3>Quick add</h3>
+<p>Press <kbd>⌘K</kbd> and type a sentence; a live preview shows exactly what will be saved. Words can come in any order, and whatever isn't recognised becomes the title.</p>
+<pre><code>Lunch with Jo fri 1pm @Corner café #personal
+Standup weekdays 9:00-9:15 #work
+Dentist 23 Dec 11am for 45m
+Holiday 23 Dec - 2 Jan
+Gym every mon, wed and fri 7am until 31 Mar
+go to march 2027          ← commands work too: today · week · month · go to …</code></pre>
+<div class="table"><table>
+  <tr><th>Part</th><th>Examples</th></tr>
+  <tr><td>Dates</td><td>today, tonight, tomorrow, fri, next fri, in 3 days, 23 Dec, 23/12, 2027-12-23</td></tr>
+  <tr><td>Ranges (all-day)</td><td>23 Dec - 2 Jan, 23-26 Dec, fri - sun</td></tr>
+  <tr><td>Times</td><td>1pm, 9:30, noon, at 3 (= 15:00), 9-11am, from 9 to 5</td></tr>
+  <tr><td>Durations</td><td>for 45m, for 1h30, for an hour, for 3 days (default: 1 hour)</td></tr>
+  <tr><td>Repeats</td><td>daily, weekdays, every other week, every 2nd tuesday, every last friday, yearly, … until &lt;date&gt; / 10 times</td></tr>
+  <tr><td>Location</td><td><code>@</code> followed by text</td></tr>
+  <tr><td>Calendar or label</td><td><code>#name</code> (exact name, else by prefix)</td></tr>
+</table></div>
+
+<h3>Repeating events</h3>
+<p>When you move, edit or delete one occurrence of a repeating event, Calm asks: <strong>This event</strong>, <strong>This and following</strong>, or <strong>All events</strong>. Changes to single occurrences are kept when you later edit the whole series where they don't conflict.</p>
+
+<h3>Calendars, labels and glyphs</h3>
+<p>Each calendar has a <strong>glyph</strong> (● ■ ▲ ◆ ○ □) and a colour. The shape is what identifies it, so everything stays readable without colour. Labels are tags that cut across calendars. Add, rename or delete them from the sidebar (<kbd>+</kbd> and <em>Edit</em>), and tick a calendar's box to show or hide it.</p>
+
+<h3>Reminders</h3>
+<p>On the Mac, reminders are macOS notifications and arrive even with the window closed: Calm Calendar keeps running in the menu bar, which also lists today's next events (quit it there or with <kbd>⌘Q</kbd>). If nothing appears, allow Calm Calendar in System Settings → Notifications. On Android reminders are exact alarms and survive restarts and time-zone changes.</p>
+
+<h3>Trash, import and export</h3>
+<ul>
+  <li><strong>Trash</strong> (sidebar footer) keeps deleted events for 30 days.</li>
+  <li><strong>Import .ics…</strong> (Settings): shows what the file holds, lets you choose a calendar or create one, then reports what came in. Details Calm doesn't use are kept in the description under “Imported details”. <kbd>⌘Z</kbd> undoes the whole import.</li>
+  <li><strong>Export calendar…</strong> (Settings) writes one calendar, or all of them, to an .ics file.</li>
+</ul>
+
+<!-- ======================================================= -->
+<h2 id="time">4. Calm Time</h2>
+
+<h3>The Timer screen</h3>
+<p>The home screen is a <strong>24-hour dial</strong>. Midnight is at the top, each tracked stretch today is an arc in its project's colour, and the running timer is the orange arc that grows. The centre shows how long the timer has run, when it started and what it has earned if billable. Next to it, <em>Today</em> lists the day's entries against your daily goal, and <em>This week</em> shows seven small rings.</p>
+<p>There is only ever <strong>one running timer</strong> across all your devices. Starting a timer anywhere stops the one that was running.</p>
+
+<h3>Quick entry</h3>
+<p>Type into “What are you working on?” (or press <kbd>⌘K</kbd>) and press <kbd>Enter</kbd>:</p>
+<pre><code>Fix sync bug @calm /sync #dev $       start a billable timer on project “Calm…”, task “Sync”, tag #dev
+Standup @work 45m yesterday           a 45-minute entry, yesterday
+Review 9:00-10:30                     an entry from 09:00 to 10:30 today</code></pre>
+<div class="table"><table>
+  <tr><th>Piece</th><th>Meaning</th></tr>
+  <tr><td><code>@project</code></td><td>Matches an existing project loosely; never creates one</td></tr>
+  <tr><td><code>/task</code></td><td>A task, within the chosen project</td></tr>
+  <tr><td><code>#tag</code></td><td>An existing tag</td></tr>
+  <tr><td><code>$</code></td><td>Billable (default rate A$100/h, per project in Projects)</td></tr>
+  <tr><td><code>1h30</code> · <code>45m</code> · <code>1.5h</code></td><td>A duration: makes a finished entry instead of a timer</td></tr>
+  <tr><td><code>9:00-10:30</code></td><td>A time range: makes a finished entry</td></tr>
+  <tr><td><code>today</code> · <code>yesterday</code></td><td>Which day, together with a duration or range</td></tr>
+</table></div>
+
+<h3>Keyboard</h3>
+<div class="table"><table>
+  <tr><th>Keys</th><th>Action</th></tr>
+  <tr><td><kbd>⌃⌥Space</kbd></td><td>Anywhere on the Mac: stop the timer, or bring the app forward ready to start one</td></tr>
+  <tr><td><kbd>⌘K</kbd></td><td>Quick entry from any screen</td></tr>
+  <tr><td><kbd>S</kbd></td><td>Start (focus the field) / stop</td></tr>
+  <tr><td><kbd>N</kbd></td><td>New manual entry</td></tr>
+  <tr><td><kbd>C</kbd></td><td>Continue the selected entry (start a new timer like it)</td></tr>
+  <tr><td><kbd>E</kbd> or <kbd>Enter</kbd></td><td>Edit the selected entry</td></tr>
+  <tr><td><kbd>⌘D</kbd></td><td>Split the selected entry</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>J</kbd> <kbd>K</kbd></td><td>Move the selection</td></tr>
+  <tr><td><kbd>⌫</kbd> then <kbd>⌘Z</kbd></td><td>Delete the selected entry / undo</td></tr>
+  <tr><td><kbd>T</kbd> · <kbd>/</kbd> · <kbd>\</kbd></td><td>Today · search entries · show/hide sidebar</td></tr>
+</table></div>
+
+<h3>Everything else</h3>
+<ul>
+  <li><strong>Menu bar:</strong> shows <code>● 1:42 …</code> while a timer runs.</li>
+  <li><strong>Idle:</strong> if the Mac sits idle for 5 minutes with a timer running, the “Away …” panel asks you on return whether to keep that time, discard it, or stop the timer at the moment you left.</li>
+  <li><strong>Favourites and recents:</strong> click one to start it again; star a recent entry to keep it.</li>
+  <li><strong>Projects and tags:</strong> glyph, colour, client, rate and tasks per project.</li>
+  <li><strong>Reports:</strong> totals by day, project and tag for any range; <em>Export CSV</em> saves to <code>~/Downloads</code>.</li>
+  <li><strong>Settings:</strong> sync, theme, week start (Monday by default), daily and weekly goals.</li>
+</ul>
+
+<h3>Calm Time for AI assistants (MCP)</h3>
+<p>calm-server exposes Calm Time as MCP tools (start and stop timers, log entries, query reports) at <code>/mcp</code> over streamable HTTP. Give the assistant its own device token:</p>
+<pre><code>cd calm-server
+uv run calm-admin add-device --name ada --platform other     # prints the token once
+# then configure the client: URL http://&lt;server&gt;:8787/mcp, header Authorization: Bearer &lt;token&gt;</code></pre>
+<p>The same token works on the REST API, for example from a script:</p>
+<pre><code>curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d '{"description":"From curl"}' http://127.0.0.1:8787/v1/time/timer/start</code></pre>
+
+<!-- ======================================================= -->
+<h2 id="themes">5. Themes</h2>
+<p>Each app has a <strong>Theme</strong> menu in Settings → Appearance. Dark mode always follows the system.</p>
+<div class="cards">
+  <div class="card"><h4>Daylight</h4><p>Calm Calendar's default. The time grid shows the real light of the day where you are: dawn, day, golden hour, dusk and night. The place comes from your time zone, so it follows you when you travel, with no location permission needed. The Mac sidebar has a “Today's light” card; Android has a sky strip down the day timeline.</p></div>
+  <div class="card"><h4>Instrument</h4><p>Calm Time's default. A precise-tool look: matte aluminium by day, black by night, monospaced numbers that never shift, and signal orange used only for what's running.</p></div>
+  <div class="card"><h4>Paper (E-Ink)</h4><p>The original skin in both apps: sand paper, ink, hairlines, no shadows, and Warm Night in dark mode.</p></div>
+</div>
+<p>All colours, fonts and shapes come from <code>design/tokens.json</code>. Each Mac app turns them into CSS variables with <code>npm run tokens</code>, which lists that app's themes, default first. A new theme added there shows up in the Settings menu on its own.</p>
+
+<!-- ======================================================= -->
+<h2 id="server">6. The server</h2>
+
+<h3>Run it on your Mac</h3>
+<p>Needs Python 3.12+ and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
+<pre><code>cd calm-server
+cp .env.example .env
+scripts/new-pairing-code.sh             # paste the code into CALM_PAIRING_CODE in .env
+scripts/run-local.sh                    # serves on 127.0.0.1:8787 (and your Tailscale IP)</code></pre>
+<p>Locally it uses SQLite at <code>calm-server/data/calm.sqlite3</code>. Check it with <code>curl http://127.0.0.1:8787/v1/health</code>.</p>
+
+<h3>Run it on a home server</h3>
+<p>The production setup runs on an Unraid server (“Tower”) as three containers: <code>calm-db</code> (Postgres), <code>calm-server</code> and <code>calm-backup</code>. <code>tailscale serve</code> provides HTTPS on the tailnet.</p>
+<pre><code>calm-server/deploy/push-to-tower.sh     # from the Mac: copy the source over Tailscale SSH and redeploy
+# CALM_TOWER=root@&lt;host&gt; to target another machine</code></pre>
+<p>On the server, <code>deploy/tower.sh</code> builds the image and (re)starts the stack. Data, backups and <code>.env</code> live under <code>/mnt/user/appdata/calm</code> and are never touched by a redeploy. Backups are a nightly <code>pg_dump</code> kept for 14 days. <code>docker-compose.yml</code> describes the same stack for machines with Compose.</p>
+
+<h3>Settings (.env)</h3>
+<div class="table"><table>
+  <tr><th>Variable</th><th>Meaning</th></tr>
+  <tr><td><code>CALM_PAIRING_CODE</code></td><td>Required. Devices send it once to register; the server won't start without it.</td></tr>
+  <tr><td><code>CALM_DATABASE_URL</code></td><td>Optional. Defaults to SQLite; e.g. <code>postgresql+psycopg://calm:…@db:5432/calm</code></td></tr>
+  <tr><td><code>CALM_HOST</code>, <code>CALM_PORT</code></td><td>One address or a comma-separated list (default 127.0.0.1); port 8787</td></tr>
+  <tr><td><code>CALM_SSE_PING_SECONDS</code></td><td>Keep-alive interval for the live change stream (default 25)</td></tr>
+</table></div>
+
+<h3>Admin commands</h3>
+<pre><code>uv run calm-admin add-device --name ada --platform other   # new device token, printed once
+uv run calm-admin revoke-device --id &lt;device id&gt;
+uv run calm-admin export --out calm.json                   # whole database, consistent snapshot
+uv run calm-admin import calm.json [--replace]</code></pre>
+
+<!-- ======================================================= -->
+<h2 id="architecture">7. Architecture</h2>
+<figure>
+  <svg viewBox="0 0 820 430" role="img" aria-label="Architecture: Mac and Android apps each with a local database sync over Tailscale with calm-server, which stores data in Postgres or SQLite and offers REST and MCP.">
+    <rect class="svg-box" x="20" y="30" width="230" height="110" rx="14"/>
+    <text class="svg-ink" x="38" y="62" font-size="17" font-weight="700">Calm Calendar · Mac</text>
+    <text class="svg-ink2" x="38" y="88" font-size="13">Tauri 2: Rust core + Svelte 5 UI</text>
+    <text class="svg-ink2" x="38" y="110" font-size="13">SQLite on the Mac</text>
+    <rect class="svg-box" x="20" y="160" width="230" height="110" rx="14"/>
+    <text class="svg-ink" x="38" y="192" font-size="17" font-weight="700">Calm Calendar · Android</text>
+    <text class="svg-ink2" x="38" y="218" font-size="13">Kotlin + Jetpack Compose</text>
+    <text class="svg-ink2" x="38" y="240" font-size="13">Room (SQLite) on the phone</text>
+    <rect class="svg-box" x="20" y="290" width="230" height="110" rx="14"/>
+    <text class="svg-ink" x="38" y="322" font-size="17" font-weight="700">Calm Time · Mac</text>
+    <text class="svg-ink2" x="38" y="348" font-size="13">Tauri 2: Rust core + Svelte 5 UI</text>
+    <text class="svg-ink2" x="38" y="370" font-size="13">SQLite + idle watcher</text>
+    <path class="svg-line" d="M250 85 C330 85 330 200 400 200"/>
+    <path class="svg-line" d="M250 215 L400 215"/>
+    <path class="svg-line" d="M250 345 C330 345 330 230 400 230"/>
+    <text class="svg-ink2" x="268" y="268" font-size="12">HTTPS over Tailscale</text>
+    <text class="svg-ink2" x="268" y="284" font-size="12">push · pull · live stream</text>
+    <rect class="svg-box" x="400" y="120" width="230" height="190" rx="14"/>
+    <circle class="svg-sun" cx="602" cy="146" r="9"/>
+    <text class="svg-ink" x="418" y="152" font-size="17" font-weight="700">calm-server</text>
+    <text class="svg-ink2" x="418" y="178" font-size="13">FastAPI + SQLAlchemy</text>
+    <text class="svg-ink2" x="418" y="204" font-size="13">/v1/devices · pairing</text>
+    <text class="svg-ink2" x="418" y="226" font-size="13">/v1/sync/* · Calendar</text>
+    <text class="svg-ink2" x="418" y="248" font-size="13">/v1/time/* · Time sync + REST</text>
+    <text class="svg-ink2" x="418" y="270" font-size="13">/mcp · AI tools</text>
+    <path class="svg-line" d="M630 180 L690 180"/>
+    <rect class="svg-box" x="690" y="140" width="112" height="80" rx="14"/>
+    <text class="svg-ink" x="706" y="172" font-size="15" font-weight="700">Postgres</text>
+    <text class="svg-ink2" x="706" y="194" font-size="12">or SQLite</text>
+    <path class="svg-line" d="M630 270 L690 270"/>
+    <rect class="svg-box" x="690" y="240" width="112" height="70" rx="14"/>
+    <text class="svg-ink" x="706" y="270" font-size="14" font-weight="700">AI assistant</text>
+    <text class="svg-ink2" x="706" y="290" font-size="12">MCP client</text>
+  </svg>
+  <figcaption>Every app owns a local database and works offline; the server is only the meeting point.</figcaption>
+</figure>
+
+<h3>Principles</h3>
+<ul>
+  <li><strong>Offline-first.</strong> The local database is the truth for the UI. Edits are saved locally first and queued in an outbox for the server.</li>
+  <li><strong>One writer.</strong> On every client, one module (the Rust store on Mac, <code>Writer.kt</code> on Android) makes every change to synced data, so undo, the outbox and cascades can't be skipped.</li>
+  <li><strong>Shared rules, shared tests.</strong> Tricky logic such as recurrence expansion, series edits and the one-running-timer rule is specified as JSON test vectors (<code>Calm Calendar/shared/test-vectors</code>, <code>Calm Time/shared/test-vectors</code>) that the Rust, Kotlin and Python tests all run.</li>
+  <li><strong>Wall-clock time with real time zones.</strong> Events store local times plus an IANA zone, so “9:00 every Monday” stays 9:00 across daylight saving.</li>
+  <li><strong>Private by design.</strong> The server makes no outbound calls; device tokens are stored only as SHA-256 hashes.</li>
+</ul>
+
+<h3>Inside a Mac app</h3>
+<p>Each Mac app is a Tauri 2 app. The <strong>Rust</strong> side (<code>src-tauri/src</code>) owns the SQLite database, recurrence, undo, reminders, the menu-bar tray, sync and .ics import/export. The <strong>Svelte 5</strong> front end (<code>src/</code>) only draws and reports clicks, calling Rust through typed commands in <code>src/lib/api.ts</code>. <code>npm run dev</code> runs the front end alone in a browser with mock data, which is handy for layout work.</p>
+
+<h3>Inside the Android app</h3>
+<p><code>core/</code> is plain Kotlin and tested on the JVM: model, time zones, recurrence, series edits, the writer, quick add, reminder planning and the Daylight sky. <code>data/</code> holds the Room database, <code>sync/</code> the HTTP client, sync engine, live stream and 15-minute background worker, <code>reminders/</code> the exact alarms, and <code>ui/</code> the Compose screens and themes.</p>
+
+<!-- ======================================================= -->
+<h2 id="sync">8. How sync works</h2>
+<p>The contract is <code>docs/sync-protocol.md</code>. In short:</p>
+<ol>
+  <li><strong>Pairing.</strong> A device registers once with the pairing code and receives a secret token, sent as <code>Authorization: Bearer …</code> from then on.</li>
+  <li><strong>Push.</strong> The device sends <em>mutations</em> (“set these fields on event X”). Each has its own id, so a retried push is answered <code>duplicate</code> and applied only once.</li>
+  <li><strong>Field-level merge.</strong> Each row has a version, and the server remembers which version last changed each field. Edits to different fields never conflict. On the same field the later arrival wins and the old value goes to a <code>history</code> table.</li>
+  <li><strong>Deletes win.</strong> Deleted rows become tombstones, so every device learns about the delete; later edits to them are ignored.</li>
+  <li><strong>Pull by cursor.</strong> Every change bumps a global counter. A device pulls “everything after N” page by page, so it never misses a change.</li>
+  <li><strong>Live nudges.</strong> While an app is open it listens on <code>/v1/sync/stream</code> (server-sent events) and pulls as soon as another device pushes.</li>
+</ol>
+<p>Clients sync on launch, about 3 s after a local edit, on a regular timer (every 15 minutes on Android), on every live nudge, and on <strong>Sync now</strong>.</p>
+<p>Calm Time has its own sync engine (<code>/v1/time/sync/*</code>), because enforcing “one running timer” means the server sometimes has to stop another device's timer. The timer that started earlier is stopped at the moment the newer one started.</p>
+
+<!-- ======================================================= -->
+<h2 id="repo">9. The repository</h2>
+<pre><code>Calm-Suite/
+├── Calm Calendar/
+│   ├── mac/                Tauri app (src-tauri = Rust, src = Svelte)
+│   ├── android/            Kotlin + Compose app
+│   └── shared/test-vectors recurrence and series-edit cases shared by all code
+├── Calm Time/
+│   ├── mac/                Tauri app
+│   └── shared/test-vectors the timer rules
+├── calm-server/            FastAPI server, deploy scripts, tests
+├── design/
+│   ├── tokens.json         every theme's colours, fonts and shapes
+│   └── icons/              app icon masters (SVG + 1024 px PNG)
+├── docs/
+│   ├── sync-protocol.md    the sync contract
+│   ├── field-guide.html    this guide
+│   └── agents/             conventions for AI coding agents
+├── GLOSSARY.md             the project's vocabulary
+└── .scratch/               issues and specs as local markdown</code></pre>
+
+<!-- ======================================================= -->
+<h2 id="dev">10. Building &amp; testing</h2>
+<div class="table"><table>
+  <tr><th>Part</th><th>Run it</th><th>Test it</th><th>Build it</th></tr>
+  <tr><td>Calendar · Mac</td><td><code>npm install &amp;&amp; npm run tauri dev</code></td><td><code>npm test</code>, <code>npm run check</code>, <code>cargo test</code> in <code>src-tauri</code></td><td><code>npm run tauri build -- --bundles app</code></td></tr>
+  <tr><td>Time · Mac</td><td>same, in <code>Calm Time/mac</code></td><td>same</td><td>same</td></tr>
+  <tr><td>Calendar · Android</td><td>Android Studio, or install the APK</td><td><code>./gradlew testDebugUnitTest</code></td><td><code>./gradlew assembleDebug</code></td></tr>
+  <tr><td>calm-server</td><td><code>scripts/run-local.sh</code></td><td><code>uv run pytest</code></td><td><code>Dockerfile</code> / <code>deploy/tower.sh</code></td></tr>
+</table></div>
+<p>Prerequisites: Rust (rustup), Node 20+, Xcode command-line tools, a JDK 17+ and the Android SDK, Python 3.12+ with uv. App icons are regenerated with <code>npx tauri icon ../../design/icons/&lt;app&gt;.png</code> from each Mac app folder.</p>
+
+<!-- ======================================================= -->
+<h2 id="trouble">11. Troubleshooting</h2>
+<div class="table"><table>
+  <tr><th>Symptom</th><th>Fix</th></tr>
+  <tr><td>“App is damaged” or “can't be opened” on the Mac</td><td>It's unsigned: right-click → Open, or run the <code>xattr</code> command in <a href="#start">Getting started</a>.</td></tr>
+  <tr><td>Pairing fails</td><td>Check the address (include <code>http://</code> or <code>https://</code> and <code>:8787</code> where needed), that the device is on Tailscale, and the pairing code in the server's <code>.env</code>. <code>curl &lt;address&gt;/v1/health</code> should answer.</td></tr>
+  <tr><td>Sidebar says “Offline · N changes waiting”</td><td>Nothing is lost; changes go out once the server can be reached. Press <strong>Sync now</strong> to retry.</td></tr>
+  <tr><td>No reminders on the Mac</td><td>System Settings → Notifications → allow Calm Calendar, and keep it running in the menu bar.</td></tr>
+  <tr><td>Want a fresh start</td><td>Quit the app and delete its database in <code>~/Library/Application Support/app.calm.calendar/</code> (or <code>app.calm.time/</code>); it starts again with sample data. Unpair first if it was paired.</td></tr>
+  <tr><td>A device was lost</td><td><code>uv run calm-admin revoke-device --id &lt;id&gt;</code> on the server.</td></tr>
+</table></div>
+<p class="muted" style="margin-top:48px">Calm Suite v0.1.0 · Fonts: Literata, Atkinson Hyperlegible, Manrope, Geist (SIL Open Font License).</p>
+</main>
+</div>
+</body>
+</html>
