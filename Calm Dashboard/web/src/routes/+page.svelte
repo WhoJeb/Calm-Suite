@@ -26,7 +26,9 @@
       };
     } else {
       const now = q.get("now");
-      load = () => fetchSnapshot({ tz: browserZone(), now });
+      // A `tz` in the page URL (e.g. the demo link) wins over the browser's zone.
+      const tz = q.get("tz") ?? browserZone();
+      load = () => fetchSnapshot({ tz, now });
     }
     const interval = import.meta.env.DEV && q.get("unreachable") === "1" ? 3000 : undefined;
     return feed.start(load, interval);
