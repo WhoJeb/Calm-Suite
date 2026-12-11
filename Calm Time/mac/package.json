@@ -4,7 +4,7 @@
   "description": "Calm Time - Mac desktop app (personal time tracker)",
   "type": "module",
   "scripts": {
-    "tokens": "node scripts/build-tokens.mjs",
+    "tokens": "node scripts/build-tokens.mjs instrument paper",
     "predev": "npm run tokens",
     "dev": "vite dev",
     "prebuild": "npm run tokens",
@@ -20,6 +20,8 @@
   "license": "MIT",
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/geist-sans": "^5.3.1",
     "@fontsource/literata": "^5.3.1",
     "@tauri-apps/api": "^2"
   },

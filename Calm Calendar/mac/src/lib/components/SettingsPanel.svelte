@@ -1,6 +1,6 @@
 <!--
   Settings, as a calm overlay over the app: sync with the home server
-  (address, pairing, status, Sync now, Unpair), the week start, .ics import
+  (address, pairing, status, Sync now, Unpair), the theme, the week start, .ics import
   and export, and a word on reminders. Esc or "Close" dismisses it.
 
   Import: "Import .ics…" opens the system file dialog (from Rust), shows what
@@ -13,6 +13,7 @@
   import * as api from "$lib/api";
   import { errorText } from "$lib/errorText";
   import { setWeekStartsOn, weekStartsOn, type WeekStart } from "$lib/settings";
+  import { THEMES, setTheme, theme } from "$lib/theme.svelte";
   import { sync, watchSyncStatus } from "$lib/syncStatus.svelte";
   import { ago } from "$lib/syncText";
   import type { Calendar, IcsFile, ImportSummary } from "$lib/types";
@@ -210,6 +211,17 @@
       <p class="message" role="alert">{error}</p>
     {/if}
 
+    <h3>Appearance</h3>
+    <form onsubmit={(e) => e.preventDefault()}>
+      <label>
+        <span>Theme</span>
+        <select aria-label="Theme" value={theme.id} onchange={(e) => setTheme(e.currentTarget.value)}>
+          {#each THEMES as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+        </select>
+      </label>
+    </form>
+    <p class="hint">Dark mode follows your Mac.</p>
+
     <h3>Calendar</h3>
     <fieldset>
       <legend>Week starts on</legend>
@@ -297,8 +309,10 @@
     width: min(440px, calc(100vw - 2 * var(--space-5)));
     max-height: calc(100vh - 2 * var(--space-5));
     overflow-y: auto;
-    background: var(--color-background);
+    background: var(--color-surface);
     border: var(--size-hairline) solid var(--color-hairline);
+    border-radius: var(--shape-radius-large);
+    box-shadow: var(--shape-shadow);
     padding: var(--space-5);
     outline: none;
   }
@@ -388,6 +402,7 @@
   }
   .primary {
     border: var(--size-hairline) solid var(--color-ink);
+    border-radius: var(--shape-radius);
     padding: var(--space-1) var(--space-3);
     font-size: var(--font-size-small);
   }

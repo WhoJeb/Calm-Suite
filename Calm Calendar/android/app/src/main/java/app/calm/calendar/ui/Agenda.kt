@@ -42,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -132,7 +134,7 @@ fun AgendaScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 for (i in 0..6) {
                     val d = ws.plusDays(i.toLong())
-                    DayCell(d, today, selected = d == visibleDay, Modifier.weight(1f)) {
+                    DayCell(d, today, selected = d == visibleDay, hasEvents = !byDay[d].isNullOrEmpty(), Modifier.weight(1f)) {
                         onAnchor(d)
                         list.requestScrollToItem(ChronoUnit.DAYS.between(first, d).toInt().coerceIn(0, days.lastIndex))
                     }
@@ -162,9 +164,37 @@ fun Header(title: String, hint: String, onTitle: () -> Unit, onSearch: () -> Uni
 }
 
 @Composable
-private fun DayCell(d: LocalDate, today: LocalDate, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun DayCell(d: LocalDate, today: LocalDate, selected: Boolean, hasEvents: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = Calm.colors
     val isToday = d == today
+    if (c.todayFill != null) {
+        // Daylight: today is a filled sun-amber disc; the selected day gets an ink ring; a dot marks days with events.
+        Column(
+            modifier.clickable(onClick = onClick).padding(vertical = 6.dp)
+                .semantics { contentDescription = d.toString() + (if (isToday) ", today" else "") + (if (hasEvents) ", has events" else "") },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = Calm.type.caption)
+            Spacer(Modifier.height(4.dp))
+            Box(
+                Modifier.size(38.dp)
+                    .then(if (isToday) Modifier.background(c.todayFill, CircleShape) else Modifier)
+                    .then(if (selected) Modifier.border(1.5.dp, c.ink, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    d.dayOfMonth.toString(),
+                    style = Calm.type.date.copy(
+                        color = if (isToday) c.todayInk else c.ink,
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
+                    ),
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.size(4.dp).background(if (hasEvents) c.ink2 else Color.Transparent, CircleShape))
+        }
+        return
+    }
     Column(
         modifier.clickable(onClick = onClick).padding(vertical = 6.dp)
             .semantics { contentDescription = d.toString() + if (isToday) ", today" else "" },
@@ -218,7 +248,7 @@ private fun DaySection(
             }
             if (isToday) {
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(8.dp).background(c.accent, CircleShape))
+                if (c.cards) SunDisc(size = 16.dp) else Box(Modifier.size(8.dp).background(c.accent, CircleShape))
             }
         }
         val now = LocalDateTime.now(zone)
@@ -226,18 +256,28 @@ private fun DaySection(
         if (occ.isEmpty()) {
             if (isToday) NowLine(now)
             Spacer(Modifier.height(6.dp))
-        }
+        } else if (c.cards) Spacer(Modifier.height(4.dp))
         for (o in occ) {
             if (!lineDrawn && !o.allDay && o.startLocal(zone).isAfter(now)) { NowLine(now); lineDrawn = true }
             EventLine(o, d, zone, onOpen)
         }
         if (!lineDrawn && occ.isNotEmpty()) NowLine(now)
+        if (c.cards && occ.isNotEmpty()) Spacer(Modifier.height(4.dp))
     }
 }
 
 @Composable
 fun NowLine(now: LocalDateTime) {
     val c = Calm.colors
+    if (c.cards) {
+        // Daylight: the time in strong amber, a small sun, a 2dp line.
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(hhmm(now), style = Calm.type.caption.copy(color = c.accentText, fontWeight = FontWeight.Bold), modifier = Modifier.width(56.dp))
+            SunDisc(size = 16.dp)
+            Box(Modifier.weight(1f).height(2.dp).background(c.accent))
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(hhmm(now), style = Calm.type.caption.copy(color = c.accent), modifier = Modifier.width(64.dp))
         Box(Modifier.size(7.dp).background(c.accent, CircleShape))
@@ -254,6 +294,22 @@ fun EventLine(o: Occurrence, day: LocalDate, zone: ZoneId, onOpen: (Occurrence) 
         o.allDay -> "All day"
         startL.toLocalDate().isBefore(day) -> "…" + hhmm(o.endLocal(zone)).let { if (o.endLocal(zone).toLocalDate() == day) " $it" else "" }
         else -> hhmm(startL)
+    }
+    if (c.cards) {
+        // Daylight: a frosted card per event.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).eventCard(c, c.shapeLarge)
+                .clickable { onOpen(o) }.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(time, style = Calm.type.line.copy(color = c.ink2), modifier = Modifier.width(64.dp).padding(top = 2.dp))
+            GlyphText(snapCal, Modifier.width(24.dp).padding(top = 1.dp), Calm.type.body)
+            Column(Modifier.weight(1f)) {
+                OneLine(o.title, Calm.type.body.copy(fontWeight = FontWeight.Bold))
+                if (o.location.isNotBlank()) OneLine(o.location, Calm.type.small)
+            }
+        }
+        return
     }
     Row(
         Modifier.fillMaxWidth().clickable { onOpen(o) }.padding(horizontal = 20.dp, vertical = 10.dp),

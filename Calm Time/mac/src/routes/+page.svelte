@@ -333,8 +333,9 @@
     gap: var(--space-4);
     align-items: baseline;
     padding: var(--space-2) var(--space-6);
-    background: var(--color-background);
+    background: var(--color-surface);
     border-top: var(--size-hairline) solid var(--color-ink);
+    box-shadow: var(--shape-shadow);
     z-index: 10;
   }
 </style>

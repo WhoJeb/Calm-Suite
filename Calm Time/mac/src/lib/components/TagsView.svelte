@@ -27,7 +27,7 @@
   });
 </script>
 
-<div class="tags">
+<div class="tags panel">
   <h1>Tags</h1>
   <ul>
     {#each app.tags as t (t.id)}
@@ -53,6 +53,7 @@
 <style>
   .tags {
     max-width: 560px;
+    margin: var(--space-4);
     padding: var(--space-5) var(--space-6);
   }
   h1 {

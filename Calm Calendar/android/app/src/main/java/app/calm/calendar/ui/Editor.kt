@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -259,7 +260,7 @@ fun EditorScreen(repo: Repository, snap: Snapshot, args: Screen.Editor, onDone: 
             val init = if (picker == "startTime") f.startTime else f.endTime
             val st = rememberTimePickerState(init.hour, init.minute, is24Hour = true)
             Dialog(onDismissRequest = { picker = null }) {
-                Column(Modifier.background(c.background).padding(20.dp)) {
+                Column(Modifier.clip(c.shapeLarge).background(c.surface).padding(20.dp)) {
                     TimePicker(state = st)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextAction("Cancel") { picker = null }
@@ -282,7 +283,7 @@ fun EditorScreen(repo: Repository, snap: Snapshot, args: Screen.Editor, onDone: 
     askScope?.let { what ->
         val ruleChanged = f.repeat != initial.repeat
         Dialog(onDismissRequest = { askScope = null }) {
-            Column(Modifier.background(c.background).padding(20.dp).width(300.dp)) {
+            Column(Modifier.clip(c.shapeLarge).background(c.surface).padding(20.dp).width(300.dp)) {
                 Text(if (what == "save") "Save changes to" else "Delete", style = Calm.type.section)
                 VSpace(8.dp)
                 if (!(what == "save" && ruleChanged)) TextAction("This event") { askScope = null; if (what == "save") save(Scope.THIS) else delete(Scope.THIS) }
@@ -352,7 +353,7 @@ private fun ZonePicker(onPick: (String) -> Unit, onClose: () -> Unit) {
     val all = remember { ZoneId.getAvailableZoneIds().filter { it.contains('/') && !it.startsWith("Etc") && !it.startsWith("SystemV") }.sorted() }
     var q by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onClose) {
-        Column(Modifier.background(Calm.colors.background).padding(16.dp).fillMaxWidth()) {
+        Column(Modifier.clip(Calm.colors.shapeLarge).background(Calm.colors.surface).padding(16.dp).fillMaxWidth()) {
             Field(q, { q = it }, "Search time zones")
             val shown = all.filter { q.isBlank() || it.replace('_', ' ').contains(q.trim(), ignoreCase = true) }
             LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).let { it }) {

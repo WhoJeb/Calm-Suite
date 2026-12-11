@@ -10,6 +10,10 @@
     │ current-time line (accent) on today only               │
     └────────────────────────────────────────────────────────┘
 
+  Each day column is painted with that day's sky (sunrise and sunset for the
+  place the time zone points at, $lib/sun.ts) using the theme's --sky-*
+  colours; Paper's are transparent, so it shows nothing there.
+
   Mouse:
     click empty space     → onCreate(date, minutes snapped down to 15)
     click an event        → onSelect
@@ -33,6 +37,8 @@
     shiftedOccurrence, snapDown, type DragMode, type TimeShift,
   } from "$lib/timeGrid";
   import { occurrenceKey, type Calendar, type ISODate, type Occurrence } from "$lib/types";
+  import { clockText, placeForZone, skyGradient, sunTimes } from "$lib/sun";
+  import { theme } from "$lib/theme.svelte";
 
   interface Props {
     days: ISODate[];
@@ -50,9 +56,11 @@
     onShift: (occ: Occurrence, shift: TimeShift) => void;
     /** Click on a day's heading (week view): open that day. */
     onPickDay?: (date: ISODate) => void;
+    /** The viewer's IANA time zone: where the sky's light is computed for. */
+    timeZone: string;
   }
   let {
-    days, occurrences, calendars, today, now, selectedKey, detailed = false,
+    days, occurrences, calendars, today, now, selectedKey, detailed = false, timeZone,
     onSelect, onCreate, onCreateAllDay, onShift, onPickDay,
   }: Props = $props();
 
@@ -63,6 +71,11 @@
 
   let scroller: HTMLDivElement | undefined = $state();
   let columnsEl: HTMLDivElement | undefined = $state();
+
+  let place = $derived(placeForZone(timeZone));
+  let suns = $derived(days.map((d) => sunTimes(d, place, timeZone)));
+  /** Daylight names sunrise and sunset in today's column. */
+  let showSun = $derived(theme.id === "daylight");
 
   let calById = $derived(new Map(calendars.map((c) => [c.id, c])));
   const glyph = (o: Occurrence) => calById.get(o.calendar_id)?.glyph ?? "●";
@@ -275,7 +288,13 @@
       <div class="columns" bind:this={columnsEl}>
         {#each days as d, i (d)}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="col" class:today={d === today} onclick={(e) => clickSlot(e, d)} aria-label={formatLongDate(d)}>
+          <div class="col" class:today={d === today} onclick={(e) => clickSlot(e, d)} aria-label={formatLongDate(d)}
+            style:background={skyGradient(suns[i])}>
+            {#if showSun && i === todayCol && suns[i].kind === "normal"}
+              {@const sun = suns[i] as { rise: number; set: number }}
+              <span class="sunmark" style:top="{px(sun.rise)}px">sunrise {clockText(sun.rise)}</span>
+              <span class="sunmark" style:top="{px(sun.set)}px">sunset {clockText(sun.set)}</span>
+            {/if}
             {#each hours as h}
               <span class="line hour" style:top="{px(h * 60)}px"></span>
               <span class="line half" style:top="{px(h * 60 + 30)}px"></span>
@@ -294,6 +313,7 @@
                 style:height="{Math.max(height - 1, 10)}px"
                 style:left={colLeft(p.col, p.cols)}
                 style:width={colWidth(p.span, p.cols)}
+                style:--c={tint(occ)}
                 onpointerdown={(e) => startDrag(e, occ, d, "move")}
                 onclick={(e) => { e.stopPropagation(); clickEvent(occ); }}
                 onkeydown={(e) => onEventKeydown(e, occ)}
@@ -381,6 +401,8 @@
   /* Accent use 1 of 2: today's date ring. */
   .dnum.today {
     border-color: var(--color-accent);
+    background: var(--color-today-fill);
+    color: var(--color-today-ink);
   }
 
   /* ---- all-day row ---- */
@@ -458,11 +480,24 @@
   }
   .col {
     position: relative;
-    border-left: var(--size-hairline) solid var(--color-hairline);
+    border-left: var(--size-hairline) solid var(--color-grid-line);
     cursor: cell;
   }
   .col:last-child {
-    border-right: var(--size-hairline) solid var(--color-hairline);
+    border-right: var(--size-hairline) solid var(--color-grid-line);
+  }
+  /* Today's column gets a faint wash of the today colour (none in Paper). */
+  .col.today {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--color-today-fill) 7%, transparent);
+  }
+  .sunmark {
+    position: absolute;
+    right: var(--space-2);
+    transform: translateY(-120%);
+    font-size: 11px;
+    color: var(--color-ink-secondary);
+    pointer-events: none;
+    white-space: nowrap;
   }
   .single .col {
     border-left: none;
@@ -475,14 +510,15 @@
     pointer-events: none;
   }
   .line.hour {
-    border-top: var(--size-hairline) solid var(--color-hairline);
+    border-top: var(--size-hairline) solid var(--color-grid-line);
   }
   .line.half {
-    border-top: var(--size-hairline) dotted var(--color-hairline);
+    border-top: var(--size-hairline) dotted var(--color-grid-line);
   }
 
-  /* An event: text with a thin ink rule on the left. The sand background only
-     hides the hour lines behind the text; there is no fill or shadow. */
+  /* An event. Paper: text with a thin ink rule on the left; the sand background
+     only hides the hour lines behind the text (no fill or shadow). Daylight: a
+     frosted rounded card. Both come from the --shape-event-* tokens. */
   .event {
     position: absolute;
     z-index: 1;
@@ -493,8 +529,13 @@
     min-width: 0;
     overflow: hidden;
     padding: 2px var(--space-1) 2px 6px;
-    border-left: 2px solid var(--color-ink);
-    background: var(--color-background);
+    border: var(--shape-event-border);
+    border-left: var(--shape-event-rule);
+    border-radius: var(--shape-radius);
+    box-shadow: var(--shape-shadow);
+    background: var(--color-event);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
     text-align: left;
     font-size: var(--font-size-line);
     line-height: 1.25;
@@ -522,11 +563,13 @@
     outline: 1px dashed var(--color-ink);
     outline-offset: -1px;
   }
+  /* Glyphs take their calendar's colour by --color-glyph-mix (0% in Paper). */
   .glyph {
     flex: none;
     width: 1em;
     text-align: center;
     font-size: 0.85em;
+    color: color-mix(in srgb, var(--c, currentColor) var(--color-glyph-mix), currentColor);
   }
   .title {
     overflow: hidden;
@@ -594,5 +637,6 @@
     height: 10px;
     border-radius: 50%;
     background: var(--color-accent);
+    box-shadow: var(--shape-glow);
   }
 </style>

@@ -94,7 +94,7 @@
   }
 </script>
 
-<div class="reports">
+<div class="reports panel">
   <header>
     <h1>Reports</h1>
     <div class="range small">
@@ -245,6 +245,7 @@
 <style>
   .reports {
     max-width: 960px;
+    margin: var(--space-4);
     padding: var(--space-5) var(--space-6) var(--space-6);
   }
   header {
@@ -292,7 +293,7 @@
     font-size: 11px;
     text-anchor: middle;
     fill: var(--color-ink-secondary);
-    font-family: var(--font-family-display);
+    font-family: var(--font-family-numeric);
     font-variant-numeric: tabular-nums;
   }
   .val {

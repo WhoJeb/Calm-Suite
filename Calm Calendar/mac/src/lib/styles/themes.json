@@ -1,0 +1,10 @@
+[
+  {
+    "id": "daylight",
+    "label": "Daylight"
+  },
+  {
+    "id": "paper",
+    "label": "Paper (E-Ink)"
+  }
+]

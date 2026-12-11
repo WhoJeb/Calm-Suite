@@ -141,8 +141,10 @@
     width: min(480px, calc(100vw - 2 * var(--space-5)));
     max-height: calc(100vh - 2 * var(--space-5));
     overflow-y: auto;
-    background: var(--color-background);
+    background: var(--color-surface);
     border: var(--size-hairline) solid var(--color-hairline);
+    border-radius: var(--shape-radius-large);
+    box-shadow: var(--shape-shadow);
     padding: var(--space-5);
     outline: none;
   }

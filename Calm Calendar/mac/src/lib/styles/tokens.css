@@ -1,13 +1,5 @@
-/* GENERATED from design/tokens.json by scripts/build-tokens.mjs. Do not edit by hand. */
+/* GENERATED from design/tokens.json by scripts/build-tokens.mjs (themes: daylight, paper). Do not edit by hand. */
 :root {
-  --color-background: #EFE9DF;
-  --color-band: #E5DDD0;
-  --color-ink: #1A1A1A;
-  --color-ink-secondary: #5E584D;
-  --color-hairline: #D3C9B6;
-  --color-accent: #C2410C;
-  --font-family-display: 'Literata', Georgia, serif;
-  --font-family-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
   --font-size-body: 17px;
   --font-size-line: 15px;
   --font-size-small: 14px;
@@ -32,14 +24,119 @@
   color-scheme: light dark;
 }
 
-/* Warm Night: follows the system's dark mode setting. */
+/* Daylight */
+:root,
+:root[data-theme="daylight"] {
+  --color-background: #F7F5F0;
+  --color-band: #EFECE5;
+  --color-surface: #FFFFFF;
+  --color-ink: #1C2230;
+  --color-ink-secondary: #555C6E;
+  --color-hairline: #DCD8CE;
+  --color-grid-line: rgba(28, 34, 48, 0.08);
+  --color-accent: #E58A1F;
+  --color-accent-strong: #B85F0A;
+  --color-today-fill: #F2A541;
+  --color-today-ink: #1C2230;
+  --color-event: rgba(255, 255, 255, 0.82);
+  --color-segment: rgba(28, 34, 48, 0.05);
+  --color-segment-active: #FFFFFF;
+  --color-track: #E4E0D6;
+  --color-glyph-mix: 100%;
+  --sky-night: #C3C9DF;
+  --sky-dawn: #F3D9C3;
+  --sky-day: #FAF8F3;
+  --sky-golden: #F7E6C9;
+  --sky-dusk: #E5D3DA;
+  --shape-radius: 8px;
+  --shape-radius-large: 14px;
+  --shape-shadow: 0 1px 2px rgba(28, 34, 48, 0.08);
+  --shape-event-border: 1px solid rgba(28, 34, 48, 0.10);
+  --shape-event-rule: 1px solid rgba(28, 34, 48, 0.10);
+  --shape-segment-rule: transparent;
+  --shape-glow: 0 0 0 4px rgba(242, 165, 65, 0.25);
+  --font-family-display: 'Manrope', system-ui, sans-serif;
+  --font-family-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-family-numeric: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-display-weight: 700;
+  --font-display-tracking: -0.02em;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root,
+  :root[data-theme="daylight"] {
+    --color-background: #10131F;
+    --color-band: #151A2A;
+    --color-surface: #1A1F30;
+    --color-ink: #E8E6F0;
+    --color-ink-secondary: #A3A8BC;
+    --color-hairline: #2A3046;
+    --color-grid-line: rgba(232, 230, 240, 0.07);
+    --color-accent: #F2A541;
+    --color-accent-strong: #F2A541;
+    --color-today-fill: #F2A541;
+    --color-today-ink: #10131F;
+    --color-event: rgba(40, 46, 70, 0.80);
+    --color-segment: rgba(232, 230, 240, 0.06);
+    --color-segment-active: #2A3150;
+    --color-track: #2A3046;
+    --sky-night: #10131F;
+    --sky-dawn: #2A2233;
+    --sky-day: #1D2236;
+    --sky-golden: #2B2430;
+    --sky-dusk: #211E33;
+    --shape-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shape-event-border: 1px solid rgba(232, 230, 240, 0.08);
+    --shape-event-rule: 1px solid rgba(232, 230, 240, 0.08);
+  }
+}
+
+/* Paper (E-Ink) */
+:root[data-theme="paper"] {
+  --color-background: #EFE9DF;
+  --color-band: #E5DDD0;
+  --color-surface: #EFE9DF;
+  --color-ink: #1A1A1A;
+  --color-ink-secondary: #5E584D;
+  --color-hairline: #D3C9B6;
+  --color-grid-line: #D3C9B6;
+  --color-accent: #C2410C;
+  --color-accent-strong: #C2410C;
+  --color-today-fill: transparent;
+  --color-today-ink: inherit;
+  --color-event: var(--color-background);
+  --color-segment: transparent;
+  --color-segment-active: transparent;
+  --color-track: #D3C9B6;
+  --color-glyph-mix: 0%;
+  --sky-night: transparent;
+  --sky-dawn: transparent;
+  --sky-day: transparent;
+  --sky-golden: transparent;
+  --sky-dusk: transparent;
+  --shape-radius: 0;
+  --shape-radius-large: 0;
+  --shape-shadow: none;
+  --shape-event-border: 0 solid transparent;
+  --shape-event-rule: 2px solid var(--color-ink);
+  --shape-segment-rule: var(--color-ink);
+  --shape-glow: none;
+  --font-family-display: 'Literata', Georgia, serif;
+  --font-family-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-family-numeric: 'Literata', Georgia, serif;
+  --font-display-weight: 400;
+  --font-display-tracking: normal;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="paper"] {
     --color-background: #1B1916;
     --color-band: #23201C;
+    --color-surface: #1B1916;
     --color-ink: #E6DFD0;
     --color-ink-secondary: #A39B8B;
     --color-hairline: #3A362F;
+    --color-grid-line: #3A362F;
     --color-accent: #E0A458;
+    --color-accent-strong: #E0A458;
+    --color-track: #3A362F;
   }
 }

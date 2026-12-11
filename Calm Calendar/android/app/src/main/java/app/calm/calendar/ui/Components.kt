@@ -12,6 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -60,8 +69,9 @@ fun Choice(text: String, selected: Boolean, modifier: Modifier = Modifier, onCli
         style = Calm.type.line.copy(color = if (selected) c.background else c.ink),
         maxLines = 1,
         modifier = modifier
+            .then(if (c.radius > 0.dp) Modifier.clip(c.shape) else Modifier)
             .clickable(onClick = onClick)
-            .background(if (selected) c.ink else c.background)
+            .background(if (selected) c.ink else c.background, c.shape)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
 }
@@ -110,11 +120,36 @@ fun FormRow(label: String, modifier: Modifier = Modifier, onClick: (() -> Unit)?
 
 @Composable
 fun GlyphText(cal: Calendar?, modifier: Modifier = Modifier, style: TextStyle = Calm.type.line) {
-    Text(cal?.glyph ?: "●", style = style.copy(color = Calm.colors.ink), modifier = modifier)
+    Text(cal?.glyph ?: "●", style = style.copy(color = Calm.colors.glyphColour(cal)), modifier = modifier)
+}
+
+/** "glyph title" with the glyph in the calendar's colour (ink on Paper). */
+@Composable
+fun glyphTitle(cal: Calendar?, title: String, bold: Boolean = false): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(color = Calm.colors.glyphColour(cal))) { append(cal?.glyph ?: "●") }
+    append(" ")
+    if (bold) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(title) } else append(title)
+}
+
+/** Daylight's frosted event card: translucent fill, faint 1dp edge, rounded. */
+fun Modifier.eventCard(c: CalmColors, shape: Shape): Modifier =
+    clip(shape).background(c.eventFill, shape).border(1.dp, c.eventBorder, shape)
+
+/** The "now" sun: an amber disc with a soft halo. [size] is the whole thing, halo included. */
+@Composable
+fun SunDisc(modifier: Modifier = Modifier, size: Dp = 24.dp) {
+    val a = Calm.colors.accent
+    Box(modifier.size(size).background(a.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size * 0.58f).background(a, CircleShape))
+    }
 }
 
 @Composable
 fun OneLine(text: String, style: TextStyle, modifier: Modifier = Modifier) =
+    Text(text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+
+@Composable
+fun OneLine(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modifier) =
     Text(text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 
 /** Simple line icons drawn in ink (no icon font needed). */

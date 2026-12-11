@@ -17,6 +17,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -278,8 +287,43 @@ fun SettingsScreen(repo: Repository, snap: Snapshot, onBack: () -> Unit) {
                 }
             }
             VSpace(24.dp)
-            Text("Calm Calendar · fonts: Literata and Atkinson Hyperlegible (SIL OFL)", style = Calm.type.caption)
+            Text("Appearance", style = Calm.type.section)
+            ThemeRow()
+            Text("Dark mode follows your phone.", style = Calm.type.small, modifier = Modifier.padding(top = 6.dp))
+            VSpace(24.dp)
+            Text("Calm Calendar · fonts: Manrope, Literata and Atkinson Hyperlegible (SIL OFL)", style = Calm.type.caption)
             VSpace(80.dp)
+        }
+    }
+}
+
+/** Settings → Theme: a dropdown of [ThemeChoice]s, saved on this phone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeRow() {
+    val setting = LocalThemeSetting.current ?: return
+    val c = Calm.colors
+    var open by remember { mutableStateOf(false) }
+    FormRow("Theme") {
+        ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+            Row(
+                Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                    .heightIn(min = 48.dp).semantics { contentDescription = "Theme: ${setting.choice.label}" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(setting.choice.label, style = Calm.type.line, modifier = Modifier.weight(1f))
+                Text(if (open) "▴" else "▾", style = Calm.type.line.copy(color = c.ink2), modifier = Modifier.padding(horizontal = 8.dp))
+            }
+            ExposedDropdownMenu(
+                expanded = open, onDismissRequest = { open = false },
+                containerColor = c.surface, shape = c.shape,
+            ) {
+                for (t in ThemeChoice.entries) DropdownMenuItem(
+                    text = { Text(t.label, style = Calm.type.line.copy(fontWeight = if (t == setting.choice) FontWeight.Bold else null)) },
+                    onClick = { setting.set(t); open = false },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                )
+            }
         }
     }
 }
@@ -292,7 +336,7 @@ private fun CalendarRow(
 ) {
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(c.glyph, style = Calm.type.section, modifier = Modifier.clickable(onClickLabel = "Change symbol", onClick = onGlyph).padding(8.dp))
+            Text(c.glyph, style = Calm.type.section.copy(color = Calm.colors.glyphColour(c)), modifier = Modifier.clickable(onClickLabel = "Change symbol", onClick = onGlyph).padding(8.dp))
             if (renaming) {
                 Field(renameText, onRenameText, "Name", Modifier.weight(1f))
                 TextAction("Done", onClick = onRenameDone)

@@ -1,5 +1,5 @@
 <!--
-  Left sidebar (Studio style): mini-month, the calendars with show/hide
+  Left sidebar (Studio style): mini-month, today's light (Daylight theme), the calendars with show/hide
   toggles, the labels, and at the bottom a quiet sync line plus the settings
   gear. Collapsible with "\".
 
@@ -16,6 +16,8 @@
   import SettingsPanel from "./SettingsPanel.svelte";
   import TrashPanel from "./TrashPanel.svelte";
   import SyncStatus from "./SyncStatus.svelte";
+  import TodaysLight from "./TodaysLight.svelte";
+  import { theme } from "$lib/theme.svelte";
   import * as api from "$lib/api";
   import { errorText } from "$lib/errorText";
   import { GLYPHS } from "$lib/settings";
@@ -27,10 +29,13 @@
     today: string;
     calendars: Calendar[];
     labels: Label[];
+    timeZone: string;
+    /** Minutes since midnight. */
+    now: number;
     onPickDate: (date: string) => void;
     onToggleCalendar: (id: string) => void;
   }
-  let { year, month, today, calendars, labels, onPickDate, onToggleCalendar }: Props = $props();
+  let { year, month, today, calendars, labels, timeZone, now, onPickDate, onToggleCalendar }: Props = $props();
 
   const COLOURS = ["#3F6C8C", "#8A6A2F", "#4D7A55", "#7A5C8C", "#9A4F3F", "#5E584D"];
 
@@ -170,6 +175,10 @@
 
 <aside>
   <MiniMonth {year} {month} {today} onPick={onPickDate} />
+
+  {#if theme.id === "daylight"}
+    <TodaysLight {today} {timeZone} {now} />
+  {/if}
 
   <section>
     <div class="heading">

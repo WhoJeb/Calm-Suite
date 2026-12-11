@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -103,10 +106,14 @@ fun CalmRoot(repo: Repository) {
                     onSearch = { open(Screen.Search) }, onSettings = { open(Screen.Settings) },
                 )
             }
-            // Flat "+" at the bottom right.
+            // "+" at the bottom right: a flat ink-edged square on Paper, a rounded raised tile on Daylight
+            // (amber stays reserved for today and now).
+            val c = Calm.colors
+            val fab = if (c.cards) RoundedCornerShape(18.dp) else RectangleShape
             Box(
-                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(56.dp)
-                    .background(Calm.colors.background).border(1.dp, Calm.colors.ink),
+                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(fab)
+                    .background(if (c.cards) c.surface else c.background, fab)
+                    .border(1.dp, if (c.cards) c.ink2 else c.ink, fab),
                 contentAlignment = Alignment.Center,
             ) { IconAction(CalmIcon.PLUS, "Quick add", 22.dp) { open(Screen.QuickAdd(null)) } }
         }

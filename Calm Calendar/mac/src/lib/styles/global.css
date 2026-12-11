@@ -1,7 +1,8 @@
 /*
-  Base styles for the Paper skin. Colours and sizes come from tokens.css
-  (generated from design/tokens.json). House rules: no shadows, no gradients,
-  no cards; hairlines for structure; selection is inverted ink.
+  Base styles for every theme. Colours, fonts and shapes come from tokens.css
+  (generated from design/tokens.json; the theme is `data-theme` on <html>).
+  In Paper they give the original house rules: no shadows, no gradients, no
+  cards; hairlines for structure. Selection is inverted ink in every theme.
 */
 *,
 *::before,
@@ -26,7 +27,8 @@ h1,
 h2,
 h3 {
   font-family: var(--font-family-display);
-  font-weight: var(--font-weight-regular);
+  font-weight: var(--font-display-weight);
+  letter-spacing: var(--font-display-tracking);
   margin: 0;
 }
 

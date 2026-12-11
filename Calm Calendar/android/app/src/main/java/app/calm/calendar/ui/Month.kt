@@ -22,6 +22,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,17 +110,42 @@ private fun DayBox(
         modifier.combinedClickable(onClick = { onDay(d) }, onLongClick = { onLongDay(d) })
             .padding(top = 4.dp, start = 2.dp, end = 2.dp),
     ) {
+        val isToday = d == today
+        val fill = c.todayFill
         Box(
-            Modifier.size(30.dp).then(if (d == today) Modifier.border(2.dp, c.accent, CircleShape) else Modifier),
+            Modifier.size(30.dp).then(
+                when {
+                    !isToday -> Modifier
+                    fill != null -> Modifier.background(fill, CircleShape) // Daylight: a filled sun-amber disc
+                    else -> Modifier.border(2.dp, c.accent, CircleShape)
+                },
+            ),
             contentAlignment = Alignment.Center,
         ) {
-            Text(d.dayOfMonth.toString(), style = Calm.type.date.copy(fontSize = 16.sp, color = if (inMonth) c.ink else c.ink2.copy(alpha = 0.6f)))
+            Text(
+                d.dayOfMonth.toString(),
+                style = Calm.type.date.copy(
+                    fontSize = 16.sp,
+                    color = when {
+                        isToday && fill != null -> c.todayInk
+                        inMonth -> c.ink
+                        else -> c.ink2.copy(alpha = 0.6f)
+                    },
+                    fontWeight = if (isToday && fill != null) FontWeight.Bold else Calm.type.date.fontWeight,
+                ),
+            )
         }
         val small = Calm.type.caption.copy(color = if (inMonth) c.ink else c.ink2, fontSize = 12.sp, lineHeight = 15.sp)
         val max = 3
         val shown = occ.take(if (occ.size > max) max - 1 else max)
         for (o in shown) {
-            if (o.allDay) {
+            if (o.allDay && c.cards) {
+                // Daylight: a small rounded chip.
+                Text(
+                    glyphTitle(snap?.calendar(o.calendarId), o.title), style = small, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false,
+                    modifier = Modifier.padding(vertical = 1.dp).fillMaxWidth().background(c.band, RoundedCornerShape(4.dp)).padding(horizontal = 3.dp),
+                )
+            } else if (o.allDay) {
                 // Ruled banner: hairlines above and below.
                 Column(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(c.ink2))
@@ -126,7 +153,10 @@ private fun DayBox(
                     Box(Modifier.fillMaxWidth().height(1.dp).background(c.ink2))
                 }
             } else {
-                Text(
+                if (c.colouredGlyphs) Text(
+                    glyphTitle(snap?.calendar(o.calendarId), o.title),
+                    style = small, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false,
+                ) else Text(
                     (snap?.calendar(o.calendarId)?.glyph ?: "●") + " " + o.title,
                     style = small, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false,
                 )

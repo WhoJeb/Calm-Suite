@@ -537,7 +537,7 @@
 
 <div class="app">
   {#if sidebarOpen}
-    <Sidebar {year} {month} {today} {calendars} {labels} onPickDate={goDate} onToggleCalendar={toggleCalendar} />
+    <Sidebar {year} {month} {today} {calendars} {labels} timeZone={tz} {now} onPickDate={goDate} onToggleCalendar={toggleCalendar} />
   {/if}
 
   <main>
@@ -587,6 +587,7 @@
           {today}
           {now}
           {selectedKey}
+          timeZone={tz}
           detailed={view === "day"}
           onSelect={openEdit}
           onCreate={openNewAt}

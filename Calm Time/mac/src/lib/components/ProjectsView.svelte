@@ -17,7 +17,7 @@
   }
 </script>
 
-<div class="projects">
+<div class="projects panel">
   <div class="list">
     <header>
       <h1>Projects</h1>
@@ -59,6 +59,7 @@
   .projects {
     display: flex;
     gap: var(--space-6);
+    margin: var(--space-4);
     padding: var(--space-5) var(--space-6) var(--space-6);
     align-items: flex-start;
   }
@@ -108,6 +109,7 @@
     bottom: -1px;
     height: 3px;
     background: var(--color-ink);
+    border-radius: calc(var(--shape-radius) * 0.3);
   }
   .pick {
     margin-top: var(--space-6);

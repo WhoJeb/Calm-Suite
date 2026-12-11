@@ -1,0 +1,10 @@
+[
+  {
+    "id": "instrument",
+    "label": "Instrument"
+  },
+  {
+    "id": "paper",
+    "label": "Paper (E-Ink)"
+  }
+]

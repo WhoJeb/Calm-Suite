@@ -1,7 +1,8 @@
 <!--
   Settings: sync with the Calm server (pair with the server's pairing code,
-  like Calm Calendar; then status, Sync now, Unpair) and the synced
-  preferences (rate, goals, idle, reminders, rounding).
+  like Calm Calendar; then status, Sync now, Unpair), the look (theme, kept
+  on this Mac only) and the synced preferences (rate, goals, idle, reminders,
+  rounding).
 
   The token the server hands back at pairing stays in Rust; the UI never sees it.
 -->
@@ -11,6 +12,9 @@
   import { centsToDollars, clock, dollarsToCents } from "$lib/format";
   import { syncText } from "$lib/syncText";
   import { errorText } from "$lib/errorText";
+  import { THEMES, currentTheme, setTheme } from "$lib/theme";
+
+  let theme = $state(currentTheme());
 
   let url = $state(app.sync?.server_url ?? "");
   let code = $state("");
@@ -81,7 +85,7 @@
   }
 </script>
 
-<div class="settings">
+<div class="settings panel">
   <h1>Settings</h1>
 
   <section>
@@ -116,6 +120,17 @@
       {#if app.sync.last_synced_at && app.sync.mode !== "synced"}<p class="caption">Last synced {clock(app.sync.last_synced_at)}</p>{/if}
     {/if}
     {#if syncNote}<p class="caption">{syncNote}</p>{/if}
+  </section>
+
+  <section>
+    <h2>Appearance</h2>
+    <div class="grid">
+      <label><span class="caption">Theme</span>
+        <select value={theme} onchange={(e) => (theme = setTheme(e.currentTarget.value))}>
+          {#each THEMES as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+        </select></label>
+    </div>
+    <p class="caption">Dark mode follows your Mac.</p>
   </section>
 
   {#if s}
@@ -160,6 +175,7 @@
 <style>
   .settings {
     max-width: 640px;
+    margin: var(--space-4);
     padding: var(--space-5) var(--space-6) var(--space-6);
   }
   h1 {

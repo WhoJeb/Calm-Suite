@@ -48,8 +48,10 @@
     right: 0;
     z-index: 20;
     padding: var(--space-4) var(--space-6) var(--space-3);
-    background: var(--color-background);
+    background: var(--color-surface);
     border-bottom: var(--size-hairline) solid var(--color-ink);
+    border-radius: 0 0 var(--shape-radius-large) var(--shape-radius-large);
+    box-shadow: var(--shape-shadow);
   }
   input {
     font-family: var(--font-family-display);

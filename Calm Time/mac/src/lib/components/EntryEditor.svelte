@@ -249,6 +249,8 @@
     width: var(--size-editor);
     flex: none;
     border-left: var(--size-hairline) solid var(--color-hairline);
+    background: var(--color-surface);
+    box-shadow: var(--shape-shadow);
     padding: var(--space-5) var(--space-4);
     display: flex;
     flex-direction: column;

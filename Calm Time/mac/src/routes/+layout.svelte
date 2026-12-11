@@ -1,5 +1,5 @@
 <!--
-  Wraps every page. Loads the bundled fonts (shipped inside the app by Vite,
+  Wraps every page. Applies the chosen theme and loads the bundled fonts (shipped inside the app by Vite,
   so nothing is fetched from the internet) and the global styles.
 -->
 <script lang="ts">
@@ -7,8 +7,17 @@
   import "@fontsource/literata/500.css";
   import "@fontsource/atkinson-hyperlegible/400.css";
   import "@fontsource/atkinson-hyperlegible/700.css";
+  import "@fontsource/geist-sans/400.css";
+  import "@fontsource/geist-sans/500.css";
+  import "@fontsource/geist-sans/600.css";
+  import "@fontsource/geist-mono/400.css";
+  import "@fontsource/geist-mono/500.css";
   import "$lib/styles/tokens.css";
   import "$lib/styles/global.css";
+  import { applyStoredTheme } from "$lib/theme";
+
+  // Before the first render, so the chosen theme never flashes the default.
+  applyStoredTheme();
 
   let { children } = $props();
 </script>

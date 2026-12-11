@@ -139,8 +139,10 @@
     max-height: calc(100vh - 96px);
     display: flex;
     flex-direction: column;
-    background: var(--color-background);
+    background: var(--color-surface);
     border: var(--size-hairline) solid var(--color-ink);
+    border-radius: var(--shape-radius-large);
+    box-shadow: var(--shape-shadow);
     padding: var(--space-3) var(--space-4);
   }
   input {

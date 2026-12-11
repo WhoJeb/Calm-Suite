@@ -106,23 +106,39 @@
   .spacer {
     flex: 1;
   }
+  /* Paper: letters with the current one underlined. Other themes: a
+     segmented control (the --color-segment* and --shape-* tokens). */
   .views {
     display: flex;
     gap: var(--space-3);
     font-family: var(--font-family-display);
+    align-self: center;
+    background: var(--color-segment);
+    border-radius: calc(var(--shape-radius) + 2px);
+  }
+  :global(:root:not([data-theme="paper"])) .views {
+    gap: 2px;
+    padding: 3px;
+  }
+  :global(:root:not([data-theme="paper"])) .views button {
+    padding: 3px 10px;
+    border-bottom: none;
   }
   .views button {
     color: var(--color-ink-secondary);
     min-width: 1.2em;
     padding-bottom: 2px;
     border-bottom: var(--size-rule) solid transparent;
+    border-radius: var(--shape-radius);
   }
   .views button:hover {
     color: var(--color-ink);
   }
   .views button.active {
     color: var(--color-ink);
-    border-bottom-color: var(--color-ink);
+    border-bottom-color: var(--shape-segment-rule);
+    background: var(--color-segment-active);
+    box-shadow: var(--shape-shadow);
   }
   .icon {
     align-self: center;

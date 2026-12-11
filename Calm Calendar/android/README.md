@@ -30,12 +30,14 @@ app/src/main/java/app/calm/calendar/
 │   ├── QuickAdd.kt     on-device "Lunch with Sam fri 1pm #personal" parser
 │   ├── RepeatSpec.kt   repeat picker ↔ RRULE
 │   ├── ReminderPlan.kt which alarms to set (next 14 days)
-│   └── Seed.kt         first-run sample rows (seeded, no outbox)
+│   ├── Seed.kt         first-run sample rows (seeded, no outbox)
+│   └── Sky.kt          sunrise/sunset (NOAA), time zone → place, the day's sky gradient stops
 ├── data/           Room database + RoomStore, Repository (app-wide access, debounced sync)
 ├── sync/           SyncApi (OkHttp), SyncEngine (push → pull → seed rule, unpair + revoke),
 │                   LiveStream (SSE nudges while in the foreground), SyncWorker (15 min)
 ├── reminders/      exact alarms, notification channel "Reminders", boot/time-change rescheduling
 └── ui/             Compose screens: Agenda (+week strip), Month, Day, Editor, Quick add, Search, Settings (+ Labels)
+                    Theme.kt: Daylight (default) and Paper, chosen in Settings → Appearance; dark mode follows the phone
 ```
 
 ## Notes

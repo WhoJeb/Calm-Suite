@@ -427,7 +427,7 @@
     width: var(--size-editor);
     flex: none;
     border-left: var(--size-hairline) solid var(--color-hairline);
-    background: var(--color-background);
+    background: var(--color-surface);
     padding: var(--space-4) var(--space-5);
     overflow-y: auto;
   }

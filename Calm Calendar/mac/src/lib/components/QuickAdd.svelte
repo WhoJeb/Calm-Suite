@@ -134,8 +134,10 @@
     left: 50%;
     transform: translateX(-50%);
     width: min(620px, calc(100vw - 48px));
-    background: var(--color-background);
+    background: var(--color-surface);
     border: var(--size-hairline) solid var(--color-ink);
+    border-radius: var(--shape-radius-large);
+    box-shadow: var(--shape-shadow);
     padding: var(--space-3) var(--space-4) var(--space-3);
   }
   input {

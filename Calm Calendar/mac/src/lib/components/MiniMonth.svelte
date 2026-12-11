@@ -108,6 +108,8 @@
   }
   button.today {
     border-color: var(--color-accent);
+    background: var(--color-today-fill);
+    color: var(--color-today-ink);
   }
   button:hover {
     background: var(--color-ink);

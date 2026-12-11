@@ -44,4 +44,7 @@
     font-family: var(--font-family-display);
     margin-right: auto;
   }
+  .away .num {
+    font-family: var(--font-family-numeric);
+  }
 </style>

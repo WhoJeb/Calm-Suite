@@ -286,7 +286,7 @@
                   onclick={() => select(b.occ)}
                   onpointerdown={(e) => startDrag(e, b.occ)}
                 >
-                  <span class="glyph" aria-hidden="true">{glyph(b.occ)}</span>
+                  <span class="glyph" aria-hidden="true" style:--c={calById.get(b.occ.calendar_id)?.colour}>{glyph(b.occ)}</span>
                   {#if b.continuesBefore}<span class="visually-hidden">continued:</span>{/if}
                   {#if b.showTime}<span class="time">{formatTime(b.occ.start)}</span>{/if}
                   <span class="title">{b.occ.title}</span>
@@ -304,7 +304,7 @@
                       onclick={() => select(seg.occ)}
                       onpointerdown={(e) => startDrag(e, seg.occ)}
                     >
-                      <span class="glyph" aria-hidden="true">{glyph(seg.occ)}</span>
+                      <span class="glyph" aria-hidden="true" style:--c={calById.get(seg.occ.calendar_id)?.colour}>{glyph(seg.occ)}</span>
                       <span class="time">{@render timeLabel(seg)}</span>
                       <span class="title">{seg.occ.title}</span>
                     </button>
@@ -328,7 +328,7 @@
                     {#each d.all as seg (occurrenceKey(seg.occ))}
                       <li>
                         <button class="line" class:selected={selectedKey === occurrenceKey(seg.occ)} onclick={() => onSelect(seg.occ)}>
-                          <span class="glyph" aria-hidden="true">{glyph(seg.occ)}</span>
+                          <span class="glyph" aria-hidden="true" style:--c={calById.get(seg.occ.calendar_id)?.colour}>{glyph(seg.occ)}</span>
                           <span class="time">{@render timeLabel(seg)}</span>
                           <span class="title">{seg.occ.title}</span>
                         </button>
@@ -441,6 +441,8 @@
   /* The accent is used ONLY here (and for the future current-time line). */
   .num.today {
     border-color: var(--color-accent);
+    background: var(--color-today-fill);
+    color: var(--color-today-ink);
   }
 
   /* All-day banner: a ruled band (1px ink rule top and bottom), faint tint. */
@@ -494,6 +496,7 @@
     width: 1em;
     text-align: center;
     font-size: 0.85em;
+    color: color-mix(in srgb, var(--c, currentColor) var(--color-glyph-mix), currentColor);
   }
   .time {
     flex: none;

@@ -89,7 +89,7 @@
     <button class="item" class:selected={selectedKey === occurrenceKey(seg.occ)} onclick={() => onSelect(seg.occ)}
       title={seg.occ.title}>
       <span class="time">{timeText(seg)}{#if endText(seg)}<span class="end">&nbsp;– {endText(seg)}</span>{/if}</span>
-      <span class="glyph" aria-hidden="true">{glyph(seg.occ)}</span>
+      <span class="glyph" aria-hidden="true" style:--c={calById.get(seg.occ.calendar_id)?.colour}>{glyph(seg.occ)}</span>
       <span class="title">{seg.occ.title}</span>
       {#if seg.occ.location}<span class="loc">{seg.occ.location}</span>{/if}
     </button>
@@ -159,6 +159,8 @@
   /* Accent use: today's date ring. */
   .is-today .num {
     border-color: var(--color-accent);
+    background: var(--color-today-fill);
+    color: var(--color-today-ink);
   }
   .tag {
     font-family: var(--font-family-body);
@@ -198,6 +200,7 @@
   .glyph {
     text-align: center;
     font-size: 0.85em;
+    color: color-mix(in srgb, var(--c, currentColor) var(--color-glyph-mix), currentColor);
   }
   .title {
     overflow: hidden;
