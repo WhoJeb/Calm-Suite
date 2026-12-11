@@ -2,10 +2,11 @@
 
 - `/v1/health`, `/v1/devices*`: shared by every app (one device list, one pairing code).
 - `/v1/sync/*`: Calm Calendar's sync (docs/sync-protocol.md).
+- `/v1/calendar/events`: Calm Calendar read with repeating events expanded (calendar_read.py).
 - `/v1/time/*`: Calm Time's REST API, and its own sync at `/v1/time/sync/*`.
 - `/v1/notes/*`: Calm Notes' REST API for Ada, its sync at `/v1/notes/sync/*`
   and its image/file storage at `/v1/notes/assets/*`.
-- `/mcp`: Ada's tools for Calm Time and Calm Notes (MCP over streamable HTTP, bearer token).
+- `/mcp`: Ada's tools for Calm Time, Calm Notes and the calendar (MCP over streamable HTTP, bearer token).
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import PROTOCOL_VERSION
 from .auth import PLATFORMS, authenticate, pairing_code_ok, register_device
+from .calendar_read import register_tools as register_calendar_tools
+from .calendar_read import router as calendar_router
 from .config import Settings
 from .db import Device, fmt_ts, init_db, make_engine, utcnow
 from .events import Broker
@@ -82,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     mcp_server = build_mcp_server()
     register_notes_tools(mcp_server)  # Notes' tools join Calm Time's on the one /mcp server
+    register_calendar_tools(mcp_server, Session_)  # and calendar_list_events
     # The MCP SDK guards against "DNS rebinding" by checking the Host header,
     # which would refuse Tower's Tailscale name. Every /mcp request must carry
     # a valid bearer token anyway, so that guard is switched off here.
@@ -252,6 +256,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             gen(), media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    # --- Calm Calendar (read) --------------------------------------------
+
+    app.include_router(calendar_router)
 
     # --- Calm Time ------------------------------------------------------
 

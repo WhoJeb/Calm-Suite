@@ -164,6 +164,15 @@ def query(database: str, body: Query_ = Body(default_factory=Query_),
         return service.query_database(s, database, body.filter, body.sorts, body.limit, body.cursor, body.view)
 
 
+@router.get("/home", summary="Pinned pages (favourites, in order) and the most recently edited pages")
+def home(limit: int = Query(5, ge=1, le=50, description="How many recent pages (pinned are all listed)."),
+         device: Device = Depends(require_device)) -> dict[str, Any]:
+    """Answers {pinned: [{id, title, icon, edited_at}], recent: [...]}. `recent` is newest first and leaves
+    out pinned pages, pages in the Trash, database rows and templates."""
+    with db.session_scope() as s:
+        return service.home(s, limit)
+
+
 @router.get("/trash", summary="Pages deleted in the last 30 days (restorable)")
 def trash(device: Device = Depends(require_device)) -> dict[str, Any]:
     with db.session_scope() as s:

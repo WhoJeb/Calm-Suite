@@ -32,7 +32,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Iterator
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from calm_server.notes import db, query, search
@@ -45,6 +45,7 @@ from calm_server.notes.models import (
     TABLES,
     Asset,
     Block,
+    Favourite,
     IdempotentResponse,
     Page,
     Placement,
@@ -544,6 +545,41 @@ def restore_page(ops: Ops, page_id: str) -> dict[str, Any]:
         return {"page": page_summary(ops.session, page), "restored": False}
     ops.write("pages", page.id, {})  # an edit to a deleted page restores it (rule 3)
     return {"page": page_summary(ops.session, ops.session.get(Page, page.id)), "restored": True}
+
+
+# ==========================================================================
+# Home (Calm Dashboard's Notes panel)
+# ==========================================================================
+
+
+def home(session: Session, limit: int = 5) -> dict[str, Any]:
+    """Pinned pages (the favourites, in their order) and the `limit` most recently edited live pages.
+
+    A page's `edited_at` is the later of its own `updated_at` and the newest `updated_at` of any of its
+    blocks (deleted blocks too: removing text is an edit), because typing in a page changes only its
+    blocks. `recent` leaves out pages in the Trash, database rows, templates and anything already pinned.
+    """
+    block_edits = dict(session.execute(
+        select(Block.page_id, func.max(Block.updated_at)).group_by(Block.page_id)).all())
+
+    def item(page: Page) -> dict[str, Any]:
+        edited = max(page.updated_at, block_edits.get(page.id) or "")
+        return {"id": page.id, "title": page.title, "icon": page.icon, "edited_at": edited}
+
+    favourites = session.scalars(select(Favourite).where(Favourite.deleted_at.is_(None))).all()
+    pinned: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for fav in sorted(favourites, key=lambda f: (f.position, f.id)):
+        page = session.get(Page, fav.page_id)
+        if page is None or page.deleted_at is not None or page.id in seen:
+            continue
+        seen.add(page.id)
+        pinned.append(item(page))
+
+    candidates = [item(p) for p in _live_pages(session, Page.database_id.is_(None), Page.is_template.is_(False))
+                  if p.id not in seen]
+    candidates.sort(key=lambda r: (r["edited_at"], r["id"]), reverse=True)
+    return {"pinned": pinned, "recent": candidates[:limit]}
 
 
 # ==========================================================================

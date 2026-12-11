@@ -206,4 +206,6 @@ Both need tests in `calm-server/tests/`, run on SQLite and on Postgres where cal
 - Expansion is capped at 1,000 occurrences per series per request.
 - Also add the MCP tool `calendar_list_events(from, to, tz)` to calm-server's `/mcp`, beside `time_*` and `notes_*`.
 
-**`GET /v1/notes/home?limit=5`** → `{"pinned": [{"id","title","icon","edited_at"}], "recent": [...]}`. `pinned` = the user's favourites in their order. `recent` = the most recently edited live pages (not in Trash, not database rows), excluding pinned ones.
+Settled while building: timed `start`/`end` carry the offset of the requested `tz`; all-day events give dates with an exclusive `end`. Overrides whose recurrence id the rule no longer generates ("orphans") are hidden, like the apps do. A stored rule that can't be parsed shows the event once. An event whose calendar row is missing is still listed (calendar fields null); only a *deleted* calendar hides it.
+
+**`GET /v1/notes/home?limit=5`** → `{"pinned": [{"id","title","icon","edited_at"}], "recent": [...]}`. `pinned` = every favourite, in order (`limit` doesn't apply). `recent` = up to `limit` (1–50) most recently edited live pages (not in Trash, not database rows, not templates), excluding pinned ones. `edited_at` = the newest `updated_at` of the page or any of its blocks.

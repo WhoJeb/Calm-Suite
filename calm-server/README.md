@@ -31,6 +31,7 @@ calm-server/
 │   ├── migrations.py       runs `alembic upgrade head` on startup, and adopts pre-migration databases
 │   ├── schema.py           the entity/field table from the protocol, and value checks (UUIDs, dates, colours…)
 │   ├── sync.py             push (apply mutations, detect field conflicts) and pull (cursor pages)
+│   ├── calendar_read.py    GET /v1/calendar/events and Ada's calendar_list_events: repeating events expanded
 │   ├── auth.py             device registration, token hashing, bearer-token lookup
 │   ├── events.py           in-memory pub/sub that feeds the SSE stream
 │   ├── main.py             the FastAPI app: every HTTP endpoint and the structured error format
@@ -62,12 +63,13 @@ calm-server/
 | --- | --- |
 | `/v1/health`, `/v1/devices…` | shared by every app: one device list, one pairing code, one token per device |
 | `/v1/sync/push`, `/pull`, `/stream` | Calm Calendar's sync (this protocol) |
+| `/v1/calendar/events` | Calm Calendar read: occurrences in a window, repeating events expanded (for Calm Dashboard and Ada) |
 | `/v1/time/sync/push`, `/pull` | Calm Time's sync (its own engine, because the one-running-timer rule needs the server to change other rows) |
 | `/v1/time/…` | Calm Time's REST API: timer, entries, projects, tags, reports, CSV |
 | `/v1/notes/sync/push`, `/pull`, `/stream` | Calm Notes' sync (its own engine: field merges, edit-beats-delete, home placements) |
 | `/v1/notes/assets/{sha256}` | Calm Notes' images and files: PUT once (hash checked, max 50 MB), GET by hash |
-| `/v1/notes/…` | Calm Notes' REST API for Ada: search, pages, append, databases, query, rows, daily note, Trash, page snapshots |
-| `/mcp` | Ada's tools (MCP, streamable HTTP, same bearer tokens): `time_*` and `notes_*` |
+| `/v1/notes/…` | Calm Notes' REST API for Ada: search, pages, append, databases, query, rows, daily note, Trash, page snapshots, home (pinned + recent) |
+| `/mcp` | Ada's tools (MCP, streamable HTTP, same bearer tokens): `time_*`, `notes_*` and `calendar_list_events` |
 
 All apps keep their tables in the same database; Notes' tables are all prefixed `notes_`, so names don't overlap. Errors everywhere are `{"error": {"kind", "message"}}`, plus `candidates` when the server can't tell which project, tag, page, database, property or option a name meant.
 
@@ -76,6 +78,10 @@ All apps keep their tables in the same database; Notes' tables are all prefixed 
 **Notes page snapshots.** Just before the first edit to a page after 10 quiet minutes (from any device, REST or MCP), the server saves the whole page (its row and live blocks) in `notes_page_snapshots`, and keeps it 90 days. `GET /v1/notes/pages/{page}/snapshots` lists them, `GET /v1/notes/snapshots/{id}?format=markdown|blocks` reads one, and `POST /v1/notes/snapshots/{id}/restore` puts the page back through the sync engine (devices pull it like any edit; the state before the restore is saved first, so it can be undone). On the server: `calm-admin notes-snapshots <page id or title>` and `calm-admin notes-restore <snapshot id>`. No app shows them yet.
 
 **Notes assets live on disk, not in the database.** Images and files are stored under `CALM_ASSETS_DIR` (default `data/assets`), sharded by the first two characters of their hash (`ab/abcdef…`). The database only knows their hash, name and type. **A backup must include that folder as well as the database**: `pg_dump` alone loses every image. **Before Notes goes to Tower:** `deploy/tower.sh` does not yet mount a volume for the assets or pass `CALM_ASSETS_DIR`, so in the container they would land in `/app/data/assets` and vanish on the next redeploy. The deploy scripts are deliberately unchanged in this phase; the fix is one `-v "$BASE/assets:/assets" -e CALM_ASSETS_DIR=/assets` on the calm-server container, plus adding `$BASE/assets` to whatever backs up appdata. `calm-admin export` does not include Notes yet either.
+
+**Reading the calendar.** `GET /v1/calendar/events?from=…&to=…&tz=…` returns `{"events": [...]}`, every occurrence overlapping `[from, to)`, sorted by start. `from`/`to` are dates (midnight in `tz`), local date-times (in `tz`) or instants with `Z`/an offset; `tz` defaults to UTC. Repeating events are expanded with python-dateutil in the series' own zone and wall-clock time (a weekly 09:00 stays 09:00 across DST), with the same rules as Calm Calendar's apps (the server passes `Calm Calendar/shared/test-vectors/recurrence.json`): exdates skip occurrences, `cancelled` overrides remove them, other overrides replace fields (null = inherit; a new start/end moves the occurrence); an override the rule no longer generates is not shown; tombstoned events and anything in a deleted calendar are left out; at most 1,000 occurrences per series per request; a rule that can't be parsed shows the event once. Timed `start`/`end` carry the offset of `tz` (`2026-12-14T09:00:00+11:00`); all-day ones are dates with an exclusive `end`. Each event: `id`, `occurrence_id` (`<id>/<recurrence id>` for a repeat, else `<id>`), `title`, `start`, `end`, `all_day`, `timezone` (the event's own zone, null when all-day), `location`, `recurring`, `calendar` (`id`, `name`, `colour`, `glyph`). Ada's `calendar_list_events(from, to, tz)` returns the same.
+
+**Notes home.** `GET /v1/notes/home?limit=5` returns `{"pinned": [...], "recent": [...]}`, items `{"id", "title", "icon", "edited_at"}`. `pinned` is every favourite in its order; `recent` is the `limit` (1–50) most recently edited live pages, leaving out pinned pages, the Trash, database rows and templates. A page's `edited_at` is the newest of its own `updated_at` and its blocks' (typing changes only blocks).
 
 ## Run it on the Mac
 
