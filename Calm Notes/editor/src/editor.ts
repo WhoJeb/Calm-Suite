@@ -48,7 +48,7 @@ import { normalisePlugin, REMOTE } from "./normalise";
 import { handleDrop, handlePaste } from "./paste";
 import { schema } from "./schema";
 import { slashPlugin } from "./slash";
-import { markCommand, toolbarPlugin } from "./toolbar";
+import { markCommand, openLinkPrompt, toolbarPlugin } from "./toolbar";
 import type { BlockRow, EditorHandle, EditorOptions, PageRow, Row, Theme } from "./types";
 
 /** Shift-Enter: a line break inside the block (a "\n" in its text). */
@@ -98,8 +98,11 @@ function calmKeymap() {
     Escape: selectBlock,
     j: selectSibling(1),
     k: selectSibling(-1),
-    // ⌘I and ⌘K are left to the app (inspector, command bar; spec §13).
+    // ⌘I and ⌘K are left to the app (inspector, command bar; spec §13), so
+    // italic and link live on ⌘⇧I and ⌘⇧K instead.
     "Mod-b": markCommand(schema.marks.b),
+    "Mod-Shift-i": markCommand(schema.marks.i),
+    "Mod-Shift-k": openLinkPrompt,
     "Mod-u": markCommand(schema.marks.u),
     "Mod-e": markCommand(schema.marks.c),
     "Mod-Shift-x": markCommand(schema.marks.s),

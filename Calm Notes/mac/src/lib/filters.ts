@@ -60,6 +60,28 @@ export function options(p: Property | undefined): SelectOption[] {
   return ((p?.config?.options as SelectOption[] | undefined) ?? []);
 }
 
+/**
+ * A property's config with its option list replaced by `opts`. For a Status
+ * property, every option must also sit in one of the to-do / doing / done
+ * groups (spec §4): that is what "is in group", the board colours and Ada's
+ * `in_group` filter read. An option that isn't in any group yet (one you just
+ * typed into a cell, or one a CSV import added) starts in "todo", like Notion.
+ */
+export function configWithOptions(p: { type: string; config: Record<string, unknown> }, opts: SelectOption[]): Record<string, unknown> {
+  const config: Record<string, unknown> = { ...p.config, options: opts };
+  if (p.type !== "status") return config;
+  const old = (p.config.groups ?? {}) as Record<string, string[]>;
+  const ids = new Set(opts.map((o) => o.id));
+  const groups = {
+    todo: (old.todo ?? []).filter((id) => ids.has(id)),
+    doing: (old.doing ?? []).filter((id) => ids.has(id)),
+    done: (old.done ?? []).filter((id) => ids.has(id)),
+  };
+  const grouped = new Set([...groups.todo, ...groups.doing, ...groups.done]);
+  for (const o of opts) if (!grouped.has(o.id)) groups.todo.push(o.id);
+  return { ...config, groups };
+}
+
 /** How a condition's value reads in the sentence. */
 export function valueLabel(p: Property | undefined, value: unknown, titleOf?: (id: string) => string): string {
   if (value === undefined || value === null || value === "") return "…";

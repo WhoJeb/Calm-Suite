@@ -311,3 +311,27 @@ def test_openapi_descriptions_exist_for_every_notes_route(app):
             for method, op in methods.items():
                 assert op.get("summary"), f"{method.upper()} {path} has no summary"
 
+
+
+def test_query_refuses_ops_the_engine_would_ignore(client):
+    """Ada once got every row back for an invented `is_within` op: now she gets the valid list instead."""
+    reading_list(client)
+    client.post("/v1/notes/databases/Reading list/rows",
+                json={"properties": {"Name": "Old", "Status": "Read", "Finished": "2026-01-01"}})
+    client.post("/v1/notes/databases/Reading list/rows",
+                json={"properties": {"Name": "New", "Status": "Read", "Finished": "today"}})
+    url = "/v1/notes/databases/Reading list/query"
+
+    bad = client.post(url, json={"filter": {"property": "Finished", "op": "is_within", "value": "past_week"}})
+    assert bad.status_code == 400 and "on_or_after" in bad.json()["error"]["message"]
+    bad_rel = client.post(url, json={"filter": {"property": "Finished", "op": "is",
+                                                "value": {"relative": "past_week"}}})
+    assert bad_rel.status_code == 400 and "past_7_days" in bad_rel.json()["error"]["message"]
+    bad_group = client.post(url, json={"filter": {"property": "Status", "op": "in_group", "value": "finished"}})
+    assert bad_group.status_code == 400
+
+    week = client.post(url, json={"filter": {"property": "Finished", "op": "is",
+                                             "value": {"relative": "past_7_days"}}}).json()
+    assert [r["title"] for r in week["rows"]] == ["New"]
+    done = client.post(url, json={"filter": {"property": "Status", "op": "in_group", "value": "done"}}).json()
+    assert {r["title"] for r in done["rows"]} == {"Old", "New"}

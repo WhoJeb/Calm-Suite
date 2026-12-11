@@ -13,7 +13,7 @@
   import { untrack } from "svelte";
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { options } from "$lib/filters";
+  import { configWithOptions, options } from "$lib/filters";
   import { newId } from "@calm/notes-editor";
   import type { Page, Property, SelectOption } from "$lib/types";
 
@@ -130,7 +130,7 @@
     const name = q.trim();
     if (!name) return;
     const o: SelectOption = { id: newId(), name, colour: "grey" };
-    const config = { ...prop.config, options: [...options(prop), o] };
+    const config = configWithOptions(prop, [...options(prop), o]); // a Status option also joins "todo"
     await app.patch([{ table: "properties", row_id: prop.id, op: "upsert", fields: { config } }]);
     prop.config = config; // our copy, until the view reloads
     if (prop.type === "multi_select") {

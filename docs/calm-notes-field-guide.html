@@ -122,7 +122,7 @@
 
 <main>
 <header class="hero">
-  <div class="kicker">Calm Suite · Release v0.1.0</div>
+  <div class="kicker">Calm Suite · Release v0.1.1</div>
   <h1>Calm Notes<br>Field Guide</h1>
   <p>How to set up Calm Notes on your Mac, your phone and Tower, what every part of it does, and how to build habits around it, with Ada helping out. Written for one reader: you.</p>
 </header>
@@ -388,7 +388,7 @@ Header:  Authorization: Bearer &lt;Ada's token&gt;</code></pre>
 
 <h3>Text formatting</h3>
 <p>Select text and a small toolbar appears: <strong>bold</strong>, <em>italic</em>, underline, strike, code, link (↗), and colour/highlight (grey, brown, orange, yellow, green, blue, purple, red). While typing you can also use Markdown: <code>**bold**</code>, <code>*italic*</code> or <code>_italic_</code>, <code>`code`</code>, <code>~~strike~~</code>.</p>
-<p>Keys: <kbd>⌘B</kbd> bold · <kbd>⌘U</kbd> underline · <kbd>⌘E</kbd> inline code · <kbd>⌘⇧X</kbd> strike. <strong>There's no italic key</strong>: <kbd>⌘I</kbd> belongs to the inspector, so use <code>*…*</code> or the toolbar. To make a link, select the words and press ↗, or paste a URL over the selection.</p>
+<p>Keys: <kbd>⌘B</kbd> bold · <kbd>⌘U</kbd> underline · <kbd>⌘E</kbd> inline code · <kbd>⌘⇧X</kbd> strike · <kbd>⌘⇧I</kbd> italic · <kbd>⌘⇧K</kbd> link (select the words first; a field opens for the URL, <kbd>⏎</kbd> applies it). Italic and link use <kbd>⇧</kbd> because <kbd>⌘I</kbd> is the inspector and <kbd>⌘K</kbd> the command bar. You can also press ↗ in the toolbar, or paste a URL over the selection.</p>
 
 <h3>Nesting and moving blocks</h3>
 <ul>
@@ -694,6 +694,7 @@ Read is unchecked sort Added ↓</code></pre>
   <tr><td><kbd>/</kbd></td><td class="wrap">Slash menu (<kbd>⏎</kbd> insert, <kbd>⇥</kbd> insert nested, <kbd>Esc</kbd> close)</td><td>Page</td></tr>
   <tr><td><kbd>@</kbd></td><td class="wrap">Mention a page</td><td>Page</td></tr>
   <tr><td><kbd>⌘B</kbd> <kbd>⌘U</kbd> <kbd>⌘E</kbd> <kbd>⌘⇧X</kbd></td><td class="wrap">Bold · underline · inline code · strike</td><td>Page</td></tr>
+  <tr><td><kbd>⌘⇧I</kbd> <kbd>⌘⇧K</kbd></td><td class="wrap">Italic · link (on selected text)</td><td>Page</td></tr>
   <tr><td><kbd>⌘Z</kbd> · <kbd>⇧⌘Z</kbd> or <kbd>⌘Y</kbd></td><td class="wrap">Undo · redo</td><td>Page</td></tr>
   <tr><td><kbd>⇧⏎</kbd></td><td class="wrap">Line break inside a block</td><td>Page</td></tr>
   <tr><td><kbd>⇥</kbd> <kbd>⇧⇥</kbd></td><td class="wrap">Nest / un-nest (in code: <kbd>⇥</kbd> = two spaces)</td><td>Page</td></tr>
@@ -707,7 +708,7 @@ Read is unchecked sort Added ↓</code></pre>
   <tr><td><kbd>⏎</kbd> · <kbd>Esc</kbd></td><td class="wrap">Save · cancel</td><td>Value editor</td></tr>
   <tr><td><kbd>/</kbd> then <kbd>⏎</kbd> / <kbd>Esc</kbd></td><td class="wrap">Type the filter sentence · apply · cancel</td><td>Filter sentence</td></tr>
 </table></div>
-<p class="muted">Single-letter keys (j, k, n…) only act when you're not typing in a box. There is no italic key: ⌘I is the inspector.</p>
+<p class="muted">Single-letter keys (j, k, n…) only act when you're not typing in a box. Italic is ⌘⇧I and link is ⌘⇧K, because ⌘I is the inspector and ⌘K the command bar.</p>
 
 <!-- ======================================================= -->
 <h2 id="most"><span class="n">14</span>Getting the most out of it</h2>
@@ -777,7 +778,7 @@ Read is unchecked sort Added ↓</code></pre>
 </ul>
 
 <!-- ======================================================= -->
-<h2 id="limits"><span class="n">15</span>Known limitations in v0.1.0</h2>
+<h2 id="limits"><span class="n">15</span>Known limitations in v0.1.1</h2>
 <p>This is a first release, and it's worth knowing exactly where it stands:</p>
 <ul>
   <li><strong>Not yet tried for real.</strong> The Android app has never run on a real phone (its tests run on the computer, and the screenshots above come from them; installing on the Pixel is issue #40). The Mac app's parts are tested and were checked in a browser with sample data, but it hasn't been clicked through in the real app window. Expect rough edges at first.</li>
@@ -788,7 +789,7 @@ Read is unchecked sort Added ↓</code></pre>
   <li><strong>No history browser.</strong> The server keeps page snapshots for 90 days, but you reach them only through <code>calm-admin</code> or the REST API.</li>
   <li><strong>Phone editing is limited</strong> to row values: properties, views, filters, relations and templates are made on the Mac. Linked views show as placeholders on the phone, and there are no backlinks there.</li>
   <li><strong>A property's type can't be changed</strong> once made (delete it and add a new one). Select options can't be renamed or recoloured in the app yet; new options are grey.</li>
-  <li><strong>Status properties made on the Mac</strong> start empty, and new options aren't put into to-do / doing / done groups, so “is in group” only works for Status properties made by Ada (which come grouped). Plain “is / is not” works everywhere.</li>
+  <li><strong>Status groups:</strong> a new Status property starts with Todo / Doing / Done, already grouped. An option you add later (in a cell or by CSV import) goes into the <em>to-do</em> group; there's no screen yet to move it to doing or done.</li>
   <li>Imported CSV rows share one creation time, so sorting by created time doesn't keep the file's order.</li>
   <li>Bookmark preview images aren't shown on the Mac.</li>
   <li>The Mac's search doesn't pick up a renamed page in other pages' mentions until those pages are edited (Settings → <strong>Rebuild search index</strong> does them all).</li>
@@ -809,7 +810,7 @@ Read is unchecked sort Added ↓</code></pre>
   <tr><td class="wrap">Two blocks with nearly the same text, one marked “≠”</td><td class="wrap">A conflict copy: pick <em>keep this</em>, <em>keep that</em> or <em>keep both</em> (see <a href="#sync">Sync &amp; conflicts</a>).</td></tr>
   <tr><td class="wrap">A page came back after I deleted it</td><td class="wrap">Another device edited it after (or offline during) the delete, and an edit beats a delete. Delete it again.</td></tr>
   <tr><td class="wrap">A formula shows “—”</td><td class="wrap">It hit an error on that row (an empty value, a division by zero, text where a number was expected). Open the property and check the preview; guard with <code>if(empty(prop("X")), …, …)</code>.</td></tr>
-  <tr><td class="wrap">A filter seems to do nothing</td><td class="wrap">A condition with no value yet, or on a deleted property, is ignored. “is in group” needs a status with groups (see <a href="#limits">limitations</a>). If Ada's query ignores a date range, ask it to use before/after with explicit dates.</td></tr>
+  <tr><td class="wrap">A filter seems to do nothing</td><td class="wrap">A condition with no value yet, or on a deleted property, is ignored. “is in group” needs a status with groups (see <a href="#limits">limitations</a>). If Ada uses a filter the server doesn't understand, the server now refuses it and tells Ada the valid choices (since v0.1.1), so Ada corrects itself instead of getting every row back.</td></tr>
   <tr><td class="wrap">A board says it needs a select or status property</td><td class="wrap">Add one (on the Mac), then pick it with ⇅ group.</td></tr>
   <tr><td class="wrap">Search misses a page I renamed</td><td class="wrap">Settings → <strong>Rebuild search index</strong>.</td></tr>
   <tr><td class="wrap">I need an older version of a page</td><td class="wrap">On Tower: <code>calm-admin notes-snapshots "&lt;title&gt;"</code>, then <code>calm-admin notes-restore &lt;id&gt;</code> (see <a href="#server">snapshots</a>). The restore can itself be undone.</td></tr>
@@ -818,7 +819,7 @@ Read is unchecked sort Added ↓</code></pre>
 </table></div>
 
 <footer>
-  Calm Notes v0.1.0 · part of the Calm suite · self-hosted on Tower over Tailscale.<br>
+  Calm Notes v0.1.1 · part of the Calm suite · self-hosted on Tower over Tailscale.<br>
   Typeset in Geist Sans and Geist Mono, © Vercel, under the SIL Open Font License 1.1 (embedded, Latin subset).
 </footer>
 </main>

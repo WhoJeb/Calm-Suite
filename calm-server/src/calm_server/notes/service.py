@@ -775,6 +775,62 @@ def display_value(row: dict[str, Any], prop: dict[str, Any], ctx: query.Context)
     return query.raw_value(row, prop, ctx)
 
 
+# Which filter ops each property type understands (spec §7). The query engine quietly ignores an op it
+# doesn't know (a half-built filter in the app must not hide every row), which is right for the UI but
+# wrong for Ada: an AI that invents "is_within" would get every row back and believe it was filtered.
+# So the Ada-facing path checks ops up front and answers with the valid ones.
+_EMPTY_OPS = ("is_empty", "is_not_empty")
+_TEXT_OPS = ("is", "is_not", "contains", "does_not_contain", "starts_with", "ends_with")
+_NUMBER_OPS = ("=", "!=", ">", ">=", "<", "<=")
+_DATE_OPS = ("is", "before", "after", "on_or_before", "on_or_after")
+_OPS_BY_TYPE: dict[str, tuple[str, ...]] = {
+    **{t: _TEXT_OPS for t in query.TEXT_TYPES},
+    "number": _NUMBER_OPS,
+    "select": ("is", "is_not"),
+    "status": ("is", "is_not", "in_group"),
+    "multi_select": ("contains", "does_not_contain"),
+    "relation": ("contains", "does_not_contain"),
+    "checkbox": ("is",),
+    "date": _DATE_OPS,
+    "created_time": _DATE_OPS,
+    "last_edited_time": _DATE_OPS,
+    # A formula or rollup's kind depends on its result, so any op of any kind may make sense.
+    "formula": tuple(dict.fromkeys(_TEXT_OPS + _NUMBER_OPS + _DATE_OPS)),
+    "rollup": tuple(dict.fromkeys(_TEXT_OPS + _NUMBER_OPS + _DATE_OPS)),
+}
+_RELATIVE_DATES = ("today", "tomorrow", "yesterday", "this_week", "next_week", "past_7_days",
+                   "next_7_days", "this_month")
+_STATUS_GROUPS = ("todo", "doing", "done")
+
+
+def _check_filter_op(prop: dict[str, Any], op: str, value: Any) -> None:
+    """Refuse an op (or relative date) the engine would silently ignore, naming the valid choices."""
+    allowed = _OPS_BY_TYPE.get(prop["type"], ()) + _EMPTY_OPS
+    if op not in allowed:
+        raise invalid(f"{prop['name']!r} is a {prop['type']} property: op {op!r} isn't supported. "
+                      f"Use one of: {', '.join(allowed)}")
+    if op in _EMPTY_OPS or value is None or value == "":
+        return  # no value yet: the engine skips such a condition (e.g. half-built in a saved view)
+    if prop["type"] in ("date", "created_time", "last_edited_time") or (
+            prop["type"] in ("formula", "rollup") and isinstance(value, dict)):
+        if isinstance(value, dict):
+            if value.get("relative") not in _RELATIVE_DATES:
+                raise invalid(f"relative date {value.get('relative')!r} isn't supported. "
+                              f"Use one of: {', '.join(_RELATIVE_DATES)} — or a YYYY-MM-DD date")
+        elif not (isinstance(value, str) and _is_day(value[:10])):
+            raise invalid(f"{prop['name']!r} needs a YYYY-MM-DD date or {{\"relative\": \"past_7_days\"}}-style value")
+    if op == "in_group" and value not in _STATUS_GROUPS:
+        raise invalid(f"in_group needs one of: {', '.join(_STATUS_GROUPS)}")
+
+
+def _is_day(text: str) -> bool:
+    try:
+        date.fromisoformat(text)
+        return len(text) == 10
+    except ValueError:
+        return False
+
+
 def _translate_filter(session: Session, flt: Any, props: list[dict[str, Any]]) -> Any:
     """Property names -> ids, option names -> option ids (Ada may use names everywhere)."""
     if flt is None:
@@ -791,6 +847,7 @@ def _translate_filter(session: Session, flt: Any, props: list[dict[str, Any]]) -
         raise invalid("a filter condition needs property and op")
     prop = resolve_property(props, str(flt["property"]))
     value = flt.get("value")
+    _check_filter_op(prop, str(flt["op"]), value)
     if prop["type"] in ("select", "status", "multi_select") and flt["op"] in ("is", "is_not", "contains",
                                                                                "does_not_contain") \
             and isinstance(value, str) and value:

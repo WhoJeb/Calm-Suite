@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCondition, conditionAt, countConditions, newCondition, opsFor, parseSentence, removeCondition, sentence, sentenceText, setCondition, toggleJunction, topGroup } from "./filters";
+import { addCondition, conditionAt, configWithOptions, countConditions, newCondition, opsFor, parseSentence, removeCondition, sentence, sentenceText, setCondition, toggleJunction, topGroup } from "./filters";
 import type { FilterNode, Property } from "./types";
 
 const meta = { version: 1, created_at: "", updated_at: "", deleted_at: null, database_id: "db", position: "a0" };
@@ -83,5 +83,20 @@ describe("edit as text", () => {
     expect(err("Effort > lots")).toMatch(/not a number/);
     expect(err("Due is soon")).toMatch(/YYYY-MM-DD/);
     expect(err("Effort is huge")).toMatch(/after Effort/);
+  });
+});
+
+describe("configWithOptions (Status groups)", () => {
+  it("puts a new Status option into the to-do group and keeps existing groups", () => {
+    const prop = { type: "status", config: { options: [{ id: "a", name: "Todo" }, { id: "b", name: "Done" }], groups: { todo: ["a"], doing: [], done: ["b"] } } };
+    const config = configWithOptions(prop, [...(prop.config.options as never[]), { id: "c", name: "Blocked" }]);
+    expect(config.groups).toEqual({ todo: ["a", "c"], doing: [], done: ["b"] });
+  });
+  it("drops removed options from groups and fills missing groups", () => {
+    const config = configWithOptions({ type: "status", config: { groups: { done: ["gone"] } } }, [{ id: "x", name: "New" }]);
+    expect(config.groups).toEqual({ todo: ["x"], doing: [], done: [] });
+  });
+  it("leaves select properties without groups", () => {
+    expect(configWithOptions({ type: "select", config: {} }, [{ id: "x", name: "A" }])).toEqual({ options: [{ id: "x", name: "A" }] });
   });
 });

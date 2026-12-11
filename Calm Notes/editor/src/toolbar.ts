@@ -6,7 +6,7 @@
 // mousedown with preventDefault, so clicking them never steals the selection.
 
 import type { MarkType } from "prosemirror-model";
-import { Plugin, TextSelection, type EditorState } from "prosemirror-state";
+import { Plugin, PluginKey, TextSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { schema, TINTS } from "./schema";
 
@@ -40,8 +40,26 @@ function wantsToolbar(state: EditorState): boolean {
   return ok;
 }
 
+// ⌘⇧K asks the toolbar to open its link field. The keymap can't reach the
+// toolbar's local `mode`, so it bumps a counter in this plugin's state and the
+// toolbar's update() notices the change. (⌘K itself belongs to the app's
+// command bar, which is why links aren't on ⌘K as in Notion.)
+const linkKey = new PluginKey<number>("calm-link-prompt");
+
+/** Keyboard command: open the link field for the selected text. */
+export function openLinkPrompt(state: EditorState, dispatch?: EditorView["dispatch"]): boolean {
+  if (!wantsToolbar(state)) return false;
+  if (dispatch) dispatch(state.tr.setMeta(linkKey, true));
+  return true;
+}
+
 export function toolbarPlugin(): Plugin {
   return new Plugin({
+    key: linkKey,
+    state: {
+      init: () => 0,
+      apply: (tr, count: number) => (tr.getMeta(linkKey) ? count + 1 : count),
+    },
     view(view) {
       const bar = document.createElement("div");
       bar.className = "calm-toolbar";
@@ -111,11 +129,11 @@ export function toolbarPlugin(): Plugin {
           return;
         }
         button("<b>B</b>", "Bold ⌘B", markActive(state, schema.marks.b), () => toggleMark(view, schema.marks.b));
-        button("<i>I</i>", "Italic ⌘I", markActive(state, schema.marks.i), () => toggleMark(view, schema.marks.i));
+        button("<i>I</i>", "Italic ⌘⇧I", markActive(state, schema.marks.i), () => toggleMark(view, schema.marks.i));
         button("<u>U</u>", "Underline ⌘U", markActive(state, schema.marks.u), () => toggleMark(view, schema.marks.u));
-        button("<s>S</s>", "Strikethrough ⌘⇧S", markActive(state, schema.marks.s), () => toggleMark(view, schema.marks.s));
+        button("<s>S</s>", "Strikethrough ⌘⇧X", markActive(state, schema.marks.s), () => toggleMark(view, schema.marks.s));
         button("&lt;/&gt;", "Code ⌘E", markActive(state, schema.marks.c), () => toggleMark(view, schema.marks.c), "is-mono");
-        button("↗", "Link ⌘K", markActive(state, schema.marks.link), () => {
+        button("↗", "Link ⌘⇧K", markActive(state, schema.marks.link), () => {
           mode = "link";
           draw();
         });
@@ -146,7 +164,9 @@ export function toolbarPlugin(): Plugin {
             bar.style.display = "none";
             return;
           }
-          if (prev && prev.doc.eq(view.state.doc) && prev.selection.eq(view.state.selection) && bar.style.display !== "none") return;
+          const linkAsked = !!prev && linkKey.getState(view.state) !== linkKey.getState(prev);
+          if (linkAsked) mode = "link";
+          else if (prev && prev.doc.eq(view.state.doc) && prev.selection.eq(view.state.selection) && bar.style.display !== "none") return;
           bar.style.display = "";
           draw();
           place();

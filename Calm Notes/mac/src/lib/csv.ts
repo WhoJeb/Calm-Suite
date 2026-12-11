@@ -18,7 +18,7 @@
 
 import { generateKeyBetween, newId, localDateTime } from "@calm/notes-editor";
 import type { DatabaseData, JsonObject, Page, Property, PropertyType, SelectOption, ViewConfig } from "./types";
-import { options } from "./filters";
+import { configWithOptions, options } from "./filters";
 import { display, visibleProperties, type ViewContext } from "./views";
 
 // ---------------------------------------------------------------------------
@@ -281,7 +281,9 @@ export function buildImport(table: string[][], plan: ColumnPlan[], databaseId: s
   let newProperties = 0;
   for (const col of cols) {
     if (!col) continue;
-    const config = col.changed || col.prop.isNew ? { ...col.prop.config, ...(["select", "multi_select", "status"].includes(col.prop.type) ? { options: col.options } : {}) } : null;
+    const config = col.changed || col.prop.isNew
+      ? (["select", "multi_select", "status"].includes(col.prop.type) ? configWithOptions(col.prop, col.options) : { ...col.prop.config })
+      : null;
     if (col.prop.isNew) {
       last = generateKeyBetween(last, null);
       propPatches.push({ table: "properties", row_id: col.prop.id, op: "upsert", fields: { database_id: databaseId, name: col.prop.name, type: col.prop.type, config, position: last } });

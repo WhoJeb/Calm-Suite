@@ -173,3 +173,23 @@ describe("conflict copies (issue #32)", () => {
     expect(el.querySelector(`[data-id="${C}"]`)!.classList.contains("is-conflict")).toBe(false);
   });
 });
+
+import { openLinkPrompt } from "../src/toolbar";
+
+describe("link shortcut (⌘K belongs to the app, so links are ⌘⇧K)", () => {
+  it("asks the toolbar for its link field only when text is selected", () => {
+    const { editor } = mount();
+    current = editor;
+    const { view } = editor;
+    caretAtEnd(editor, A);
+    expect(openLinkPrompt(view.state)).toBe(false); // nothing selected: the key falls through
+    let start = 0;
+    view.state.doc.forEach((node, pos) => { if (node.attrs.id === A) start = pos + 1; });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, start, start + 5)));
+    const before = view.state.doc;
+    let dispatched = 0;
+    expect(openLinkPrompt(view.state, (tr) => { dispatched++; view.dispatch(tr); })).toBe(true);
+    expect(dispatched).toBe(1);
+    expect(view.state.doc.eq(before)).toBe(true); // it only opens the field; the text is untouched
+  });
+});

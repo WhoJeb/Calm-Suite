@@ -163,9 +163,14 @@ def register_tools(mcp: MCPServer) -> MCPServer:
         database: DatabaseArg,
         filter: Annotated[dict[str, Any] | None, Field(description=(
             'A condition {"property": "Status", "op": "is", "value": "Reading"} or {"and": [...]} / '
-            '{"or": [...]}. Ops: text contains/is/is_empty, number = != > < >= <=, select is/is_not, '
-            'multi_select contains, date is/before/after/on_or_before/on_or_after/is_within '
-            '(past_week, next_month, …), checkbox is. Names work for properties and options.'))] = None,
+            '{"or": [...]}. Ops by type: text is/is_not/contains/does_not_contain/starts_with/ends_with; '
+            'number = != > >= < <=; select is/is_not; status is/is_not/in_group (todo|doing|done); '
+            'multi_select and relation contains/does_not_contain; checkbox is; every type is_empty/'
+            'is_not_empty. Dates: is/before/after/on_or_before/on_or_after with "YYYY-MM-DD" or '
+            '{"relative": "today"|"tomorrow"|"yesterday"|"this_week"|"next_week"|"past_7_days"|'
+            '"next_7_days"|"this_month"}; "is" with a relative value means "within that range" '
+            '(e.g. Due is {"relative": "past_7_days"}). Any other op is refused with the valid list. '
+            'Names work for properties and options.'))] = None,
         sorts: Annotated[list[dict[str, Any]] | None, Field(description='[{"property": "Pages", '
                                                                         '"direction": "desc"}]')] = None,
         view: Annotated[str | None, Field(description="Use a saved view's filter and sorts.")] = None,

@@ -518,3 +518,10 @@ context shortcuts, ⌘K opens upward from it).
   paragraphs split at blank lines; pictures become image blocks. The widget shows today's note's title and
   first lines; it only reads (it never creates the daily note — tapping it does). It refreshes after every
   local edit, after a sync that changed something, and every 30 minutes.
+- **v0.1.1 fixes.** (1) Ada's REST/MCP database query refuses a filter op the property type doesn't support,
+  an unknown relative date, or a bad `in_group` value with a 400 naming the valid choices (the query engine
+  itself still skips unknown conditions, so a half-built filter in the app never hides every row). The MCP tool
+  description lists the real ops and relative dates; there is no `is_within`: `is` with a relative value means
+  "within". (2) A Status option made on the Mac (in a cell or by CSV import) joins the "todo" group;
+  removed options leave their group. (3) The editor binds ⌘⇧I (italic) and ⌘⇧K (open the toolbar's link
+  field on selected text), since ⌘I and ⌘K belong to the app; the toolbar tooltips say so.
