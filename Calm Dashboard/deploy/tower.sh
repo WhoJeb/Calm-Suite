@@ -82,9 +82,18 @@ if [[ -z "$(psql_calm -c "SELECT 1 FROM pg_database WHERE datname = '$DB'")" ]];
   psql_calm -c "CREATE DATABASE $DB OWNER $DB"
 fi
 
+# Tower's tailnet name, for the address the dashboard is reached at.
+name=$(tailscale status --self --json | sed -n 's/.*"DNSName": "\([^"]*\)\.".*/\1/p' | head -n1)
+URL="https://$name:$PORT/"
+
 echo "Starting calm-dashboard"
 docker rm -f calm-dashboard >/dev/null 2>&1 || true
+# The two net.unraid.docker.* labels give the container a WebUI button and an
+# icon on Unraid's Docker tab. The icon is served by the dashboard itself, so
+# Unraid fetches it over Tower's own loopback and nothing leaves the machine.
 docker run -d --name calm-dashboard --network "$NET" --restart unless-stopped \
+  --label "net.unraid.docker.webui=$URL" \
+  --label "net.unraid.docker.icon=http://127.0.0.1:$PORT/icon.png" \
   -e CALM_SERVER_URL=http://calm-server:8787 \
   -e CALM_SERVER_TOKEN="$CALM_SERVER_TOKEN" \
   -e DASHBOARD_DATABASE_URL="postgresql+psycopg://$DB:${DASHBOARD_DB_PASSWORD}@calm-db:5432/$DB" \
@@ -99,8 +108,7 @@ done
 curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null || { docker logs --tail 30 calm-dashboard >&2; exit 1; }
 
 tailscale serve --bg --https="$PORT" "http://127.0.0.1:$PORT" >/dev/null
-name=$(tailscale status --self --json | sed -n 's/.*"DNSName": "\([^"]*\)\.".*/\1/p' | head -n1)
-echo "Calm Dashboard is up: https://$name:$PORT  (health: /api/health)"
+echo "Calm Dashboard is up: $URL  (health: /api/health)"
 if ! docker exec calm-backup grep -q 'pg_database' /backup.sh 2>/dev/null; then
   echo "Note: calm-backup still runs the old backup.sh (calm only). Redeploy calm-server" \
        "(calm-server/deploy/push-to-tower.sh) so the nightly dump includes $DB." >&2
