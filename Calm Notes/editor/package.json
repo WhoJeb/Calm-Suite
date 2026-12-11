@@ -1,0 +1,60 @@
+{
+  "name": "@calm/notes-editor",
+  "version": "0.1.0",
+  "description": "Calm Notes block editor: framework-free TypeScript on ProseMirror, shared by the Mac app (ES module) and the Android WebView (IIFE bundle)",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "main": "./dist/notes-editor.js",
+  "module": "./dist/notes-editor.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/notes-editor.js"
+    },
+    "./query": {
+      "types": "./dist/types/query.d.ts",
+      "import": "./dist/query.js"
+    },
+    "./style.css": "./dist/notes-editor.css",
+    "./src/*": "./src/*"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "dev": "vite --config vite.demo.config.ts",
+    "build": "npm run build:esm && npm run build:webview && npm run build:types",
+    "build:esm": "vite build --config vite.lib.config.ts",
+    "build:webview": "vite build --config vite.webview.config.ts && node scripts/copy-mermaid.mjs",
+    "build:types": "tsc -p tsconfig.build.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/geist-sans": "^5.3.1",
+    "fractional-indexing": "^4.0.0",
+    "highlight.js": "^11.12.0",
+    "markdown-it": "^15.0.3",
+    "mermaid": "^12.4.1",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.8",
+    "prosemirror-view": "^1.44.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "happy-dom": "^21.0.4",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

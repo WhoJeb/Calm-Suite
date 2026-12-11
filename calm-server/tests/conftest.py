@@ -20,15 +20,17 @@ def database_url_for_test(tmp_path) -> str:
 
 
 def _drop_all_tables() -> None:
-    from sqlalchemy import create_engine
-
-    from calm_server.db import Base
-    from calm_server.time.db import Base as TimeBase
+    from sqlalchemy import MetaData, create_engine
 
     engine = create_engine(TEST_DATABASE_URL)
     try:
-        TimeBase.metadata.drop_all(engine)
-        Base.metadata.drop_all(engine)
+        # Reflect what is really there (not just what the models describe), so
+        # Alembic's `alembic_version` and any table a test made goes too. If
+        # `alembic_version` survived, the next test's server would think the
+        # empty database was already migrated.
+        existing = MetaData()
+        existing.reflect(engine)
+        existing.drop_all(engine)
     finally:
         engine.dispose()
 

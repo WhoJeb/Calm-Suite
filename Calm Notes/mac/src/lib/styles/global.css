@@ -1,0 +1,270 @@
+/*
+  Base styles for the Switchboard look (spec §13, .scratch/calm-notes/mockups/switchboard-*.html).
+
+  Colours come from tokens.css (generated from design/tokens.json): one block
+  per theme, each with a light and a dark (prefers-color-scheme) set. The
+  mockups use short names (--bg, --band, --surface, --ink…); we define those
+  here FROM the tokens so the component CSS can read like the mockup, and a
+  theme switch (Switchboard ↔ Paper) or macOS going dark changes everything.
+
+  A few shades the tokens don't carry (faint ink, faint hairline, the chip
+  tints) are mixed from the token colours, so they follow every theme too.
+
+  Rules of the look: Geist Sans for reading, Geist Mono for marks, numbers and
+  code; hairlines, not shadows (only floating things cast one); signal orange
+  only for what is live; selection is inverted ink.
+*/
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: var(--color-background);
+  --band: var(--color-band);
+  --surface: var(--color-surface);
+  --ink: var(--color-ink);
+  --ink2: var(--color-ink-secondary);
+  --ink3: color-mix(in srgb, var(--color-ink) 40%, transparent);
+  --hair: var(--color-hairline);
+  --hair2: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  --acc: var(--color-accent);
+  --accs: var(--color-accent-strong);
+  --shadow: 0 1px 3px rgba(17, 19, 21, 0.08), 0 12px 32px rgba(17, 19, 21, 0.14);
+  --t-doing: color-mix(in srgb, var(--color-accent) 15%, transparent);
+  --t-todo: color-mix(in srgb, var(--color-ink) 7%, transparent);
+  --t-done: rgba(47, 122, 85, 0.15);
+  --t-blue: rgba(61, 90, 153, 0.14);
+  --sans: var(--font-family-body);
+  --mono: var(--font-family-numeric);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.55);
+    --t-done: rgba(124, 196, 154, 0.16);
+    --t-blue: rgba(143, 168, 224, 0.16);
+  }
+}
+
+/* Paper: no tints, no shadows; structure from hairlines only. Mono stays Geist Mono for code. */
+:root[data-theme="paper"] {
+  --shadow: 0 0 0 1px var(--color-hairline);
+  --t-doing: transparent;
+  --t-done: transparent;
+  --t-blue: transparent;
+  --mono: "Geist Mono", ui-monospace, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/24px var(--sans);
+  font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+kbd {
+  font: 500 10.5px/1 var(--mono);
+  color: var(--ink2);
+  border: 1px solid var(--hair);
+  border-bottom-width: 1.5px;
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: var(--surface);
+}
+
+/* Section labels (sidebar, inspector). */
+.lab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 10.5px/16px var(--sans);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.lab kbd {
+  font-size: 9.5px;
+  padding: 1px 3px;
+  text-transform: none;
+}
+
+/* Select/status chips. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font: 500 11.5px/1 var(--mono);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.chip .gl {
+  font-size: 9px;
+}
+.c-doing,
+.c-orange,
+.c-red,
+.c-yellow {
+  background: var(--t-doing);
+}
+.c-todo,
+.c-grey,
+.c-default,
+.c-brown {
+  background: var(--t-todo);
+}
+.c-done,
+.c-green {
+  background: var(--t-done);
+}
+.c-blue,
+.c-purple {
+  background: var(--t-blue);
+}
+:root[data-theme="paper"] .chip {
+  border: 1px solid var(--hair);
+}
+
+/* Floating menus and popovers. */
+.menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 200px;
+  max-height: 360px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  font-size: 13px;
+}
+.menu .mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  text-align: left;
+}
+.menu .mi:hover,
+.menu .mi.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.menu .mi .sc {
+  margin-left: auto;
+  font: 11px var(--mono);
+  opacity: 0.6;
+}
+.menu .ml {
+  font: 500 10px/16px var(--sans);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  padding: 6px 8px 2px;
+}
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--hair);
+  margin: 4px 0;
+}
+.menu input {
+  width: 100%;
+  height: 28px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 0 8px;
+  outline: none;
+  font-size: 13px;
+}
+
+/* A plain text button the way the mockups draw tools ("+ view", "export"). */
+.tool {
+  color: var(--ink2);
+  font-size: 12px;
+}
+.tool:hover {
+  color: var(--ink);
+}
+
+/* The editor package's own variables, pointed at the theme's colours so Paper
+   and every future theme reach inside the editor too. (The editor sets its
+   own light/dark values with .calm-theme-*; this selector is more specific.) */
+.app .calm-editor.calm-editor,
+.app .calm-dbview.calm-dbview {
+  --calm-bg: var(--bg);
+  --calm-band: var(--band);
+  --calm-surface: var(--surface);
+  --calm-ink: var(--ink);
+  --calm-ink2: var(--ink2);
+  --calm-ink3: var(--ink3);
+  --calm-hair: var(--hair);
+  --calm-hair2: var(--hair2);
+  --calm-acc: var(--acc);
+  --calm-accs: var(--accs);
+  --calm-shadow: var(--shadow);
+  --calm-sans: var(--sans);
+}
+:root[data-theme="paper"] .app .calm-editor.calm-editor {
+  --calm-code-bg: var(--surface);
+}
+
+/* Print to PDF (exporter.ts printPdf): while printing, only the page copy in
+   #calm-print-root shows, and the window's fixed height/overflow are lifted so
+   a long page runs over several sheets. Outside printing the copy is hidden. */
+#calm-print-root {
+  display: none;
+}
+@media print {
+  html.calm-printing,
+  html.calm-printing body {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  html.calm-printing body > :not(#calm-print-root) {
+    display: none !important;
+  }
+  html.calm-printing #calm-print-root {
+    display: block;
+  }
+}

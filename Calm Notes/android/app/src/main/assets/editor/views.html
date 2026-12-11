@@ -1,0 +1,61 @@
+<!doctype html>
+<!--
+  Calendar and timeline views of a database, drawn by the SAME code the Mac uses
+  (the editor bundle exposes it as window.calmViews; see src/calendar.ts and
+  src/timeline.ts in Calm Notes/editor). Kotlin sends {"type":"show", …} to
+  window.calmViewHost.receive(json); taps and drags come back through
+  window.CalmBridge.post(json) as move / change / open / create / scale.
+  See DatabaseScreen.kt (WebDatabaseView).
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <link rel="stylesheet" href="editor-webview.css">
+  <style>
+    html, body { margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    #view { padding: 8px 8px 24px; }
+  </style>
+</head>
+<body>
+  <div id="view"></div>
+  <script src="editor-webview.js"></script>
+  <script>
+    (function () {
+      var handle = null, kind = null;
+      function post(m) { var j = JSON.stringify(m); if (window.CalmBridge) window.CalmBridge.post(j); else console.debug("[views → host]", j); }
+      function paint(theme) {
+        document.documentElement.style.background = theme === "dark" ? "#16181A" : "#F7F3EB";
+        document.documentElement.style.colorScheme = theme;
+      }
+      window.calmViewHost = {
+        receive: function (json) {
+          var m = JSON.parse(json);
+          if (m.type !== "show") return;
+          paint(m.theme);
+          var el = document.getElementById("view");
+          // compact: the phone-height version of both views (smaller day cells, narrower name column).
+          var opts = { items: m.items, today: m.today, theme: m.theme, anchor: m.anchor || undefined, compact: true };
+          if (handle && kind === m.kind) { handle.update(opts); return; }
+          if (handle) handle.destroy();
+          kind = m.kind;
+          if (m.kind === "calendar") {
+            opts.mode = m.mode || "month";
+            opts.onMove = function (id, start, end) { post({ type: "move", id: id, start: start, end: end }); };
+            opts.onOpen = function (id) { post({ type: "open", id: id }); };
+            opts.onCreate = function (day) { post({ type: "create", day: day }); };
+            handle = window.calmViews.createCalendarView(el, opts);
+          } else {
+            opts.scale = m.scale || "week";
+            opts.onChange = function (id, start, end) { post({ type: "change", id: id, start: start, end: end }); };
+            opts.onOpen = function (id) { post({ type: "open", id: id }); };
+            opts.onScale = function (scale) { post({ type: "scale", scale: scale }); };
+            handle = window.calmViews.createTimelineView(el, opts);
+          }
+        },
+      };
+      post({ type: "viewsReady" });
+    })();
+  </script>
+</body>
+</html>

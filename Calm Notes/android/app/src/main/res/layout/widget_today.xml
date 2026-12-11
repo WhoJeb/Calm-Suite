@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Today's note widget (TodayWidget.kt). Switchboard sand / night via @color values. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="@font/geist_mono_500"
+            android:letterSpacing="0.07"
+            android:text="TODAY"
+            android:textColor="@color/calm_ink2"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/widget_add"
+            android:layout_width="40dp"
+            android:layout_height="32dp"
+            android:contentDescription="Quick capture"
+            android:fontFamily="@font/geist_500"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/calm_ink"
+            android:textSize="20sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/geist_600"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="Today"
+        android:textColor="@color/calm_ink"
+        android:textSize="17sp" />
+
+    <TextView
+        android:id="@+id/widget_body"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:fontFamily="@font/geist_400"
+        android:lineSpacingExtra="2dp"
+        android:textColor="@color/calm_ink2"
+        android:textSize="13sp" />
+</LinearLayout>

@@ -1,0 +1,322 @@
+/* Demo page chrome, modelled on the Switchboard mockup (title band, main pane,
+   inspector, command strip). The editor's own look lives in src/editor.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+.day {
+  --bg: #efe9df;
+  --band: #e5ddd0;
+  --surface: #f7f3eb;
+  --ink: #1a1a1a;
+  --ink2: #5e584d;
+  --ink3: rgba(26, 22, 16, 0.4);
+  --hair: #d3c9b6;
+  --hair2: rgba(60, 45, 20, 0.07);
+  --acc: #ff5a1f;
+  --t-doing: rgba(255, 90, 31, 0.15);
+  --t-todo: rgba(60, 45, 20, 0.07);
+  --t-done: rgba(47, 122, 85, 0.15);
+  --t-blue: rgba(61, 90, 153, 0.14);
+}
+.night {
+  --bg: #0d0e0f;
+  --band: #121314;
+  --surface: #16181a;
+  --ink: #ecedea;
+  --ink2: #9a9ea3;
+  --ink3: rgba(236, 237, 234, 0.34);
+  --hair: #26292c;
+  --hair2: rgba(236, 237, 234, 0.06);
+  --acc: #ff6a2e;
+  --t-doing: rgba(255, 106, 46, 0.18);
+  --t-todo: rgba(236, 237, 234, 0.07);
+  --t-done: rgba(124, 196, 154, 0.16);
+  --t-blue: rgba(143, 168, 224, 0.16);
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/24px "Geist Sans", system-ui, sans-serif;
+}
+.win {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 38px 1fr 30px;
+  grid-template-columns: 1fr 300px;
+}
+.title {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--band);
+  border-bottom: 1px solid var(--hair);
+  padding: 0 14px;
+}
+.navarrows {
+  color: var(--ink3);
+  font-size: 12px;
+  letter-spacing: 4px;
+}
+.crumb {
+  font-size: 12.5px;
+  color: var(--ink2);
+  flex: 1;
+}
+.crumb b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.crumb s {
+  text-decoration: none;
+  color: var(--ink3);
+  margin: 0 7px;
+}
+.demo-tag {
+  font: 11px "Geist Mono", monospace;
+  color: var(--ink3);
+}
+.pill {
+  font: 11px "Geist Mono", monospace;
+  color: var(--ink2);
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: 7px;
+  height: 24px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.pill.small {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+.sync {
+  font: 11px "Geist Mono", monospace;
+  color: var(--ink2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sync i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink2);
+}
+.main {
+  background: var(--surface);
+  overflow-y: auto;
+  position: relative;
+}
+.main .meta {
+  max-width: 754px;
+  margin: 0 auto;
+  padding: 18px 24px 0 calc(24px + 34px);
+  font: 11.5px "Geist Mono", monospace;
+  color: var(--ink2);
+  display: flex;
+  gap: 14px;
+}
+.main .meta b {
+  font-weight: 500;
+  color: var(--ink);
+}
+#editor .calm-doc {
+  padding-top: 10px;
+}
+.insp {
+  background: var(--band);
+  border-left: 1px solid var(--hair);
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+.lab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 10.5px/16px "Geist Sans", sans-serif;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.hint {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink2);
+  margin: 8px 0 12px;
+}
+.logrow {
+  display: grid;
+  grid-template-columns: 30px 44px 36px 1fr;
+  gap: 4px;
+  font: 11px/18px "Geist Mono", monospace;
+  color: var(--ink2);
+  border-bottom: 1px solid var(--hair2);
+  padding: 2px 0;
+}
+.logrow .op {
+  color: var(--ink);
+  font-weight: 500;
+}
+.logrow .op.delete {
+  color: #c93d08;
+}
+.logrow .f {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip {
+  grid-column: 1 / -1;
+  background: var(--band);
+  border-top: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px;
+  font: 11.5px "Geist Mono", monospace;
+  color: var(--ink2);
+}
+.strip .cmd {
+  color: var(--ink);
+}
+.strip .cmd b {
+  color: var(--acc);
+}
+.strip .h {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.strip .sp {
+  flex: 1;
+}
+kbd {
+  font: 500 10px/1 "Geist Mono", monospace;
+  color: var(--ink2);
+  border: 1px solid var(--hair);
+  border-bottom-width: 1.5px;
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: var(--surface);
+}
+
+/* the mock host's linked view (a board, as in the mockup) */
+.lv {
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.lvh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 12.5px;
+  background: var(--bg);
+  white-space: nowrap;
+}
+.night .lvh {
+  background: var(--band);
+}
+.lvh b {
+  font-weight: 600;
+}
+.lvh .lv-glyph,
+.lvh .dim {
+  font-family: "Geist Mono", monospace;
+  color: var(--ink2);
+}
+.lvh .q {
+  font: 11.5px "Geist Mono", monospace;
+  color: var(--ink2);
+}
+.lvh .q u {
+  color: var(--ink);
+  text-decoration-color: var(--ink3);
+  text-underline-offset: 3px;
+}
+.lvh .count {
+  margin-left: auto;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+.bh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 11.5px/20px "Geist Sans";
+  color: var(--ink2);
+  margin-bottom: 6px;
+}
+.bh .n {
+  font-family: "Geist Mono", monospace;
+  color: var(--ink3);
+}
+.card {
+  border: 1px solid var(--hair);
+  border-radius: 7px;
+  padding: 7px 9px;
+  margin-bottom: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+.card .t {
+  font: 500 12.5px/18px "Geist Sans";
+}
+.card .m {
+  display: flex;
+  gap: 6px;
+  margin-top: 5px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font: 500 11.5px/1 "Geist Mono", monospace;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.card .chip {
+  height: 17px;
+  font-size: 10.5px;
+  padding: 0 5px;
+}
+.chip .gl {
+  font-size: 9px;
+}
+.c-doing {
+  background: var(--t-doing);
+}
+.c-todo {
+  background: var(--t-todo);
+}
+.c-done {
+  background: var(--t-done);
+}
+.c-blue {
+  background: var(--t-blue);
+}

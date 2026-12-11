@@ -128,8 +128,15 @@ def make_engine(url: str) -> Engine:
 
 
 def init_db(engine: Engine) -> sessionmaker:
-    """Create tables if missing and make sure the change counter row exists."""
-    Base.metadata.create_all(engine)
+    """Migrate the schema to the newest version and make sure the change counter row exists.
+
+    The schema now comes from Alembic migrations (calm-server/alembic/), not from
+    `create_all`, so every table of every app (Calendar, Time, later Notes) is
+    created or changed here, in one place. See `calm_server.migrations`.
+    """
+    from .migrations import upgrade_database  # imported here: keeps `import db` light
+
+    upgrade_database(engine)
     Session = sessionmaker(engine, expire_on_commit=False)
     with Session.begin() as s:
         if s.get(Counter, CHANGE_SEQ) is None:

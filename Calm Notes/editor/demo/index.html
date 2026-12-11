@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calm Notes editor — demo</title>
+  </head>
+  <body class="day">
+    <div class="win">
+      <header class="title">
+        <span class="navarrows">◂ ▸</span>
+        <div class="crumb">Work<s>/</s>Projects<s>/</s>Calm Notes<s>/</s><b>Design review</b></div>
+        <span class="demo-tag">editor demo · mock host</span>
+        <button id="theme" class="pill" type="button">◑ day</button>
+        <div class="sync"><i></i>synced 14:02</div>
+      </header>
+      <main class="main">
+        <div class="meta"><span>in <b>■ Calm Notes</b> · <b>⌗ Tasks</b></span><span>created 2026-12-03</span></div>
+        <div id="editor"></div>
+      </main>
+      <aside class="insp">
+        <div class="lab"><span>Row patches · <span id="patch-count">0</span></span><button id="clear" class="pill small" type="button">clear</button></div>
+        <p class="hint">What the editor hands the host's outbox (spec §9). Typing pauses → one patch per changed block.</p>
+        <div id="log"></div>
+      </aside>
+      <footer class="strip">
+        <span class="cmd"><b>›</b> /</span>
+        <span class="h"><kbd>↑</kbd><kbd>↓</kbd> choose</span>
+        <span class="h"><kbd>⏎</kbd> insert</span>
+        <span class="h"><kbd>⇥</kbd> nest</span>
+        <span class="h"><kbd>⌘⇧↑↓</kbd> move block</span>
+        <span class="h"><kbd>esc</kbd> select block</span>
+        <span class="sp"></span>
+        <span id="strip-status">ready</span>
+      </footer>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

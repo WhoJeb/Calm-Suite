@@ -47,3 +47,44 @@ _Avoid_: source.
 
 **Tombstone** — A row marked deleted (`deleted_at` set) instead of erased, so the deletion can sync. Deleting cascades: a calendar tombstones its events, an event its overrides.
 _Avoid_: soft delete (in prose), trash (the 30-day UI view of tombstones).
+
+## Notes
+
+**Page** — The unit of Calm Notes: a title, an icon, a cover and a list of blocks. A database and each of its rows are pages too.
+_Avoid_: document, note (for one page), doc.
+
+**Block** — One piece of a page's content (paragraph, heading, to-do, toggle, image…), stored as its own row with a type, rich text and settings. Blocks nest under list items, to-dos and toggles. The unit of editing and of conflict resolution.
+_Avoid_: node (except ProseMirror's), element, line.
+
+**Placement** — Where a page appears in the sidebar tree: a parent page (or the root) and a position. A page can have several placements (multi-homing); "Remove from here" deletes a placement, "Delete page" deletes the page.
+_Avoid_: parent (for the row), link, shortcut, alias.
+
+**Home placement** — The one placement per page marked `is_home`, used for the page's breadcrumb when you arrive from search or a link. The server keeps exactly one.
+_Avoid_: primary parent, canonical location.
+
+**Database** — A page with `is_database` set, holding a list of properties, saved views and rows.
+_Avoid_: table (for the user-facing thing), collection.
+
+**Row** — A page that belongs to a database (`database_id` set). It has property values, and can have blocks like any page.
+_Avoid_: record, entry, item.
+
+**Property** — A named, typed column of a database (text, number, select, status, date, relation, formula…). Rows store values by property id, so renaming never touches rows.
+_Avoid_: field (that's a sync field), column (in code), attribute.
+
+**View** — A saved way to look at a database: table, board, list, calendar or timeline, with its own filter, sorts, grouping and visible properties.
+_Avoid_: layout, perspective, query.
+
+**Linked view** — A block of type `linked_view` that shows a database inside another page, with its own view settings.
+_Avoid_: embed, inline database, linked database.
+
+**Conflict copy** — A block the server adds right after a block when two devices' edits to its text overlap: the block keeps the incoming text, the copy holds the other text and points back with `conflict_of`. Never deleted automatically. See ADR 0001.
+_Avoid_: duplicate, conflict block, fork.
+
+**Template** — A page flagged `is_template` whose blocks (and properties) are deep-copied, with fresh ids, into a new page. Global, or for one database (`template_of`).
+_Avoid_: blueprint, preset.
+
+**Journal** — An ordinary database, created on first use, with one row per day (`journal_date`). That row is the day's **daily note**.
+_Avoid_: diary, daily page (in code).
+
+**Position** — A fractional key string (`a0`, `a0V`, …) that orders siblings: blocks under one parent, placements under one page, properties, views, favourites. Moving or inserting changes only that row's position. Ties sort by id.
+_Avoid_: index, order, sort_order (in Notes).

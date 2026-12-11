@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  The page the editor WebView loads (https://appassets.androidplatform.net/assets/editor/index.html).
+  editor-webview.js / .css / editor-mermaid.js are copied here at build time from
+  Calm Notes/editor/dist by the Gradle task `copyEditorBundle` (app/build.gradle.kts).
+  The bundle posts {"type":"ready"} to window.CalmBridge when it has loaded; the app
+  answers with "init" (see EditorHost.kt and the editor's src/webview.ts).
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <link rel="stylesheet" href="editor-webview.css">
+  <style>
+    html, body { margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* Room below the last block, so it can scroll above the keyboard and the toolbar. */
+    #editor { padding: 4px 16px 45vh 4px; }
+  </style>
+</head>
+<body>
+  <div id="editor"></div>
+  <script src="editor-webview.js"></script>
+</body>
+</html>

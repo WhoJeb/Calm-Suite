@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../dist/editor-webview.css"></head>
+<body style="margin:0"><div id="editor"></div>
+<script>window.posted=[];window.CalmBridge={post:(j)=>{const m=JSON.parse(j);window.posted.push(m);
+ if(m.type==="request"&&m.method==="searchPages"){setTimeout(()=>window.calmEditor.receive(JSON.stringify({type:"response",requestId:m.requestId,result:[{id:"p2",title:"Sync protocol",icon:"¶"}]})),10)}}};</script>
+<script src="../dist/editor-webview.js"></script></body></html>

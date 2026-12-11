@@ -3,7 +3,9 @@
 - `/v1/health`, `/v1/devices*`: shared by every app (one device list, one pairing code).
 - `/v1/sync/*`: Calm Calendar's sync (docs/sync-protocol.md).
 - `/v1/time/*`: Calm Time's REST API, and its own sync at `/v1/time/sync/*`.
-- `/mcp`: Calm Time's tools for Ada (MCP over streamable HTTP, bearer token).
+- `/v1/notes/*`: Calm Notes' REST API for Ada, its sync at `/v1/notes/sync/*`
+  and its image/file storage at `/v1/notes/assets/*`.
+- `/mcp`: Ada's tools for Calm Time and Calm Notes (MCP over streamable HTTP, bearer token).
 """
 
 from __future__ import annotations
@@ -28,6 +30,11 @@ from .config import Settings
 from .db import Device, fmt_ts, init_db, make_engine, utcnow
 from .events import Broker
 from .sync import InvalidCursor, parse_cursor, prune_applied_mutations, pull, push
+from .notes import db as notes_db
+from .notes.assets import router as notes_assets_router
+from .notes.mcp import register_tools as register_notes_tools
+from .notes.routes import router as notes_router
+from .notes.sync_routes import router as notes_sync_router
 from .time import db as time_db
 from .time.auth import BearerAuthMiddleware
 from .time.errors import CalmError
@@ -68,7 +75,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     with time_db.session_scope() as s:
         ensure_settings(s)
 
+    # Calm Notes too: its tables were made by the same migrations (0002). It has
+    # its own SSE broker, so Notes devices are only nudged by Notes changes.
+    notes_broker = Broker()
+    notes_db.bind(engine, notes_broker)
+
     mcp_server = build_mcp_server()
+    register_notes_tools(mcp_server)  # Notes' tools join Calm Time's on the one /mcp server
     # The MCP SDK guards against "DNS rebinding" by checking the Host header,
     # which would refuse Tower's Tailscale name. Every /mcp request must carry
     # a valid bearer token anyway, so that guard is switched off here.
@@ -92,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.session_factory = Session_
     app.state.broker = broker
+    app.state.notes_broker = notes_broker
 
     # --- errors: always {"error": {"kind", "message"}} -------------------
 
@@ -243,6 +257,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(time_router)
     app.include_router(time_sync_router)
+
+    # --- Calm Notes -----------------------------------------------------
+
+    app.include_router(notes_sync_router)
+    app.include_router(notes_assets_router)
+    app.include_router(notes_router)
     app.router.routes.extend(mcp_app.routes)  # exactly /mcp
     app.add_middleware(BearerAuthMiddleware, session_factory=Session_, prefixes=("/mcp",))
 

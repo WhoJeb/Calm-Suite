@@ -1,0 +1,1009 @@
+/*
+ * Calm Notes editor — Switchboard look (spec §13, mockups in .scratch/calm-notes/mockups/).
+ *
+ * Every colour is a CSS variable set by the theme class on the wrapper
+ * (.calm-theme-light = warm sand day, .calm-theme-dark = black anodised night),
+ * so setTheme() only swaps one class. Values come from design/tokens.json
+ * (theme "switchboard") and the mockup HTML.
+ *
+ * Rules of the look: Geist Sans for reading, Geist Mono for marks, numbers and
+ * code; hairlines, not shadows (only floating things cast one); signal orange
+ * only for what is live (the caret's block, the drop line); selection is
+ * inverted ink.
+ */
+
+.calm-editor {
+  --calm-bg: #efe9df;
+  --calm-band: #e5ddd0;
+  --calm-surface: #f7f3eb;
+  --calm-ink: #1a1a1a;
+  --calm-ink2: #5e584d;
+  --calm-ink3: rgba(26, 22, 16, 0.4);
+  --calm-hair: #d3c9b6;
+  --calm-hair2: rgba(60, 45, 20, 0.07);
+  --calm-acc: #ff5a1f;
+  --calm-accs: #c93d08;
+  --calm-shadow: 0 1px 3px rgba(17, 19, 21, 0.08), 0 12px 32px rgba(17, 19, 21, 0.14);
+  --calm-code-bg: #efe9df;
+  /* code highlighting */
+  --calm-kw: #3d5a99;
+  --calm-str: #2f7a55;
+  --calm-num: #8a4fb8;
+  --calm-com: #8a8f94;
+  --calm-fn: #1a1a1a;
+  /* the muted 8-colour tint palette (text colour / highlight) */
+  --calm-t-grey: #6f6a60;
+  --calm-t-brown: #8a5a3c;
+  --calm-t-orange: #b5531c;
+  --calm-t-yellow: #8a6d0b;
+  --calm-t-green: #2f7a55;
+  --calm-t-blue: #3d5a99;
+  --calm-t-purple: #7a4fa3;
+  --calm-t-red: #b23a3a;
+  --calm-h-grey: rgba(60, 45, 20, 0.09);
+  --calm-h-brown: rgba(138, 90, 60, 0.16);
+  --calm-h-orange: rgba(255, 120, 40, 0.2);
+  --calm-h-yellow: rgba(255, 200, 60, 0.38);
+  --calm-h-green: rgba(47, 122, 85, 0.16);
+  --calm-h-blue: rgba(61, 90, 153, 0.14);
+  --calm-h-purple: rgba(122, 79, 163, 0.15);
+  --calm-h-red: rgba(178, 58, 58, 0.14);
+
+  --calm-sans: "Geist Sans", "Geist", system-ui, -apple-system, sans-serif;
+  --calm-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --calm-gutter: 34px;
+  --calm-indent: 24px;
+
+  position: relative;
+  background: var(--calm-surface);
+  color: var(--calm-ink);
+  font: 400 15px/24px var(--calm-sans);
+  font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.calm-editor.calm-theme-dark {
+  --calm-bg: #0d0e0f;
+  --calm-band: #121314;
+  --calm-surface: #16181a;
+  --calm-ink: #ecedea;
+  --calm-ink2: #9a9ea3;
+  --calm-ink3: rgba(236, 237, 234, 0.34);
+  --calm-hair: #26292c;
+  --calm-hair2: rgba(236, 237, 234, 0.06);
+  --calm-acc: #ff6a2e;
+  --calm-accs: #ff7a45;
+  --calm-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.55);
+  --calm-code-bg: #101112;
+  --calm-kw: #8fa8e0;
+  --calm-str: #7cc49a;
+  --calm-num: #c79bea;
+  --calm-com: #6e7378;
+  --calm-fn: #ecedea;
+  --calm-t-grey: #a3a6aa;
+  --calm-t-brown: #c49a7c;
+  --calm-t-orange: #f0955a;
+  --calm-t-yellow: #e0c160;
+  --calm-t-green: #7cc49a;
+  --calm-t-blue: #8fa8e0;
+  --calm-t-purple: #c39be6;
+  --calm-t-red: #ec8a8a;
+  --calm-h-grey: rgba(236, 237, 234, 0.09);
+  --calm-h-brown: rgba(196, 154, 124, 0.2);
+  --calm-h-orange: rgba(255, 106, 46, 0.22);
+  --calm-h-yellow: rgba(255, 200, 60, 0.22);
+  --calm-h-green: rgba(124, 196, 154, 0.18);
+  --calm-h-blue: rgba(143, 168, 224, 0.18);
+  --calm-h-purple: rgba(195, 155, 230, 0.18);
+  --calm-h-red: rgba(236, 138, 138, 0.18);
+}
+
+/* ------------------------------------------------------------------ document */
+
+/* ProseMirror's own required rules (from prosemirror-view/style/prosemirror.css) */
+.calm-doc {
+  position: relative;
+  -webkit-font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+.calm-doc pre {
+  white-space: pre-wrap;
+}
+.calm-doc .calm-pre {
+  white-space: pre;
+}
+.calm-doc li {
+  position: relative;
+  list-style: none;
+}
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+.ProseMirror-hideselection {
+  caret-color: transparent;
+}
+.ProseMirror [draggable][contenteditable="false"] {
+  user-select: text;
+}
+.ProseMirror-selectednode {
+  outline: none;
+}
+
+.calm-doc {
+  max-width: calc(720px + var(--calm-gutter));
+  margin: 0 auto;
+  padding: 30px 24px 120px 24px;
+  outline: none;
+  caret-color: var(--calm-acc);
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+}
+
+/* phones (the Android WebView): less side padding, room for Ada's badge */
+@media (max-width: 600px) {
+  .calm-doc {
+    padding: 16px 12px 80px 22px;
+  }
+}
+
+.calm-editor ::selection {
+  background: var(--calm-ink);
+  color: var(--calm-surface);
+}
+
+.calm-title {
+  font: 600 26px/32px var(--calm-sans);
+  letter-spacing: -0.02em;
+  margin: 0 0 18px var(--calm-gutter);
+  position: relative;
+}
+.calm-title.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--calm-ink3);
+  position: absolute;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ blocks */
+
+.calm-block {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--calm-gutter) 1fr;
+  min-height: 28px;
+  border-radius: 6px;
+  /* nesting rules: one 1px hairline per level, like a file tree */
+  background-image: repeating-linear-gradient(to right, var(--calm-hair) 0 1px, transparent 1px var(--calm-indent));
+  background-size: calc(var(--depth, 0) * var(--calm-indent)) 100%;
+  background-position: calc(var(--calm-gutter) + 7px) 0;
+  background-repeat: no-repeat;
+}
+.calm-block.is-hidden {
+  display: none;
+}
+
+.calm-body {
+  position: relative;
+  min-width: 0;
+  margin-left: calc(var(--depth, 0) * var(--calm-indent));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.calm-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 2px 0;
+  outline: none;
+  font: inherit;
+}
+
+/* the type gutter */
+.calm-gutter {
+  position: relative;
+  font: 500 10px/24px var(--calm-mono);
+  color: var(--calm-ink3);
+  padding: 2px 0 0 4px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  user-select: none;
+  cursor: grab;
+}
+.calm-handle {
+  display: none;
+  font-size: 11px;
+  letter-spacing: -2px;
+  color: var(--calm-ink2);
+}
+.calm-block:hover > .calm-gutter .calm-mark {
+  display: none;
+}
+.calm-block:hover > .calm-gutter .calm-handle {
+  display: inline;
+}
+.calm-editor.is-dragging .calm-block:hover > .calm-gutter .calm-mark {
+  display: inline;
+}
+.calm-editor.is-dragging .calm-block:hover > .calm-gutter .calm-handle {
+  display: none;
+}
+
+/* Ada's mark: a small boxed mono "a" left of the gutter until a person edits the block */
+.calm-ada {
+  position: absolute;
+  right: calc(100% + 2px);
+  top: 5px;
+  font: 600 9px/14px var(--calm-mono);
+  color: var(--calm-ink2);
+  border: 1px solid var(--calm-hair);
+  border-radius: 3px;
+  padding: 0 3px;
+  background: var(--calm-surface);
+}
+
+/* the live block: a 2px signal-orange tick and an orange mark */
+.calm-doc.ProseMirror-focused .calm-block.is-live::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--calm-acc);
+}
+.calm-doc.ProseMirror-focused .calm-block.is-live > .calm-gutter {
+  color: var(--calm-acc);
+}
+.calm-block.is-slash > .calm-gutter .calm-mark {
+  font-size: 0;
+}
+.calm-block.is-slash > .calm-gutter .calm-mark::after {
+  content: "/";
+  font-size: 10px;
+}
+
+/* a selected block (Esc, or a click on its mark) inverts, as everywhere in the suite */
+.calm-block.ProseMirror-selectednode {
+  background-color: var(--calm-ink);
+  color: var(--calm-surface);
+  outline: none;
+}
+.calm-block.ProseMirror-selectednode > .calm-gutter,
+.calm-block.ProseMirror-selectednode .calm-marker,
+.calm-block.ProseMirror-selectednode .calm-twisty {
+  color: var(--calm-surface);
+  opacity: 0.75;
+}
+.calm-block.is-drag-source {
+  opacity: 0.4;
+}
+.calm-drop-line {
+  position: absolute;
+  right: 24px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--calm-acc);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* headings */
+.calm-heading_1 .calm-text {
+  font: 600 21px/28px var(--calm-sans);
+  letter-spacing: -0.015em;
+  padding: 22px 0 4px;
+}
+.calm-heading_2 .calm-text {
+  font: 600 17px/24px var(--calm-sans);
+  letter-spacing: -0.01em;
+  padding: 18px 0 4px;
+}
+.calm-heading_3 .calm-text {
+  font: 600 15px/22px var(--calm-sans);
+  padding: 12px 0 2px;
+}
+.calm-heading_1 > .calm-gutter {
+  padding-top: 24px;
+}
+.calm-heading_2 > .calm-gutter {
+  padding-top: 18px;
+}
+.calm-heading_3 > .calm-gutter {
+  padding-top: 11px;
+}
+
+/* lists */
+.calm-marker {
+  flex: none;
+  min-width: 14px;
+  padding-top: 2px;
+  color: var(--calm-ink2);
+  user-select: none;
+  margin-right: -2px;
+}
+.calm-numbered_list_item .calm-marker::before {
+  content: var(--calm-num, "1.");
+  font-variant-numeric: tabular-nums;
+}
+
+/* to-dos */
+.calm-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 6.5px;
+  border: 1.5px solid var(--calm-ink2);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.calm-to_do.is-checked .calm-check {
+  background: var(--calm-ink);
+  border-color: var(--calm-ink);
+  color: var(--calm-surface);
+}
+.calm-to_do.is-checked .calm-text {
+  color: var(--calm-ink2);
+  text-decoration: line-through;
+  text-decoration-color: var(--calm-ink3);
+}
+
+/* toggles */
+.calm-twisty {
+  flex: none;
+  width: 12px;
+  padding-top: 2px;
+  color: var(--calm-ink2);
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.12s ease;
+  transform-origin: 50% 13px;
+}
+.calm-toggle.is-open .calm-twisty {
+  transform: rotate(90deg);
+}
+.calm-toggle:not(.is-open) .calm-text::after {
+  content: var(--calm-count, "");
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink3);
+  margin-left: 6px;
+}
+
+/* quotes and callouts */
+.calm-quote .calm-text {
+  border-left: 2px solid var(--calm-ink);
+  padding-left: 12px;
+  margin: 2px 0;
+}
+.calm-callout .calm-body {
+  background: var(--calm-hair2);
+  border: 1px solid var(--calm-hair);
+  border-radius: 8px;
+  padding: 6px 12px;
+  margin: 4px 0;
+}
+.calm-callout-icon {
+  flex: none;
+  padding-top: 2px;
+  user-select: none;
+}
+
+/* placeholders in an empty block that has the caret */
+.calm-block.show-placeholder .calm-text::before {
+  position: absolute;
+  color: var(--calm-ink3);
+  pointer-events: none;
+}
+.calm-paragraph.show-placeholder .calm-text::before { content: "Type / for blocks, @ for pages"; }
+.calm-heading_1.show-placeholder .calm-text::before { content: "Heading 1"; }
+.calm-heading_2.show-placeholder .calm-text::before { content: "Heading 2"; }
+.calm-heading_3.show-placeholder .calm-text::before { content: "Heading 3"; }
+.calm-to_do.show-placeholder .calm-text::before { content: "To-do"; }
+.calm-bulleted_list_item.show-placeholder .calm-text::before,
+.calm-numbered_list_item.show-placeholder .calm-text::before { content: "List"; }
+.calm-toggle.show-placeholder .calm-text::before { content: "Toggle"; }
+.calm-quote.show-placeholder .calm-text::before { content: "Quote"; }
+.calm-callout.show-placeholder .calm-text::before { content: "Callout"; }
+
+/* conflict copies: the server kept both texts; this one is the other device's */
+.calm-block.is-conflict .calm-body {
+  border-left: 2px dashed var(--calm-accs);
+  padding-left: 10px;
+  background: color-mix(in srgb, var(--calm-acc) 6%, transparent);
+  border-radius: 0 6px 6px 0;
+}
+.calm-conflict {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  z-index: 6;
+  text-align: right;
+  user-select: none;
+}
+.calm-conflict-tag {
+  font: 500 10px/16px var(--calm-mono);
+  color: var(--calm-accs);
+  background: none;
+  border: 0;
+  padding: 0 2px;
+  cursor: default;
+}
+.calm-conflict-tag:hover {
+  text-decoration: underline;
+}
+.calm-conflict-menu {
+  position: absolute;
+  right: 0;
+  top: 20px;
+  width: 230px;
+  padding: 8px;
+  border: 1px solid var(--calm-hair);
+  border-radius: 8px;
+  background: var(--calm-surface);
+  box-shadow: var(--calm-shadow);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.calm-conflict-why {
+  font: 12px/17px var(--calm-sans);
+  color: var(--calm-ink2);
+  margin: 0 4px 6px;
+}
+.calm-conflict-choice {
+  font: 500 12px/26px var(--calm-mono);
+  color: var(--calm-ink);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  text-align: left;
+  padding: 0 8px;
+  cursor: default;
+}
+.calm-conflict-choice:hover {
+  background: var(--calm-ink);
+  color: var(--calm-surface);
+}
+/* the gutter's quiet marker for a conflict copy */
+.calm-conflict-mark {
+  position: absolute;
+  right: calc(100% + 2px);
+  top: 4px;
+  font: 600 11px/16px var(--calm-mono);
+  color: var(--calm-accs);
+}
+/* while choosing: the original that would be overwritten / kept */
+.calm-block.is-conflict-loser .calm-text {
+  text-decoration: line-through;
+  text-decoration-color: var(--calm-accs);
+}
+.calm-block.is-conflict-keeper .calm-body {
+  box-shadow: inset 2px 0 0 var(--calm-ink);
+}
+
+/* ------------------------------------------------------------------ inline */
+
+.calm-editor strong {
+  font-weight: 600;
+}
+.calm-inline-code {
+  font: 13.5px var(--calm-mono);
+  background: var(--calm-hair2);
+  border: 1px solid var(--calm-hair);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.calm-link,
+.calm-mention {
+  color: var(--calm-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--calm-ink3);
+  text-underline-offset: 3px;
+}
+.calm-mention {
+  cursor: pointer;
+  font-weight: 500;
+}
+/* inside a selected (inverted) block, links and mentions take the inverted colour (not ink on ink) */
+.calm-block.ProseMirror-selectednode .calm-mention,
+.calm-block.ProseMirror-selectednode .calm-link {
+  color: inherit;
+  text-decoration-color: currentColor;
+}
+.calm-block.ProseMirror-selectednode .calm-inline-code {
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+.calm-mention.ProseMirror-selectednode {
+  background: var(--calm-ink);
+  color: var(--calm-surface);
+  border-radius: 3px;
+}
+.calm-editor mark {
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.calm-bg-grey { background: var(--calm-h-grey); }
+.calm-bg-brown { background: var(--calm-h-brown); }
+.calm-bg-orange { background: var(--calm-h-orange); }
+.calm-bg-yellow { background: var(--calm-h-yellow); }
+.calm-bg-green { background: var(--calm-h-green); }
+.calm-bg-blue { background: var(--calm-h-blue); }
+.calm-bg-purple { background: var(--calm-h-purple); }
+.calm-bg-red { background: var(--calm-h-red); }
+.calm-fg-grey { color: var(--calm-t-grey); }
+.calm-fg-brown { color: var(--calm-t-brown); }
+.calm-fg-orange { color: var(--calm-t-orange); }
+.calm-fg-yellow { color: var(--calm-t-yellow); }
+.calm-fg-green { color: var(--calm-t-green); }
+.calm-fg-blue { color: var(--calm-t-blue); }
+.calm-fg-purple { color: var(--calm-t-purple); }
+.calm-fg-red { color: var(--calm-t-red); }
+
+/* ------------------------------------------------------------------ code + Mermaid */
+
+.calm-code .calm-body,
+.calm-mermaid .calm-body {
+  display: block;
+  padding: 4px 0;
+}
+.calm-codebox {
+  border: 1px solid var(--calm-hair);
+  border-radius: 10px;
+  background: var(--calm-code-bg);
+  overflow: hidden;
+}
+.calm-codehead {
+  white-space: normal;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px 0 4px;
+  border-bottom: 1px solid var(--calm-hair);
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink2);
+  user-select: none;
+}
+.calm-codelabel {
+  padding-left: 6px;
+}
+.calm-lang {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink2);
+  padding: 2px 16px 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--calm-ink3) 50%), linear-gradient(135deg, var(--calm-ink3) 50%, transparent 50%);
+  background-position: calc(100% - 8px) 50%, calc(100% - 5px) 50%;
+  background-size: 3px 3px;
+  background-repeat: no-repeat;
+}
+.calm-lang:hover,
+.calm-codebtn:hover {
+  background-color: var(--calm-hair2);
+}
+.calm-codebtn {
+  border: 0;
+  background: transparent;
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink2);
+  padding: 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.calm-codemain {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  padding: 8px 0;
+  font: 12.5px/20px var(--calm-mono);
+}
+.calm-lines {
+  color: var(--calm-ink3);
+  text-align: right;
+  padding-right: 12px;
+  white-space: pre;
+  user-select: none;
+}
+.calm-pre {
+  margin: 0;
+  padding-right: 12px;
+  overflow-x: auto;
+  font: inherit;
+  white-space: pre;
+}
+.calm-codetext {
+  display: block;
+  font: inherit;
+  outline: none;
+  min-height: 20px;
+}
+.calm-mermaid.is-source-hidden .calm-codemain {
+  display: none;
+}
+.calm-mermaid-preview {
+  border-top: 1px solid var(--calm-hair);
+  padding: 14px;
+  display: flex;
+  justify-content: center;
+  background: var(--calm-surface);
+  min-height: 40px;
+  font: 11.5px var(--calm-mono);
+  color: var(--calm-ink3);
+  user-select: none;
+}
+.calm-mermaid-preview svg {
+  max-width: 100%;
+  height: auto;
+}
+.calm-mermaid-preview.is-error {
+  color: var(--calm-accs);
+  justify-content: flex-start;
+}
+
+/* highlight.js classes -> theme colours */
+.calm-codetext .hljs-keyword,
+.calm-codetext .hljs-built_in,
+.calm-codetext .hljs-type,
+.calm-codetext .hljs-literal,
+.calm-codetext .hljs-selector-tag,
+.calm-codetext .hljs-attr,
+.calm-codetext .hljs-attribute,
+.calm-codetext .hljs-name,
+.calm-codetext .hljs-section {
+  color: var(--calm-kw);
+}
+.calm-codetext .hljs-string,
+.calm-codetext .hljs-regexp,
+.calm-codetext .hljs-symbol,
+.calm-codetext .hljs-bullet,
+.calm-codetext .hljs-addition {
+  color: var(--calm-str);
+}
+.calm-codetext .hljs-number,
+.calm-codetext .hljs-variable.constant_,
+.calm-codetext .hljs-selector-id,
+.calm-codetext .hljs-selector-class {
+  color: var(--calm-num);
+}
+.calm-codetext .hljs-comment,
+.calm-codetext .hljs-quote,
+.calm-codetext .hljs-meta,
+.calm-codetext .hljs-deletion {
+  color: var(--calm-com);
+  font-style: italic;
+}
+.calm-codetext .hljs-title,
+.calm-codetext .hljs-title.function_,
+.calm-codetext .hljs-title.class_ {
+  color: var(--calm-fn);
+  font-weight: 600;
+}
+.calm-codetext .hljs-emphasis {
+  font-style: italic;
+}
+.calm-codetext .hljs-strong {
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ atom cards */
+
+.calm-card {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  /* the document keeps spaces (pre-wrap); cards are ordinary HTML */
+  white-space: normal;
+}
+.calm-hr {
+  border: 0;
+  border-top: 1px solid var(--calm-hair);
+  margin: 11px 0;
+}
+.calm-empty-card,
+.calm-url-input {
+  width: 100%;
+  text-align: left;
+  font: 13px var(--calm-sans);
+  color: var(--calm-ink2);
+  background: var(--calm-hair2);
+  border: 1px dashed var(--calm-hair);
+  border-radius: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.calm-url-input {
+  cursor: text;
+  outline: none;
+}
+.calm-url-input:focus {
+  border-style: solid;
+  border-color: var(--calm-ink3);
+}
+.calm-figure {
+  margin: 4px 0;
+}
+.calm-figure img {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--calm-hair);
+}
+.calm-caption {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  font: 12.5px var(--calm-sans);
+  color: var(--calm-ink2);
+}
+.calm-bm-card {
+  display: flex;
+  border: 1px solid var(--calm-hair);
+  border-radius: 10px;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  margin: 4px 0;
+  background: var(--calm-surface);
+}
+.calm-bm-card:hover {
+  background: var(--calm-hair2);
+}
+.calm-bm-text {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.calm-bm-title {
+  font: 500 13.5px/20px var(--calm-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calm-bm-desc {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--calm-ink2);
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.calm-bm-site {
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink3);
+  margin-top: 6px;
+}
+.calm-bm-img {
+  width: 140px;
+  object-fit: cover;
+  border-left: 1px solid var(--calm-hair);
+}
+.calm-pagelink,
+.calm-file-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--calm-ink);
+  text-decoration: none;
+  padding: 2px 0;
+}
+.calm-pagelink-arrow,
+.calm-file-icon {
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink2);
+}
+.calm-pagelink-title {
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--calm-ink3);
+  text-underline-offset: 3px;
+}
+.calm-file-hash {
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink3);
+}
+.calm-linked-view {
+  margin: 4px 0 2px;
+}
+.calm-linked-view.is-placeholder {
+  border: 1px solid var(--calm-hair);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font: 12.5px var(--calm-sans);
+  color: var(--calm-ink2);
+  background: var(--calm-bg);
+}
+.calm-toc {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+.calm-toc-item {
+  color: var(--calm-ink2);
+  text-decoration: none;
+  font-size: 13px;
+  line-height: 22px;
+}
+.calm-toc-item:hover {
+  color: var(--calm-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--calm-ink3);
+}
+.calm-toc-heading_2 { padding-left: 12px; }
+.calm-toc-heading_3 { padding-left: 24px; }
+.calm-toc-empty {
+  font: 12px var(--calm-mono);
+  color: var(--calm-ink3);
+}
+
+/* ------------------------------------------------------------------ floating menus */
+
+.calm-menu {
+  position: absolute;
+  z-index: 10;
+  width: 330px;
+  max-height: 380px;
+  overflow-y: auto;
+  background: var(--calm-surface);
+  border: 1px solid var(--calm-hair);
+  border-radius: 10px;
+  box-shadow: var(--calm-shadow);
+  padding: 6px;
+  font: 13px/1 var(--calm-sans);
+  color: var(--calm-ink);
+}
+.calm-menu-group {
+  font: 500 10px/16px var(--calm-sans);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--calm-ink2);
+  padding: 6px 8px 2px;
+}
+.calm-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.calm-menu-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--calm-hair);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 10px var(--calm-mono);
+  color: var(--calm-ink2);
+}
+.calm-menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calm-menu-label em {
+  font-style: normal;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.calm-menu-hint {
+  margin-left: auto;
+  font: 11px var(--calm-mono);
+  color: var(--calm-ink3);
+}
+.calm-menu-item.is-active {
+  background: var(--calm-ink);
+  color: var(--calm-surface);
+}
+.calm-menu-item.is-active .calm-menu-icon {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--calm-surface);
+}
+.calm-theme-dark .calm-menu-item.is-active .calm-menu-icon {
+  background: rgba(0, 0, 0, 0.1);
+}
+.calm-menu-item.is-active .calm-menu-hint {
+  color: var(--calm-surface);
+  opacity: 0.6;
+}
+.calm-menu-empty {
+  padding: 8px;
+  color: var(--calm-ink3);
+  font: 12px var(--calm-mono);
+}
+.calm-menu-footer {
+  border-top: 1px solid var(--calm-hair);
+  margin-top: 4px;
+  padding: 7px 8px 2px;
+  font: 10.5px var(--calm-mono);
+  color: var(--calm-ink3);
+  white-space: pre;
+}
+.calm-menu-placeholder {
+  color: var(--calm-ink3);
+  margin-left: 6px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* inline selection toolbar */
+.calm-toolbar {
+  position: absolute;
+  z-index: 11;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 300px;
+  gap: 2px;
+  padding: 3px;
+  background: var(--calm-surface);
+  border: 1px solid var(--calm-hair);
+  border-radius: 8px;
+  box-shadow: var(--calm-shadow);
+}
+.calm-tb-btn {
+  min-width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--calm-ink);
+  font: 13px var(--calm-sans);
+  cursor: pointer;
+  padding: 0 6px;
+}
+.calm-tb-btn.is-mono {
+  font: 11px var(--calm-mono);
+}
+.calm-tb-btn:hover {
+  background: var(--calm-hair2);
+}
+.calm-tb-btn.is-on {
+  background: var(--calm-ink);
+  color: var(--calm-surface);
+}
+.calm-tb-hl {
+  background: var(--calm-h-yellow);
+  padding: 0 3px;
+  border-radius: 2px;
+}
+.calm-tb-swatch span {
+  padding: 0 2px;
+  border-radius: 2px;
+  font-weight: 600;
+}
+.calm-tb-input {
+  width: 240px;
+  height: 26px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: 12px var(--calm-mono);
+  color: var(--calm-ink);
+  padding: 0 6px;
+}

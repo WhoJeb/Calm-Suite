@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Switchboard day (spec §13; the same values as ui/Theme.kt), for XML-drawn things: window, widget. -->
+<resources>
+    <color name="calm_background">#EFE9DF</color>
+    <color name="calm_surface">#F7F3EB</color>
+    <color name="calm_ink">#1A1A1A</color>
+    <color name="calm_ink2">#5E584D</color>
+    <color name="calm_hairline">#D3C9B6</color>
+    <color name="calm_accent">#FF5A1F</color>
+    <color name="ic_background">#EFE9DF</color>
+</resources>

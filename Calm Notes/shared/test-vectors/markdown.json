@@ -1,0 +1,1174 @@
+{
+  "$description": [
+    "Calm Notes Markdown <-> blocks (spec §10). The server (Python: Ada's REST API and MCP tools read and write Markdown) runs every case; the editor package may run them for paste/export. Markdown is an import/export format, never storage.",
+    "FILE SHAPE: `pages` = the pages that exist (id, title), used to write mention/page-link titles and to resolve [[Title]]. Two pages are deliberately both titled Inbox. `assets` = known assets (sha256, filename), used for file links. Each case: {name, direction, why?, blocks, markdown}. direction \"both\": export(blocks) must equal markdown EXACTLY (byte for byte) AND import(markdown) must equal blocks. \"export\": only the first check. \"import\": only the second.",
+    "BLOCKS are a tree, not rows: {type, text?, attrs?, children?}. Missing text = [] (rich text, spec §6, compared after normalising), missing attrs = {}, missing children = []. Ids, positions and parent ids are not part of the comparison: an importer makes fresh ids and fractional positions (spec §3) in document order. Imported attrs per type: to_do {checked}; code {language} (\"\" when the fence has no info string); callout {icon}; image {asset, caption (rich text), width: null}; file {asset}; bookmark {url, title: null, description: null, image_url: null, site: null}; page_link {page_id}; linked_view {database_id, config}; others {}.",
+    "EXPORT (canonical form). Blocks join with a blank line (\"\\n\\n\"), except two consecutive list-type siblings (bulleted_list_item, numbered_list_item, to_do) which join with a single \"\\n\". The document ends with exactly one \"\\n\" (an empty document is \"\"). paragraph: its text (an empty paragraph is skipped). heading_1/2/3: \"# \", \"## \", \"### \". bulleted_list_item: \"- \". numbered_list_item: \"N. \" where N counts consecutive numbered siblings from 1. to_do: \"- [ ] \" or \"- [x] \". Children of list items and to-dos follow the item line after \"\\n\" if the first child is list-type, else after a blank line, serialised the same way and indented by the marker width (2 for \"- \" and to-dos, len(\"N. \") for numbered; blank lines stay empty). toggle: \"<details>\\n<summary>TEXT</summary>\\n\\n\" + children + \"\\n\\n</details>\" (no children: \"<details>\\n<summary>TEXT</summary>\\n\\n</details>\"). quote: \"> TEXT\". callout: \"> [!NOTE]\" (plus \" \" + icon when the icon is not 💡) then \"\\n> TEXT\". divider: \"---\". code: fence + language + \"\\n\" + raw text + \"\\n\" + fence, where the fence is max(3, longest backtick run in the text + 1) backticks; language \"table\" is written raw with no fence. mermaid: a code fence with language mermaid. image: \"![caption plain text](calm:asset/SHA)\". file: \"[filename](calm:asset/SHA)\" (filename from assets, else \"file\"). bookmark: \"<URL>\". page_link: \"[Title](calm:page/ID)\". linked_view: \"<!-- calm:linked_view JSON -->\" with attrs as compact JSON (no spaces), object keys sorted recursively, non-ASCII not escaped. table_of_contents: \"<!-- calm:table_of_contents -->\". Children of any other block type are written after it at the same level (nesting is lost). Unknown page -> title \"Untitled\".",
+    "EXPORT, inline. Drop color and bg (Markdown has none). For each maximal stretch of characters carrying the same mark (b, i, s, u, or the same link url), spaces at the start or end of the stretch lose that mark (\"**bold **\" would not parse). Then walk the runs keeping a stack of open marks in the fixed order link, b, i, s, u (outermost first): for each run keep the longest prefix of the stack the run still has, close the rest innermost-first, open the run's missing marks in order. Delimiters: b \"**\", i \"*\", s \"~~\", u \"<u>\"/\"</u>\", link \"[\" … \"](URL)\". Code-marked text is a code span inside any open marks: backticks = longest backtick run inside + 1, padded with one space each side if the content starts or ends with a backtick. Mentions: \"@[Title](calm:page/ID)\". A newline in text is a hard break: \"\\\\\" + \"\\n\" + the block's continuation prefix (list indent, or \"> \" in quotes/callouts).",
+    "EXPORT, escaping (text outside code): put a backslash before \\ ` * _ [ ] < ~ wherever they occur. At the start of a block's text, and at the start of a line after a hard break, when no delimiter has been written before it on that line: also escape a leading # > - + =, and leading digits followed by . or ) get the backslash before the . or ). '&' is not escaped (known limitation: literal entity text like &copy; does not round-trip).",
+    "IMPORT (CommonMark + GFM). ATX and setext headings; levels 4-6 become heading_3. Paragraph -> paragraph; a SOFT line break becomes a single space, a HARD break (backslash or two trailing spaces) becomes \"\\n\". Bullet items (- * +) -> bulleted_list_item, or to_do when they start with [ ] / [x] / [X]. Ordered items -> numbered_list_item (start number ignored). An item's first paragraph is its text; everything after it in the item becomes its children. Block quote -> quote (first paragraph = text, later blocks = children); if its first line is [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION] it is a callout whose icon is the rest of that line (trimmed) or 💡 if empty, and whose text is the rest of the quote's first paragraph after that marker line (in CommonMark the marker line and the text are one paragraph joined by a soft break; the break is dropped, not turned into a space). Fenced code: info word mermaid -> mermaid, else code with language = first info word; indented code -> code with language \"\". Thematic break -> divider. <details><summary>…</summary> … </details> -> toggle (summary parsed as inline Markdown; blocks between are its children). The two calm HTML comments -> linked_view / table_of_contents. Any other HTML block -> paragraph with the raw HTML as plain text. A GFM table -> code block with language \"table\" holding the table's source lines (trailing spaces trimmed).",
+    "IMPORT, special paragraphs (a paragraph whose only content is one thing): an image with URL calm:asset/SHA -> image (caption = alt text as one plain run); a link to calm:asset/SHA -> file; a link to calm:page/ID -> page_link (link text ignored); an autolink — <URL> or a bare URL on its own (GFM), i.e. a link whose text equals its URL — -> bookmark. An image with any other URL -> a paragraph holding a link run (text = alt, or the URL if alt is empty).",
+    "IMPORT, inline: ** and __ bold, * and _ italic, ~~ and ~ strike, code spans -> c, links -> link mark, autolinks and bare URLs -> link mark with the URL as text, <u>…</u> -> u, any other inline HTML stays literal text. @[anything](calm:page/ID) and any link to calm:page/ID inside running text -> a mention of ID. [[Title]] -> a mention when exactly one page in `pages` has that title (case-insensitive, trimmed); otherwise the literal text [[Title]] stays."
+  ],
+  "pages": [
+    {
+      "id": "00000000-0000-0000-0004-000000000001",
+      "title": "Project Calm"
+    },
+    {
+      "id": "00000000-0000-0000-0004-000000000002",
+      "title": "Inbox"
+    },
+    {
+      "id": "00000000-0000-0000-0004-000000000003",
+      "title": "Reading list"
+    },
+    {
+      "id": "00000000-0000-0000-0004-000000000004",
+      "title": "Inbox"
+    },
+    {
+      "id": "00000000-0000-0000-0004-000000000010",
+      "title": "Tasks"
+    }
+  ],
+  "assets": [
+    {
+      "sha256": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+      "filename": "invoice.pdf"
+    }
+  ],
+  "cases": [
+    {
+      "name": "plain paragraphs",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Hello there.",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Second paragraph.",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "Hello there.\n\nSecond paragraph.\n"
+    },
+    {
+      "name": "headings",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "heading_1",
+          "text": [
+            {
+              "t": "Title",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "heading_2",
+          "text": [
+            {
+              "t": "Section",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "heading_3",
+          "text": [
+            {
+              "t": "Sub-section",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Body.",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "# Title\n\n## Section\n\n### Sub-section\n\nBody.\n"
+    },
+    {
+      "name": "inline marks",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Plain, ",
+              "m": {}
+            },
+            {
+              "t": "bold",
+              "m": {
+                "b": true
+              }
+            },
+            {
+              "t": ", ",
+              "m": {}
+            },
+            {
+              "t": "italic",
+              "m": {
+                "i": true
+              }
+            },
+            {
+              "t": ", ",
+              "m": {}
+            },
+            {
+              "t": "struck",
+              "m": {
+                "s": true
+              }
+            },
+            {
+              "t": ", ",
+              "m": {}
+            },
+            {
+              "t": "code",
+              "m": {
+                "c": true
+              }
+            },
+            {
+              "t": ", ",
+              "m": {}
+            },
+            {
+              "t": "under",
+              "m": {
+                "u": true
+              }
+            },
+            {
+              "t": " and ",
+              "m": {}
+            },
+            {
+              "t": "a link",
+              "m": {
+                "link": "https://example.com"
+              }
+            }
+          ]
+        }
+      ],
+      "markdown": "Plain, **bold**, *italic*, ~~struck~~, `code`, <u>under</u> and [a link](https://example.com)\n"
+    },
+    {
+      "name": "nested marks open and close in a fixed order",
+      "direction": "both",
+      "why": "Marks nest outermost-first in the order link, b, i, s, u (code innermost). A mark stays open across runs that still have it.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "bold ",
+              "m": {
+                "b": true
+              }
+            },
+            {
+              "t": "both",
+              "m": {
+                "b": true,
+                "i": true
+              }
+            },
+            {
+              "t": " then ",
+              "m": {}
+            },
+            {
+              "t": "linked bold",
+              "m": {
+                "b": true,
+                "link": "https://example.com"
+              }
+            },
+            {
+              "t": ".",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "**bold *both*** then [**linked bold**](https://example.com).\n"
+    },
+    {
+      "name": "bulleted list with a nested list",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "Fruit",
+              "m": {}
+            }
+          ],
+          "children": [
+            {
+              "type": "bulleted_list_item",
+              "text": [
+                {
+                  "t": "Apples",
+                  "m": {}
+                }
+              ]
+            },
+            {
+              "type": "bulleted_list_item",
+              "text": [
+                {
+                  "t": "Pears",
+                  "m": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "Bread",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "- Fruit\n  - Apples\n  - Pears\n- Bread\n"
+    },
+    {
+      "name": "numbered list: real numbers, children indented to the text",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Steps:",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "numbered_list_item",
+          "text": [
+            {
+              "t": "Boil water",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "numbered_list_item",
+          "text": [
+            {
+              "t": "Add pasta",
+              "m": {}
+            }
+          ],
+          "children": [
+            {
+              "type": "bulleted_list_item",
+              "text": [
+                {
+                  "t": "Salt first",
+                  "m": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "numbered_list_item",
+          "text": [
+            {
+              "t": "Drain",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "Steps:\n\n1. Boil water\n2. Add pasta\n   - Salt first\n3. Drain\n"
+    },
+    {
+      "name": "to-dos",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "to_do",
+          "text": [
+            {
+              "t": "Buy milk",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "checked": true
+          }
+        },
+        {
+          "type": "to_do",
+          "text": [
+            {
+              "t": "Call Sam",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "checked": false
+          },
+          "children": [
+            {
+              "type": "to_do",
+              "text": [
+                {
+                  "t": "Find number",
+                  "m": {}
+                }
+              ],
+              "attrs": {
+                "checked": false
+              }
+            }
+          ]
+        }
+      ],
+      "markdown": "- [x] Buy milk\n- [ ] Call Sam\n  - [ ] Find number\n"
+    },
+    {
+      "name": "list item with a paragraph child makes a loose item",
+      "direction": "both",
+      "why": "a non-list first child is separated from the item line by a blank line, so it is not read as a lazy continuation",
+      "blocks": [
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "Idea",
+              "m": {}
+            }
+          ],
+          "children": [
+            {
+              "type": "paragraph",
+              "text": [
+                {
+                  "t": "More detail on its own line.",
+                  "m": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "Next",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "- Idea\n\n  More detail on its own line.\n- Next\n"
+    },
+    {
+      "name": "toggle",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "toggle",
+          "text": [
+            {
+              "t": "Show details",
+              "m": {}
+            }
+          ],
+          "children": [
+            {
+              "type": "paragraph",
+              "text": [
+                {
+                  "t": "Hidden text.",
+                  "m": {}
+                }
+              ]
+            },
+            {
+              "type": "bulleted_list_item",
+              "text": [
+                {
+                  "t": "A point",
+                  "m": {}
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "After.",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "<details>\n<summary>Show details</summary>\n\nHidden text.\n\n- A point\n\n</details>\n\nAfter.\n"
+    },
+    {
+      "name": "quote and callouts",
+      "direction": "both",
+      "why": "the default callout icon 💡 is not written; any other icon follows the [!NOTE] marker",
+      "blocks": [
+        {
+          "type": "quote",
+          "text": [
+            {
+              "t": "Simplicity is a feature.",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "text": [
+            {
+              "t": "Remember the backups.",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "icon": "💡"
+          }
+        },
+        {
+          "type": "callout",
+          "text": [
+            {
+              "t": "Mind the step.",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "icon": "⚠️"
+          }
+        }
+      ],
+      "markdown": "> Simplicity is a feature.\n\n> [!NOTE]\n> Remember the backups.\n\n> [!NOTE] ⚠️\n> Mind the step.\n"
+    },
+    {
+      "name": "divider and code blocks",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "divider",
+          "text": []
+        },
+        {
+          "type": "code",
+          "text": [
+            {
+              "t": "const x = 1;\nconsole.log(x);",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "language": "typescript"
+          }
+        },
+        {
+          "type": "code",
+          "text": [
+            {
+              "t": "plain text",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "language": ""
+          }
+        }
+      ],
+      "markdown": "---\n\n```typescript\nconst x = 1;\nconsole.log(x);\n```\n\n```\nplain text\n```\n"
+    },
+    {
+      "name": "mermaid",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "mermaid",
+          "text": [
+            {
+              "t": "graph TD\n  A --> B",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "```mermaid\ngraph TD\n  A --> B\n```\n"
+    },
+    {
+      "name": "a code block containing a fence uses a longer fence",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "code",
+          "text": [
+            {
+              "t": "```\nnested\n```",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "language": "markdown"
+          }
+        }
+      ],
+      "markdown": "````markdown\n```\nnested\n```\n````\n"
+    },
+    {
+      "name": "image, file, bookmark and page link",
+      "direction": "both",
+      "why": "Markdown keeps only what it can: image width and bookmark title/description/image/site are not written, so these cases use null for them",
+      "blocks": [
+        {
+          "type": "image",
+          "text": [],
+          "attrs": {
+            "asset": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "caption": [
+              {
+                "t": "A calm lake",
+                "m": {}
+              }
+            ],
+            "width": null
+          }
+        },
+        {
+          "type": "file",
+          "text": [],
+          "attrs": {
+            "asset": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
+          }
+        },
+        {
+          "type": "bookmark",
+          "text": [],
+          "attrs": {
+            "url": "https://example.com/article",
+            "title": null,
+            "description": null,
+            "image_url": null,
+            "site": null
+          }
+        },
+        {
+          "type": "page_link",
+          "text": [],
+          "attrs": {
+            "page_id": "00000000-0000-0000-0004-000000000003"
+          }
+        }
+      ],
+      "markdown": "![A calm lake](calm:asset/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08)\n\n[invoice.pdf](calm:asset/60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752)\n\n<https://example.com/article>\n\n[Reading list](calm:page/00000000-0000-0000-0004-000000000003)\n"
+    },
+    {
+      "name": "mentions use @[Title](calm:page/<id>)",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "See ",
+              "m": {}
+            },
+            {
+              "mention": {
+                "page_id": "00000000-0000-0000-0004-000000000001"
+              }
+            },
+            {
+              "t": " for the plan.",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "See @[Project Calm](calm:page/00000000-0000-0000-0004-000000000001) for the plan.\n"
+    },
+    {
+      "name": "linked view and table of contents",
+      "direction": "both",
+      "why": "written as HTML comments holding compact JSON with keys sorted (recursively), so Ada sees them but Markdown renderers hide them",
+      "blocks": [
+        {
+          "type": "table_of_contents",
+          "text": []
+        },
+        {
+          "type": "linked_view",
+          "text": [],
+          "attrs": {
+            "database_id": "00000000-0000-0000-0004-000000000010",
+            "config": {
+              "filter": null,
+              "sorts": [
+                {
+                  "property": "title",
+                  "direction": "asc"
+                }
+              ],
+              "visible": []
+            }
+          }
+        }
+      ],
+      "markdown": "<!-- calm:table_of_contents -->\n\n<!-- calm:linked_view {\"config\":{\"filter\":null,\"sorts\":[{\"direction\":\"asc\",\"property\":\"title\"}],\"visible\":[]},\"database_id\":\"00000000-0000-0000-0004-000000000010\"} -->\n"
+    },
+    {
+      "name": "special characters are escaped",
+      "direction": "both",
+      "why": "escape \\ ` * _ [ ] < ~ everywhere in text; at the start of a block's text (or after a hard break) also escape # > - + = and the . or ) after leading digits",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Use *stars*, [brackets], a_b, `ticks`, <tags>, ~tilde~ and back\\slash.",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "# not a heading",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "1. not a list",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "- not a bullet",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "Use \\*stars\\*, \\[brackets\\], a\\_b, \\`ticks\\`, \\<tags>, \\~tilde\\~ and back\\\\slash.\n\n\\# not a heading\n\n1\\. not a list\n\n\\- not a bullet\n"
+    },
+    {
+      "name": "hard line break inside a block",
+      "direction": "both",
+      "why": "a newline inside text is a backslash hard break; the next line gets the block's indent",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Line one\nLine two",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "Item\nstill item",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "Line one\\\nLine two\n\n- Item\\\n  still item\n"
+    },
+    {
+      "name": "code span containing a backtick",
+      "direction": "both",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Type ",
+              "m": {}
+            },
+            {
+              "t": "a`b",
+              "m": {
+                "c": true
+              }
+            },
+            {
+              "t": " here.",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "Type ``a`b`` here.\n"
+    },
+    {
+      "name": "GFM table travels as a code block with language table",
+      "direction": "both",
+      "why": "spec 'tables-as-text': no table block type; the table's lines are kept verbatim and written back without a fence",
+      "blocks": [
+        {
+          "type": "code",
+          "text": [
+            {
+              "t": "| a | b |\n| - | - |\n| 1 | 2 |",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "language": "table"
+          }
+        }
+      ],
+      "markdown": "| a | b |\n| - | - |\n| 1 | 2 |\n"
+    },
+    {
+      "name": "colour and highlight are dropped; spaces move outside delimiters",
+      "direction": "export",
+      "why": "Markdown has no colour. '**bold **' would not parse as bold, so edge spaces of a marked run are written outside the delimiters",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "red",
+              "m": {
+                "color": "red"
+              }
+            },
+            {
+              "t": " and ",
+              "m": {}
+            },
+            {
+              "t": "bold ",
+              "m": {
+                "b": true
+              }
+            },
+            {
+              "t": "text",
+              "m": {
+                "bg": "yellow"
+              }
+            }
+          ]
+        }
+      ],
+      "markdown": "red and **bold** text\n"
+    },
+    {
+      "name": "empty paragraphs are skipped",
+      "direction": "export",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "One",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": []
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Two",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "One\n\nTwo\n"
+    },
+    {
+      "name": "mention of an unknown page",
+      "direction": "export",
+      "why": "the title comes from the page list; an unknown or deleted page is written as Untitled",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Ask ",
+              "m": {}
+            },
+            {
+              "mention": {
+                "page_id": "00000000-0000-0000-0004-000000000099"
+              }
+            }
+          ]
+        }
+      ],
+      "markdown": "Ask @[Untitled](calm:page/00000000-0000-0000-0004-000000000099)\n"
+    },
+    {
+      "name": "empty document",
+      "direction": "export",
+      "blocks": [],
+      "markdown": ""
+    },
+    {
+      "name": "alternative syntaxes",
+      "direction": "import",
+      "why": "* and + bullets; setext headings; h4-h6 become heading_3; __ and _ emphasis; single-tilde strike (GFM); [X] is checked. Note '* star' and '+ plus' are two separate lists in CommonMark but each item is still one block",
+      "blocks": [
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "star",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "bulleted_list_item",
+          "text": [
+            {
+              "t": "plus",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "heading_1",
+          "text": [
+            {
+              "t": "Setext one",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "heading_2",
+          "text": [
+            {
+              "t": "Setext two",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "heading_3",
+          "text": [
+            {
+              "t": "Deep heading",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "bold",
+              "m": {
+                "b": true
+              }
+            },
+            {
+              "t": " ",
+              "m": {}
+            },
+            {
+              "t": "italic",
+              "m": {
+                "i": true
+              }
+            },
+            {
+              "t": " ",
+              "m": {}
+            },
+            {
+              "t": "strike",
+              "m": {
+                "s": true
+              }
+            }
+          ]
+        },
+        {
+          "type": "to_do",
+          "text": [
+            {
+              "t": "done",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "checked": true
+          }
+        }
+      ],
+      "markdown": "* star\n+ plus\n\nSetext one\n==========\n\nSetext two\n----------\n\n#### Deep heading\n\n__bold__ _italic_ ~strike~\n\n- [X] done\n"
+    },
+    {
+      "name": "soft line breaks become spaces",
+      "direction": "import",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "one paragraph over two lines",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "quote",
+          "text": [
+            {
+              "t": "quoted over two lines",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "one paragraph\nover two lines\n\n> quoted\n> over two lines\n"
+    },
+    {
+      "name": "[[Title]] mentions resolve case-insensitively",
+      "direction": "import",
+      "why": "exactly one page titled 'Project Calm' (case-insensitive) -> mention. 'Inbox' matches two pages and 'Nowhere' none -> kept as literal text",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Link to ",
+              "m": {}
+            },
+            {
+              "mention": {
+                "page_id": "00000000-0000-0000-0004-000000000001"
+              }
+            },
+            {
+              "t": ", to [[Inbox]] and to [[Nowhere]].",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "Link to [[project calm]], to [[Inbox]] and to [[Nowhere]].\n"
+    },
+    {
+      "name": "bare URL line becomes a bookmark; a URL inside text is a link",
+      "direction": "import",
+      "blocks": [
+        {
+          "type": "bookmark",
+          "text": [],
+          "attrs": {
+            "url": "https://example.com/a",
+            "title": null,
+            "description": null,
+            "image_url": null,
+            "site": null
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Read ",
+              "m": {}
+            },
+            {
+              "t": "https://example.com/b",
+              "m": {
+                "link": "https://example.com/b"
+              }
+            },
+            {
+              "t": " later.",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "https://example.com/a\n\nRead https://example.com/b later.\n"
+    },
+    {
+      "name": "GitHub alert types all become callouts",
+      "direction": "import",
+      "why": "NOTE, TIP, IMPORTANT, WARNING and CAUTION all map to callout; the icon is the text after the marker, else 💡",
+      "blocks": [
+        {
+          "type": "callout",
+          "text": [
+            {
+              "t": "Careful.",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "icon": "💡"
+          }
+        },
+        {
+          "type": "callout",
+          "text": [
+            {
+              "t": "Tip text.",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "icon": "✅"
+          }
+        }
+      ],
+      "markdown": "> [!WARNING]\n> Careful.\n\n> [!TIP] ✅\n> Tip text.\n"
+    },
+    {
+      "name": "a GFM table becomes a code block with language table",
+      "direction": "import",
+      "why": "the table's source lines are kept verbatim (trailing spaces trimmed)",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "Before.",
+              "m": {}
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "text": [
+            {
+              "t": "| Name | Qty |\n|------|----:|\n| Milk | 2 |",
+              "m": {}
+            }
+          ],
+          "attrs": {
+            "language": "table"
+          }
+        }
+      ],
+      "markdown": "Before.\n\n| Name | Qty |\n|------|----:|\n| Milk | 2 |\n"
+    },
+    {
+      "name": "plain link to calm:page alone on a line is a page link; inside text it is a mention",
+      "direction": "import",
+      "why": "the link text is ignored; the id in the URL decides",
+      "blocks": [
+        {
+          "type": "page_link",
+          "text": [],
+          "attrs": {
+            "page_id": "00000000-0000-0000-0004-000000000003"
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "See ",
+              "m": {}
+            },
+            {
+              "mention": {
+                "page_id": "00000000-0000-0000-0004-000000000003"
+              }
+            },
+            {
+              "t": ".",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "[Reading list](calm:page/00000000-0000-0000-0004-000000000003)\n\nSee [anything](calm:page/00000000-0000-0000-0004-000000000003).\n"
+    },
+    {
+      "name": "unknown HTML stays as text; <u> is underline",
+      "direction": "import",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": [
+            {
+              "t": "an ",
+              "m": {}
+            },
+            {
+              "t": "underlined",
+              "m": {
+                "u": true
+              }
+            },
+            {
+              "t": " word and <b>raw</b> tags",
+              "m": {}
+            }
+          ]
+        }
+      ],
+      "markdown": "an <u>underlined</u> word and <b>raw</b> tags\n"
+    }
+  ]
+}

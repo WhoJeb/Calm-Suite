@@ -1,0 +1,706 @@
+{
+  "$description": [
+    "Calm Notes formulas (spec §8). The server (Python) and the editor package (TypeScript; Mac and Android views use it) evaluate every case and must return exactly `result`.",
+    "FILE SHAPE: `now` is the local wall-clock time and `today` the local date to inject (do not read the clock). `props` maps property NAMES to formula values; every case uses these same props. A case is {name, expression, result}. `result` is null when evaluation fails (any error: syntax, types, unknown names, division by zero) — the UI shows an em dash. Otherwise it is {\"type\": \"number\"|\"string\"|\"bool\"|\"date\", \"value\": …}; a date value is \"YYYY-MM-DD\" (date only) or \"YYYY-MM-DDTHH:MM\" (date-time, local wall clock, minute precision). Compare numbers with ==; the vectors avoid floating-point noise.",
+    "FORMULA VALUES and the empty value: a formula value is a number (IEEE double), string, bool, date (date-only or date-time), or null (empty). In `props` here each is {type, value} with value null for empty. When a real property feeds prop(\"Name\"): number -> number; title/text/url/email/phone -> plain text (empty -> null); select/status -> the option NAME (empty or deleted option -> null); multi_select -> option names joined with \", \"; relation -> related page titles joined with \", \"; checkbox -> bool (never null); date -> its start (end and tz ignored); created_time/last_edited_time -> local date-time; another formula -> its result. Names in prop() are matched exactly (case-sensitive); unknown -> error.",
+    "SYNTAX: numbers `12` or `1.5` (no leading dot, no exponent); strings in double quotes with escapes \\\" and \\\\ only; true, false; function calls name(args, …). Precedence, loosest first: or; and; not (prefix, so `not 1 > 2` = not (1 > 2)); comparisons == != > >= < <= (left-associative); + -; * / %; unary minus; calls and parentheses. Whitespace is ignored. Function and keyword names are case-sensitive.",
+    "OPERATORS: + adds numbers; if either side is a string it concatenates both as text (see TEXT). - * / % need two numbers; / or % by zero is an error; % is the remainder with the sign of the LEFT operand (JS %, Python math.fmod). Arithmetic on null or on mixed non-string types is an error. == and != never error: values are equal only if same type and same value (null == null is true; dates are equal if they are the same moment, a date-only value being midnight). > >= < <= need two numbers, two strings (code-point order) or two dates (chronological, date-only = 00:00), else error. and / or need bools, evaluate left to right and short-circuit; not needs a bool.",
+    "FUNCTIONS: if(c, a, b) — c must be bool; only the chosen branch is evaluated. concat(…) — any number of args, each converted to TEXT. length(s) — string only, counts Unicode code points. round(n) / round(n, places) — places must be a whole number; halves round away from zero, computed exactly as: s = sign(n); if places >= 0: s * floor(|n| * 10^places + 0.5) / 10^places; else s * floor(|n| / 10^-places + 0.5) * 10^-places. floor(n), ceil(n), abs(n). min(…), max(…) — one or more numbers. now() — local date-time (minute precision). today() — local date. empty(x) — true for null or \"\", else false (0 and false are not empty). prop(\"Name\").",
+    "DATES: dateAdd(d, n, unit): d a date, n a whole number (may be negative), unit days|weeks|months|years|hours. Plain wall-clock arithmetic (no DST). months/years keep the day of month, clamped to the month's last day (Jan 31 + 1 month = Feb 28; Feb 29 + 1 year = Feb 28). hours on a date-only value turn it into a date-time from 00:00; other units keep the value's kind. dateBetween(a, b, unit) = a minus b, truncated toward zero: hours/days/weeks from the exact difference in minutes (60, 1440, 10080 per unit), date-only = 00:00; months: m = (a.year*12 + a.month) - (b.year*12 + b.month), then if m > 0 and (a.day, a.hour, a.minute) < (b.day, b.hour, b.minute) subtract 1, if m < 0 and (a.day, a.hour, a.minute) > (b.day, b.hour, b.minute) add 1; years = months / 12 truncated toward zero. formatDate(d, pattern): scan the pattern left to right; at each position try these tokens in this order: YYYY (year), MMM (Jan..Dec), ddd (Mon..Sun), MM, DD, HH, mm (two digits each); anything else is copied literally. Date-only values have HH:mm = 00:00. Unknown units and non-date arguments are errors.",
+    "TEXT conversion (used by + with a string, and concat): null -> \"\"; bool -> \"true\"/\"false\"; date -> its YYYY-MM-DD or YYYY-MM-DDTHH:MM form; number -> if it is a whole number (and |n| < 1e15) its digits with no decimal point (3, not 3.0), otherwise the shortest round-trip decimal (JS String(n), Python repr(n)).",
+    "RESULT TYPE is whatever the expression returns, per row. A number result that is NaN or infinite is an error (null)."
+  ],
+  "now": "2026-12-16T10:30",
+  "today": "2026-12-16",
+  "props": {
+    "Estimate": {
+      "type": "number",
+      "value": 3
+    },
+    "Rate": {
+      "type": "number",
+      "value": 2.5
+    },
+    "Hours": {
+      "type": "number",
+      "value": null
+    },
+    "Name": {
+      "type": "string",
+      "value": "Write report"
+    },
+    "Status": {
+      "type": "string",
+      "value": "Doing"
+    },
+    "Notes": {
+      "type": "string",
+      "value": null
+    },
+    "Done": {
+      "type": "bool",
+      "value": false
+    },
+    "Due": {
+      "type": "date",
+      "value": "2026-12-25"
+    },
+    "Start": {
+      "type": "date",
+      "value": "2026-12-16T09:15"
+    },
+    "Empty date": {
+      "type": "date",
+      "value": null
+    }
+  },
+  "cases": [
+    {
+      "name": "precedence: * before +",
+      "expression": "1 + 2 * 3",
+      "result": {
+        "type": "number",
+        "value": 7
+      }
+    },
+    {
+      "name": "(1 + 2) * 3",
+      "expression": "(1 + 2) * 3",
+      "result": {
+        "type": "number",
+        "value": 9
+      }
+    },
+    {
+      "name": "- is left-associative",
+      "expression": "10 - 4 - 3",
+      "result": {
+        "type": "number",
+        "value": 3
+      }
+    },
+    {
+      "name": "7 / 2",
+      "expression": "7 / 2",
+      "result": {
+        "type": "number",
+        "value": 3.5
+      }
+    },
+    {
+      "name": "% keeps the sign of the left operand (like JS, unlike Python's %)",
+      "expression": "-7 % 3",
+      "result": {
+        "type": "number",
+        "value": -1
+      }
+    },
+    {
+      "name": "7 % -3",
+      "expression": "7 % -3",
+      "result": {
+        "type": "number",
+        "value": 1
+      }
+    },
+    {
+      "name": "unary minus",
+      "expression": "2 * -3",
+      "result": {
+        "type": "number",
+        "value": -6
+      }
+    },
+    {
+      "name": "division by zero is an error -> null",
+      "expression": "1 / 0",
+      "result": null
+    },
+    {
+      "name": "prop(\"Estimate\") * prop(\"Rate\")",
+      "expression": "prop(\"Estimate\") * prop(\"Rate\")",
+      "result": {
+        "type": "number",
+        "value": 7.5
+      }
+    },
+    {
+      "name": "arithmetic on an empty value is an error -> null",
+      "expression": "prop(\"Hours\") + 1",
+      "result": null
+    },
+    {
+      "name": "unknown property -> null",
+      "expression": "prop(\"Nope\")",
+      "result": null
+    },
+    {
+      "name": "property names are case-sensitive -> null",
+      "expression": "prop(\"estimate\")",
+      "result": null
+    },
+    {
+      "name": "+ on strings concatenates",
+      "expression": "\"Hello, \" + prop(\"Name\")",
+      "result": {
+        "type": "string",
+        "value": "Hello, Write report"
+      }
+    },
+    {
+      "name": "+ with one string converts the other side to text; whole numbers print without .0",
+      "expression": "\"Est: \" + prop(\"Estimate\")",
+      "result": {
+        "type": "string",
+        "value": "Est: 3"
+      }
+    },
+    {
+      "name": "\"Rate \" + prop(\"Rate\")",
+      "expression": "\"Rate \" + prop(\"Rate\")",
+      "result": {
+        "type": "string",
+        "value": "Rate 2.5"
+      }
+    },
+    {
+      "name": "empty converts to \"\" when concatenating",
+      "expression": "\"x\" + prop(\"Notes\")",
+      "result": {
+        "type": "string",
+        "value": "x"
+      }
+    },
+    {
+      "name": "number + bool is an error",
+      "expression": "1 + true",
+      "result": null
+    },
+    {
+      "name": "concat converts every argument to text",
+      "expression": "concat(\"a\", 1, true, prop(\"Due\"))",
+      "result": {
+        "type": "string",
+        "value": "a1true2026-12-25"
+      }
+    },
+    {
+      "name": "concat()",
+      "expression": "concat()",
+      "result": {
+        "type": "string",
+        "value": ""
+      }
+    },
+    {
+      "name": "length counts code points",
+      "expression": "length(\"héllo\")",
+      "result": {
+        "type": "number",
+        "value": 5
+      }
+    },
+    {
+      "name": "an emoji is one code point",
+      "expression": "length(\"👋 hi\")",
+      "result": {
+        "type": "number",
+        "value": 4
+      }
+    },
+    {
+      "name": "length of a number is an error",
+      "expression": "length(42)",
+      "result": null
+    },
+    {
+      "name": "round with no places = 0; halves round away from zero",
+      "expression": "round(2.5)",
+      "result": {
+        "type": "number",
+        "value": 3
+      }
+    },
+    {
+      "name": "round(-2.5)",
+      "expression": "round(-2.5)",
+      "result": {
+        "type": "number",
+        "value": -3
+      }
+    },
+    {
+      "name": "round(3.14159, 3)",
+      "expression": "round(3.14159, 3)",
+      "result": {
+        "type": "number",
+        "value": 3.142
+      }
+    },
+    {
+      "name": "round(1.005, 1)",
+      "expression": "round(1.005, 1)",
+      "result": {
+        "type": "number",
+        "value": 1
+      }
+    },
+    {
+      "name": "negative places round to tens, hundreds",
+      "expression": "round(1234.5, -2)",
+      "result": {
+        "type": "number",
+        "value": 1200
+      }
+    },
+    {
+      "name": "floor(-1.5)",
+      "expression": "floor(-1.5)",
+      "result": {
+        "type": "number",
+        "value": -2
+      }
+    },
+    {
+      "name": "ceil(1.2)",
+      "expression": "ceil(1.2)",
+      "result": {
+        "type": "number",
+        "value": 2
+      }
+    },
+    {
+      "name": "abs(-4)",
+      "expression": "abs(-4)",
+      "result": {
+        "type": "number",
+        "value": 4
+      }
+    },
+    {
+      "name": "min(4, 2, 8)",
+      "expression": "min(4, 2, 8)",
+      "result": {
+        "type": "number",
+        "value": 2
+      }
+    },
+    {
+      "name": "max(4, 2, 8)",
+      "expression": "max(4, 2, 8)",
+      "result": {
+        "type": "number",
+        "value": 8
+      }
+    },
+    {
+      "name": "no arguments is an error",
+      "expression": "max()",
+      "result": null
+    },
+    {
+      "name": "non-number argument is an error",
+      "expression": "min(1, \"2\")",
+      "result": null
+    },
+    {
+      "name": "3 > 2",
+      "expression": "3 > 2",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "strings compare by code point",
+      "expression": "\"apple\" < \"banana\"",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "uppercase sorts before lowercase (code point order)",
+      "expression": "\"Zebra\" < \"apple\"",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "different types are never equal (no error)",
+      "expression": "2 == \"2\"",
+      "result": {
+        "type": "bool",
+        "value": false
+      }
+    },
+    {
+      "name": "2 != \"2\"",
+      "expression": "2 != \"2\"",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "two empty values are equal",
+      "expression": "prop(\"Hours\") == prop(\"Notes\")",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "ordering different types is an error",
+      "expression": "2 > \"1\"",
+      "result": null
+    },
+    {
+      "name": "comparisons chain left to right: (1 < 2) < 3 compares a bool with a number -> error",
+      "expression": "1 < 2 < 3",
+      "result": null
+    },
+    {
+      "name": "and binds tighter than or",
+      "expression": "true and false or true",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "not binds looser than comparison: not (1 > 2)",
+      "expression": "not 1 > 2",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "not (true and false)",
+      "expression": "not (true and false)",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "and short-circuits: the right side is not evaluated",
+      "expression": "false and (1 / 0 > 1)",
+      "result": {
+        "type": "bool",
+        "value": false
+      }
+    },
+    {
+      "name": "or short-circuits",
+      "expression": "true or prop(\"Nope\")",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "and needs bools",
+      "expression": "1 and true",
+      "result": null
+    },
+    {
+      "name": "if(prop(\"Done\"), \"✓\", \"todo\")",
+      "expression": "if(prop(\"Done\"), \"✓\", \"todo\")",
+      "result": {
+        "type": "string",
+        "value": "todo"
+      }
+    },
+    {
+      "name": "if only evaluates the chosen branch",
+      "expression": "if(prop(\"Estimate\") > 2, \"big\", 1 / 0)",
+      "result": {
+        "type": "string",
+        "value": "big"
+      }
+    },
+    {
+      "name": "the condition must be a bool",
+      "expression": "if(1, 2, 3)",
+      "result": null
+    },
+    {
+      "name": "if(empty(prop(\"Notes\")), \"no notes\", prop(\"Notes\"))",
+      "expression": "if(empty(prop(\"Notes\")), \"no notes\", prop(\"Notes\"))",
+      "result": {
+        "type": "string",
+        "value": "no notes"
+      }
+    },
+    {
+      "name": "empty(\"\")",
+      "expression": "empty(\"\")",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "0 is not empty",
+      "expression": "empty(0)",
+      "result": {
+        "type": "bool",
+        "value": false
+      }
+    },
+    {
+      "name": "empty(prop(\"Empty date\"))",
+      "expression": "empty(prop(\"Empty date\"))",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "prop(\"Status\") == \"Doing\"",
+      "expression": "prop(\"Status\") == \"Doing\"",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "strings escape \\\" and \\\\",
+      "expression": "\"say \\\"hi\\\"\"",
+      "result": {
+        "type": "string",
+        "value": "say \"hi\""
+      }
+    },
+    {
+      "name": "today()",
+      "expression": "today()",
+      "result": {
+        "type": "date",
+        "value": "2026-12-16"
+      }
+    },
+    {
+      "name": "now is local wall-clock time to the minute",
+      "expression": "now()",
+      "result": {
+        "type": "date",
+        "value": "2026-12-16T10:30"
+      }
+    },
+    {
+      "name": "dateAdd(prop(\"Due\"), 1, \"weeks\")",
+      "expression": "dateAdd(prop(\"Due\"), 1, \"weeks\")",
+      "result": {
+        "type": "date",
+        "value": "2027-01-01"
+      }
+    },
+    {
+      "name": "a string is not a date -> error",
+      "expression": "dateAdd(\"2027-01-31\", 1, \"months\")",
+      "result": null
+    },
+    {
+      "name": "2027-01-31 + 1 month clamps to the end of February",
+      "expression": "dateAdd(dateAdd(today(), 46, \"days\"), 1, \"months\")",
+      "result": {
+        "type": "date",
+        "value": "2027-02-28"
+      }
+    },
+    {
+      "name": "2028-02-29 + 1 year clamps to 2029-02-28",
+      "expression": "dateAdd(dateAdd(today(), 440, \"days\"), 1, \"years\")",
+      "result": {
+        "type": "date",
+        "value": "2029-02-28"
+      }
+    },
+    {
+      "name": "days keep the time of day",
+      "expression": "dateAdd(prop(\"Start\"), -2, \"days\")",
+      "result": {
+        "type": "date",
+        "value": "2026-12-14T09:15"
+      }
+    },
+    {
+      "name": "hours on a date-only value give a date-time",
+      "expression": "dateAdd(today(), 30, \"hours\")",
+      "result": {
+        "type": "date",
+        "value": "2026-12-17T06:00"
+      }
+    },
+    {
+      "name": "the amount must be a whole number",
+      "expression": "dateAdd(today(), 1.5, \"days\")",
+      "result": null
+    },
+    {
+      "name": "unknown unit is an error",
+      "expression": "dateAdd(today(), 1, \"fortnights\")",
+      "result": null
+    },
+    {
+      "name": "dateBetween(a, b) = a - b",
+      "expression": "dateBetween(prop(\"Due\"), today(), \"days\")",
+      "result": {
+        "type": "number",
+        "value": 9
+      }
+    },
+    {
+      "name": "dateBetween(today(), prop(\"Due\"), \"days\")",
+      "expression": "dateBetween(today(), prop(\"Due\"), \"days\")",
+      "result": {
+        "type": "number",
+        "value": -9
+      }
+    },
+    {
+      "name": "truncated toward zero: 9 days = 1 week",
+      "expression": "dateBetween(prop(\"Due\"), today(), \"weeks\")",
+      "result": {
+        "type": "number",
+        "value": 1
+      }
+    },
+    {
+      "name": "10:30 - 09:15 = 1 h 15 min -> 1",
+      "expression": "dateBetween(now(), prop(\"Start\"), \"hours\")",
+      "result": {
+        "type": "number",
+        "value": 1
+      }
+    },
+    {
+      "name": "a date-only value is midnight",
+      "expression": "dateBetween(now(), today(), \"hours\")",
+      "result": {
+        "type": "number",
+        "value": 10
+      }
+    },
+    {
+      "name": "2027-03-15 vs 2026-12-16: 3 calendar months, but the 15th is before the 16th -> 2",
+      "expression": "dateBetween(dateAdd(today(), 89, \"days\"), today(), \"months\")",
+      "result": {
+        "type": "number",
+        "value": 2
+      }
+    },
+    {
+      "name": "2027-03-16 vs 2026-12-16 -> 3",
+      "expression": "dateBetween(dateAdd(today(), 90, \"days\"), today(), \"months\")",
+      "result": {
+        "type": "number",
+        "value": 3
+      }
+    },
+    {
+      "name": "negative: -3",
+      "expression": "dateBetween(today(), dateAdd(today(), 90, \"days\"), \"months\")",
+      "result": {
+        "type": "number",
+        "value": -3
+      }
+    },
+    {
+      "name": "dateBetween(dateAdd(today(), 2, \"years\"), today(), \"years\")",
+      "expression": "dateBetween(dateAdd(today(), 2, \"years\"), today(), \"years\")",
+      "result": {
+        "type": "number",
+        "value": 2
+      }
+    },
+    {
+      "name": "one day short of two years -> 1",
+      "expression": "dateBetween(dateAdd(today(), 729, \"days\"), today(), \"years\")",
+      "result": {
+        "type": "number",
+        "value": 1
+      }
+    },
+    {
+      "name": "dates compare chronologically",
+      "expression": "prop(\"Due\") > today()",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "date-only counts as midnight",
+      "expression": "prop(\"Start\") > today()",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "dates at the same moment are equal",
+      "expression": "dateAdd(today(), 9, \"days\") == prop(\"Due\")",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "a date-only value equals the date-time at its midnight",
+      "expression": "today() == dateAdd(today(), 0, \"hours\")",
+      "result": {
+        "type": "bool",
+        "value": true
+      }
+    },
+    {
+      "name": "formatDate(prop(\"Due\"), \"YYYY-MM-DD\")",
+      "expression": "formatDate(prop(\"Due\"), \"YYYY-MM-DD\")",
+      "result": {
+        "type": "string",
+        "value": "2026-12-25"
+      }
+    },
+    {
+      "name": "tokens: YYYY MMM MM DD ddd HH mm; anything else is literal (a lone D stays D)",
+      "expression": "formatDate(prop(\"Start\"), \"ddd D MMM YYYY, HH:mm\")",
+      "result": {
+        "type": "string",
+        "value": "Wed D Dec 2026, 09:15"
+      }
+    },
+    {
+      "name": "date-only values format as 00:00",
+      "expression": "formatDate(prop(\"Due\"), \"DD/MM HH:mm\")",
+      "result": {
+        "type": "string",
+        "value": "25/12 00:00"
+      }
+    },
+    {
+      "name": "empty date is an error",
+      "expression": "formatDate(prop(\"Empty date\"), \"YYYY\")",
+      "result": null
+    },
+    {
+      "name": "syntax error -> null",
+      "expression": "prop(\"Estimate\") +",
+      "result": null
+    },
+    {
+      "name": "unknown function -> null",
+      "expression": "foo(1)",
+      "result": null
+    },
+    {
+      "name": "unterminated string -> null",
+      "expression": "\"unclosed",
+      "result": null
+    }
+  ]
+}

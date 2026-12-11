@@ -1,0 +1,39 @@
+{
+  "name": "calm-notes",
+  "version": "0.1.0",
+  "description": "Calm Notes - Mac desktop app (pages, blocks and databases)",
+  "type": "module",
+  "scripts": {
+    "tokens": "node scripts/build-tokens.mjs switchboard paper",
+    "predev": "npm run tokens",
+    "dev": "vite dev",
+    "prebuild": "npm run tokens",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "tauri": "tauri"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@calm/notes-editor": "file:../editor",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "@fontsource/geist-sans": "^5.3.1",
+    "@fontsource/literata": "^5.3.1",
+    "@tauri-apps/api": "^2"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "^2.65.1",
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@tauri-apps/cli": "^2",
+    "svelte": "^5.56.3",
+    "svelte-check": "^4.6.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
+  }
+}

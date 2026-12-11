@@ -3,7 +3,9 @@
 Calm Time's table classes inherit from this module's `Base`. `bind(engine)` is
 called once by `calm_server.main.create_app` with the same engine the Calendar
 uses, so both apps live in one database (SQLite on the Mac, Postgres on Tower).
-`create_all` only creates missing tables; it never alters existing ones.
+The tables themselves are made by the Alembic migrations that
+`calm_server.db.init_db` runs first (calm-server/alembic/); `bind` only
+connects sessions to them.
 """
 
 from __future__ import annotations
@@ -23,9 +25,8 @@ _sessions: sessionmaker[Session] | None = None
 
 
 def bind(engine: Engine) -> None:
-    """Point Calm Time at the server's engine and create any missing tables."""
+    """Point Calm Time at the server's engine (call `init_db(engine)` first: it makes the tables)."""
     global _sessions
-    Base.metadata.create_all(engine)
     _sessions = sessionmaker(bind=engine, expire_on_commit=False)
 
 

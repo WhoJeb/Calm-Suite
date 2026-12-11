@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: Today's note and Quick capture. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutId="today"
+        android:shortcutShortLabel="@string/shortcut_today">
+        <intent
+            android:action="app.calm.notes.TODAY"
+            android:targetClass="app.calm.notes.MainActivity"
+            android:targetPackage="app.calm.notes" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_launcher_foreground"
+        android:shortcutId="capture"
+        android:shortcutShortLabel="@string/shortcut_capture">
+        <intent
+            android:action="app.calm.notes.CAPTURE"
+            android:targetClass="app.calm.notes.MainActivity"
+            android:targetPackage="app.calm.notes" />
+    </shortcut>
+</shortcuts>

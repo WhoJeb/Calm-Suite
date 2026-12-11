@@ -1,0 +1,1275 @@
+{
+  "$description": [
+    "Calm Notes three-way text merge (spec §6 and §9 rule 6). The server is the only implementation that must pass these (clients never merge), but the TypeScript editor may run them too. Never change a case that passes without changing the server.",
+    "CASE SHAPE: {name, why?, base, server, incoming, result_text, conflict_copy_text}. base/server/incoming/result are rich text (spec §6: a list of runs; text run {\"t\", \"m\"}, mention run {\"mention\": {\"page_id\"}, \"m\"?}). base is null when the base version is unknown. result_text is the block's new text. conflict_copy_text is the text of the conflict copy block (= the server's previous text) or null when the merge was clean.",
+    "COMPARING: normalise both expected and actual before comparing (spec §6): drop runs with empty t; drop mark keys whose value is false, null or \"\"; a missing m equals {}; merge adjacent text runs whose marks are equal (key order does not matter); mention runs never merge with anything. The expected values here are already normalised.",
+    "STEP 1, shortcuts: normalise server and incoming. If they are equal, result = server, no copy. Else if base is null, result = incoming, copy = server (unknown base counts as overlapping).",
+    "STEP 2, tokens: normalise, then split every text run into one token per Unicode CODE POINT (not UTF-16 unit, not grapheme): token = (char, marks). Each mention run is one token = (mention object, marks). Two tokens are equal when char (or mention) and marks are deeply equal. So a formatting change is a token change.",
+    "STEP 3, diff(base, other) gives the matched pairs (i, j), and must be computed exactly like this so every implementation aligns repeated characters the same way: (a) match the longest common prefix token by token; (b) then the longest common suffix of what remains (never overlapping the prefix); (c) on the middle parts B and O build the LCS suffix table L[i][j] = length of the LCS of B[i:] and O[j:]; walk from i = j = 0: if B[i] == O[j] match them and advance both; else if L[i+1][j] >= L[i][j+1] skip B[i]; else skip O[j].",
+    "STEP 4, diff3: compute diff(base, server) and diff(base, incoming). A SYNC POINT is a base index o matched in BOTH diffs, at server index s(o) and incoming index n(o). Add a virtual sync point at the end (len(base), len(server), len(incoming)) and a virtual start at (-1, -1, -1). Between each pair of consecutive sync points lies a REGION: the base, server and incoming tokens strictly between them. For each region in order: if server-part == base-part take incoming-part; else if incoming-part == base-part take server-part; else if server-part == incoming-part take it (both made the same change); otherwise the region is OVERLAPPING. After each region emit the sync point's base token (except the virtual end).",
+    "STEP 5, outcome: if any region is overlapping, result = incoming and copy = server (the whole texts, not just the region). Otherwise result = the emitted tokens turned back into runs and normalised, copy = null.",
+    "WHAT COUNTS AS OVERLAPPING vs ADJACENT vs DISJOINT: two changes are DISJOINT only if at least one base token that BOTH sides kept unchanged lies between them; they then merge. Changes that touch (ADJACENT: e.g. one side edits 'b' and the other edits the very next 'c', or one side inserts right next to a token the other changed) fall into one region and count as overlapping -> conflict copy. Decision (spec 'Decisions made while building'): two DIFFERENT insertions at the SAME base position from both sides are overlapping -> conflict copy. Identical insertions are taken once.",
+    "Page ids used in mentions: 00000000-0000-0000-0000-0000000000a1, …b2, …c3 (no page lookup is needed; for merging a mention is just a token)."
+  ],
+  "cases": [
+    {
+      "name": "both sides made the same edit",
+      "why": "server == incoming: nothing to merge, no conflict copy",
+      "base": [
+        {
+          "t": "Buy milk",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Buy oat milk",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Buy oat milk",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Buy oat milk",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "only the incoming side changed",
+      "base": [
+        {
+          "t": "Buy milk",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Buy milk",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Buy milk and eggs",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Buy milk and eggs",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "only the server side changed",
+      "base": [
+        {
+          "t": "Buy milk",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Buy milk today",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Buy milk",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Buy milk today",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "disjoint edits: different words",
+      "why": "the space after 'quick' is kept by both sides and separates the two change regions",
+      "base": [
+        {
+          "t": "The quick fox jumps",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "The quick brown fox jumps",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "The slow fox jumps",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "The slow brown fox jumps",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "disjoint edits: one prepends, the other appends",
+      "base": [
+        {
+          "t": "meeting notes",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Monday meeting notes",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "meeting notes (draft)",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Monday meeting notes (draft)",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "disjoint edits: one deletes a word, the other fixes a typo elsewhere",
+      "base": [
+        {
+          "t": "Call the the plumber tomorow",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Call the plumber tomorow",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Call the the plumber tomorrow",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Call the plumber tomorrow",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "both deleted the same word",
+      "base": [
+        {
+          "t": "a very very long day",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "a very long day",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "a very long day",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "a very long day",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "both inserted the same text at the same spot",
+      "why": "identical changes in one region merge cleanly (server == incoming here anyway)",
+      "base": [
+        {
+          "t": "Ship it",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Ship it today",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Ship it today",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Ship it today",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "same-spot identical insert plus a disjoint edit",
+      "why": "the region at the end was changed identically by both sides, so it is taken once; 's'->'S' comes from the server",
+      "base": [
+        {
+          "t": "ship it",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Ship it today",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "ship it today",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Ship it today",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "same-spot inserts with different text conflict",
+      "why": "decision: two different insertions at the same base position are overlapping -> incoming kept, server text becomes the conflict copy",
+      "base": [
+        {
+          "t": "Groceries: ",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Groceries: apples",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Groceries: bread",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Groceries: bread",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "Groceries: apples",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "both typed into an empty block",
+      "why": "same-spot insert at position 0 of an empty base",
+      "base": [],
+      "server": [
+        {
+          "t": "Phone draft",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Mac draft",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Mac draft",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "Phone draft",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "one side typed into an empty block, the other left it empty",
+      "base": [],
+      "server": [],
+      "incoming": [
+        {
+          "t": "Mac draft",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Mac draft",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "overlapping edits: both rewrote the same word",
+      "base": [
+        {
+          "t": "Lunch at noon",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Lunch at one",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Lunch at two",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Lunch at two",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "Lunch at one",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "overlapping: one deleted a phrase the other edited",
+      "base": [
+        {
+          "t": "Pack the red bag and shoes",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Pack shoes",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Pack the blue bag and shoes",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Pack the blue bag and shoes",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "Pack shoes",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "adjacent edits with no shared kept token between them conflict",
+      "why": "server changed b, incoming changed c; no base token kept by both sides lies between them, so they are one region",
+      "base": [
+        {
+          "t": "abcd",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "aXcd",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "abYd",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "abYd",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "aXcd",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "an insert next to the other side's edit conflicts",
+      "why": "server inserted 'r' between 'a' and 't'; incoming replaced 'a'. They touch, so it's one region",
+      "base": [
+        {
+          "t": "cat",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "cart",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "cut",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "cut",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "cart",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "repeated characters: insertion is matched after the common prefix",
+      "why": "diff(base, server) matches both base 'a's to the first two server 'a's (common prefix), so the server's insert is at the end; result is aXaa, not aaXa",
+      "base": [
+        {
+          "t": "aa",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "aaa",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "aXa",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "aXaa",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "formatting-only change on one side, text edit elsewhere on the other",
+      "why": "a token is (character, marks), so bolding changes the tokens of 'world' only",
+      "base": [
+        {
+          "t": "hello world",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "hello ",
+          "m": {}
+        },
+        {
+          "t": "world",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Hello world",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Hello ",
+          "m": {}
+        },
+        {
+          "t": "world",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "formatting on one side, text edit inside the formatted range on the other",
+      "why": "both sides changed tokens of 'world' -> conflict",
+      "base": [
+        {
+          "t": "hello world",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "hello ",
+          "m": {}
+        },
+        {
+          "t": "world",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "hello wordl",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "hello wordl",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "hello ",
+          "m": {}
+        },
+        {
+          "t": "world",
+          "m": {
+            "b": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "both applied the same formatting to the same range",
+      "base": [
+        {
+          "t": "pay rent",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "result_text": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "different formatting on the same range conflicts",
+      "why": "marks are not merged inside a token: bold vs italic on the same characters is overlapping",
+      "base": [
+        {
+          "t": "pay rent",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "i": true
+          }
+        }
+      ],
+      "result_text": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "i": true
+          }
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "pay ",
+          "m": {}
+        },
+        {
+          "t": "rent",
+          "m": {
+            "b": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "link added on one side, typo fixed in another word on the other",
+      "base": [
+        {
+          "t": "see the docs pagge",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "see the ",
+          "m": {}
+        },
+        {
+          "t": "docs",
+          "m": {
+            "link": "https://example.com/docs"
+          }
+        },
+        {
+          "t": " pagge",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "see the docs page",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "see the ",
+          "m": {}
+        },
+        {
+          "t": "docs",
+          "m": {
+            "link": "https://example.com/docs"
+          }
+        },
+        {
+          "t": " page",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "formatting removed on one side, words appended on the other",
+      "base": [
+        {
+          "t": "Important",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": ": call Sam",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Important: call Sam",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Important",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": ": call Sam today",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Important: call Sam today",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "mention inserted on one side, text edited elsewhere on the other",
+      "why": "a mention is one token; it merges like a character",
+      "base": [
+        {
+          "t": "Notes for the launch",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Notes for ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000a1"
+          }
+        },
+        {
+          "t": " the launch",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Notes for the big launch",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Notes for ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000a1"
+          }
+        },
+        {
+          "t": " the big launch",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "mention swapped for another on one side, text edit elsewhere on the other",
+      "base": [
+        {
+          "t": "Ask ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000a1"
+          }
+        },
+        {
+          "t": " about it",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Ask ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000b2"
+          }
+        },
+        {
+          "t": " about it",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Ask ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000a1"
+          }
+        },
+        {
+          "t": " about it soon",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Ask ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000b2"
+          }
+        },
+        {
+          "t": " about it soon",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "different mentions inserted at the same spot conflict",
+      "base": [
+        {
+          "t": "Owner: ",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "Owner: ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000a1"
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "Owner: ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000b2"
+          }
+        }
+      ],
+      "result_text": [
+        {
+          "t": "Owner: ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000b2"
+          }
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "Owner: ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000a1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "same mention inserted at the same spot, but one side also typed more",
+      "why": "server inserted [P3]; incoming inserted [P3, ' please'] at the same base position -> the region differs -> conflict",
+      "base": [
+        {
+          "t": "cc ",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "cc ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000c3"
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "cc ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000c3"
+          }
+        },
+        {
+          "t": " please",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "cc ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000c3"
+          }
+        },
+        {
+          "t": " please",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "cc ",
+          "m": {}
+        },
+        {
+          "mention": {
+            "page_id": "00000000-0000-0000-0000-0000000000c3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "unknown base version: treat as overlapping",
+      "why": "base is null when notes_history no longer has the block at base_version",
+      "base": null,
+      "server": [
+        {
+          "t": "server text",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "incoming text",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "incoming text",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "server text",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "unknown base but both sides are equal",
+      "base": null,
+      "server": [
+        {
+          "t": "same",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "same",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "same",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "tokens are Unicode code points, not UTF-16 units",
+      "why": "server replaced 👋 with 😀; incoming typed 'y' before 👋. Per code point these touch -> conflict. (Splitting UTF-16 would wrongly find a shared high surrogate and merge to 'y😀'.)",
+      "base": [
+        {
+          "t": "👋",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "😀",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "y👋",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "y👋",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "😀",
+          "m": {}
+        }
+      ]
+    },
+    {
+      "name": "inputs are normalised first: split runs, empty runs and false marks",
+      "why": "all three normalise before tokenising (base is 'todo list' as one plain run): server inserted a space, incoming appended '!'. Output is one run",
+      "base": [
+        {
+          "t": "to",
+          "m": {}
+        },
+        {
+          "t": "",
+          "m": {}
+        },
+        {
+          "t": "do list",
+          "m": {
+            "b": false
+          }
+        }
+      ],
+      "server": [
+        {
+          "t": "to do list",
+          "m": {
+            "i": null
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "to",
+          "m": {}
+        },
+        {
+          "t": "do list",
+          "m": {}
+        },
+        {
+          "t": "!",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "to do list!",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    },
+    {
+      "name": "typing right after the other side's formatting change is adjacent, so it conflicts",
+      "why": "server bolded 'cd' (changed those tokens); incoming inserted 'e' after 'd'. No token kept by both lies between -> one region -> conflict",
+      "base": [
+        {
+          "t": "ab",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": "cd",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "ab",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": "cd",
+          "m": {
+            "b": true
+          }
+        }
+      ],
+      "incoming": [
+        {
+          "t": "ab",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": "cd",
+          "m": {}
+        },
+        {
+          "t": "e",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "ab",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": "cde",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": [
+        {
+          "t": "abcd",
+          "m": {
+            "b": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "result runs are normalised: adjacent equal marks merge",
+      "why": "server bolded ' and' (now one bold run 'ab and'); incoming appended 'e'. The space before 'cd' is kept by both, so the regions are disjoint",
+      "base": [
+        {
+          "t": "ab",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": " and cd",
+          "m": {}
+        }
+      ],
+      "server": [
+        {
+          "t": "ab and",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": " cd",
+          "m": {}
+        }
+      ],
+      "incoming": [
+        {
+          "t": "ab",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": " and cde",
+          "m": {}
+        }
+      ],
+      "result_text": [
+        {
+          "t": "ab and",
+          "m": {
+            "b": true
+          }
+        },
+        {
+          "t": " cde",
+          "m": {}
+        }
+      ],
+      "conflict_copy_text": null
+    }
+  ]
+}

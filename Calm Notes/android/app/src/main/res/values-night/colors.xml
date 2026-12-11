@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Switchboard night = Instrument's night. -->
+<resources>
+    <color name="calm_background">#0D0E0F</color>
+    <color name="calm_surface">#16181A</color>
+    <color name="calm_ink">#ECEDEA</color>
+    <color name="calm_ink2">#9A9EA3</color>
+    <color name="calm_hairline">#26292C</color>
+    <color name="calm_accent">#FF6A2E</color>
+</resources>

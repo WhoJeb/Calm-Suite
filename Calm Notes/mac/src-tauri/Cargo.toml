@@ -1,0 +1,45 @@
+[package]
+name = "calm-notes"
+version = "0.1.0"
+description = "Calm Notes - Mac desktop app"
+authors = ["Project Calm"]
+edition = "2024"
+
+[lib]
+# The `_lib` suffix keeps the library name distinct from the binary name.
+name = "calm_notes_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Local database: SQLite compiled into the app ("bundled"); the bundled build
+# includes FTS5, the full-text index behind ⌘K search.
+rusqlite = { version = "0.44", features = ["bundled"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+thiserror = "2"
+# Asset files are named by the SHA-256 of their bytes (spec §9).
+sha2 = "0.10"
+# Sync with calm-server: HTTP (rustls, no OpenSSL), streaming the server's
+# Server-Sent Events, the Mac's name for pairing. Also bookmark fetching.
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "stream", "rustls"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
+futures-util = "0.3"
+gethostname = "1"
+
+[dev-dependencies]
+# A small fake calm-server for the sync tests.
+axum = "0.8"
+tokio = { version = "1", features = ["sync", "time", "rt", "rt-multi-thread", "macros", "net"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

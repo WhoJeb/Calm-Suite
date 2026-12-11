@@ -12,6 +12,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev --extra postgres --no-install-project
 COPY src ./src
+# Database migrations: the server runs `alembic upgrade head` from these on every start.
+COPY alembic.ini ./
+COPY alembic ./alembic
 RUN uv sync --frozen --no-dev --extra postgres
 
 RUN useradd --system --uid 10001 calm
