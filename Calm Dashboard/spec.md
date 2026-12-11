@@ -128,12 +128,12 @@ Durations are integer **seconds**; instants are ISO 8601 with offset; dates are 
   },
   "projects": [{"project": {…}, "client": "Fjord Labs|null", "today": 13800, "week": 69000,
                 "billable_week": 69000, "earnings_week_cents": 191667}],
-  "estimates": [{"kind": "project|task", "label": "Fjord Labs · Invoice export", "project": {…},
+  "estimates": [{"kind": "project|task", "label": "Fjord Labs · Invoice export", "project": {…}, "task": {"id": "…", "name": "Invoice export"}|null,
                  "estimate": 108000, "actual": 96000, "ratio": 0.889}],
   "goals": {"daily": {"goal": 28800, "tracked": 25800, "met": false},
             "weekly": {"goal": 144000, "tracked": 135600, "met": false},
             "streak": {"current": 1, "best": 9, "met_days": ["2026-12-08", "2026-12-10"]}},
-  "commitments": [{"id": "…", "name": "Reading", "period": "day|week", "target": 1800,
+  "commitments": [{"id": "…", "name": "Reading", "project": {…}, "period": "day|week", "target": 1800,
                    "tracked": 0, "planned": 1800, "streak_days": 0, "last_tracked_day": "2026-12-08",
                    "missed_event_ids": ["…"]}],
   "notes": {"items": [{"id": "…", "title": "Fjord Labs — Invoice export spec", "kind": "pinned|recent",
@@ -144,7 +144,7 @@ Durations are integer **seconds**; instants are ISO 8601 with offset; dates are 
 }
 ```
 
-`calendar` is `{"today": [], "next": null, "tomorrow": []}` and `notes` is `{"items": []}` when their source has nothing; themes read `sources` to decide between "not connected", "stale" and "empty". `screen` stays `null` until Phase 5: `{"apps": [{"name","today","after_midnight","week","last_week"}], "buckets": [{"start","app","seconds"}]}`. `hours` is null until Phase 4. `links` are the optional URLs from settings for the top strip.
+`calendar` is `{"today": [], "next": null, "tomorrow": []}` and `notes` is `{"items": []}` when their source has nothing; themes read `sources` to decide between "not connected", "stale" and "empty". `screen` stays `null` until Phase 5: `{"apps": [{"name","today","after_midnight_today","week","after_midnight_week","last_week"}], "buckets": [{"start","app","seconds"}]}`. `hours` is null until Phase 4. `links` are the optional URLs from settings for the top strip. `notes.items` lists pinned items first (favourite order), then recent ones newest first. `label` in `estimates` is the one preformatted string besides `error` (project · task); themes may shorten it from the refs.
 
 Query parameters: `tz` (IANA), and `now` (ISO, **only honoured when `DASHBOARD_ALLOW_FAKE_NOW=1`**, for demos and tests).
 
@@ -168,6 +168,7 @@ No auth (Tailnet is the boundary). Errors use calm-server's shape `{"error": {"k
 - `GET /api/health` → `{"ok": true, "version": "…"}`
 - `GET /api/snapshot?tz=&now=` → §6
 - `GET /api/settings`, `PUT /api/settings` (partial update, validated: 0 ≤ rollover_hour ≤ 12, 5 ≤ gap_min_minutes ≤ 120, valid IANA tz)
+- Response shapes: `GET /api/settings` → the §7 settings columns as one object (no `id`); `GET /api/commitments` → `{"commitments": [{"id","name","project_id","period","target_minutes","plan_prefix","sort","active"}]}`; `GET /api/projects` → `{"projects": [{"id","name","colour","glyph","client"}]}`; POST/PUT return the saved object.
 - `GET /api/commitments`, `POST /api/commitments`, `PUT /api/commitments/{id}`, `DELETE /api/commitments/{id}`; `GET /api/projects` (a pass-through of Calm Time's active projects, for the settings form)
 - `POST /api/flags/{entry_id}/ack`
 - Everything else: the static web build (SPA fallback to `index.html`).

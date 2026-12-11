@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { isDaylight, readChoice, resolveTheme, saveChoice, STORAGE_KEY } from "./choice";
+
+const SYD = "Australia/Sydney";
+const night = Date.parse("2026-12-12T02:48:00+11:00");
+const day = Date.parse("2026-12-12T13:00:00+11:00");
+
+describe("resolveTheme", () => {
+  it("uses a registered choice and falls back to Lantern", () => {
+    expect(resolveTheme("lantern", ["lantern"], night, SYD)).toBe("lantern");
+    expect(resolveTheme("telemetry", ["lantern"], night, SYD)).toBe("lantern");
+    expect(resolveTheme(null, ["lantern", "logbook"], night, SYD)).toBe("lantern");
+    expect(resolveTheme("logbook", ["lantern", "logbook"], night, SYD)).toBe("logbook");
+  });
+  it("auto: Logbook by daylight, Lantern after dark", () => {
+    const all = ["lantern", "logbook", "telemetry"];
+    expect(resolveTheme("auto", all, day, SYD)).toBe("logbook");
+    expect(resolveTheme("auto", all, night, SYD)).toBe("lantern");
+    expect(resolveTheme("auto", ["lantern"], day, SYD)).toBe("lantern");
+  });
+  it("knows when the sun is up", () => {
+    expect(isDaylight(day, SYD)).toBe(true);
+    expect(isDaylight(night, SYD)).toBe(false);
+    expect(isDaylight(Date.parse("2026-12-12T05:30:00+11:00"), SYD)).toBe(false); // sunrise ≈ 5:39
+    expect(isDaylight(Date.parse("2026-12-12T05:50:00+11:00"), SYD)).toBe(true);
+  });
+});
+
+describe("stored choice", () => {
+  it("reads and writes localStorage['calm-dashboard-theme']", () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    expect(readChoice(store)).toBe("lantern");
+    saveChoice(store, "auto");
+    expect(m.get(STORAGE_KEY)).toBe("auto");
+    expect(readChoice(store)).toBe("auto");
+    expect(readChoice(null)).toBe("lantern");
+    expect(readChoice({ getItem: () => { throw new Error("denied"); } })).toBe("lantern");
+  });
+});

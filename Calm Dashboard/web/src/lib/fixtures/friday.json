@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-12T02:48:00+11:00",
+  "tz": "Australia/Sydney",
+  "currency": "AUD",
+  "shift": {
+    "day": "2026-12-11",
+    "start": "2026-12-11T06:00:00+11:00",
+    "end": "2026-12-12T06:00:00+11:00",
+    "rollover_hour": 6,
+    "active_start": "2026-12-11T13:30:00+11:00",
+    "left": 11520
+  },
+  "sources": {
+    "time": {"state": "live", "as_of": "2026-12-12T02:47:52+11:00", "error": null},
+    "calendar": {"state": "live", "as_of": "2026-12-12T02:47:40+11:00", "error": null},
+    "notes": {"state": "stale", "as_of": "2026-12-12T02:31:00+11:00", "error": "couldn't reach calm-server"},
+    "screen": {"state": "live", "as_of": "2026-12-12T02:40:00+11:00", "error": null}
+  },
+  "timer": {
+    "entry_id": "e-fri-5",
+    "description": "Dashboard design read",
+    "project": {"id": "p-calm", "name": "Calm Suite", "colour": "#B8592F", "glyph": "●"},
+    "task": null,
+    "billable": false,
+    "start": "2026-12-12T01:58:00+11:00",
+    "elapsed": 3000
+  },
+  "entries": [
+    {"id": "e-fri-1", "start": "2026-12-11T13:40:00+11:00", "end": "2026-12-11T14:25:00+11:00", "running": false, "seconds": 2700,
+     "description": "Ch. 7 — modal verbs", "project": {"id": "p-norsk", "name": "Norwegian", "colour": "#4C8063", "glyph": "●"},
+     "task": null, "billable": false, "earnings_cents": 0, "flag": null},
+    {"id": "e-fri-2", "start": "2026-12-11T15:00:00+11:00", "end": "2026-12-11T17:20:00+11:00", "running": false, "seconds": 8400,
+     "description": "Invoice export endpoint", "project": {"id": "p-fjord", "name": "Fjord Labs", "colour": "#5A6C9A", "glyph": "●"},
+     "task": {"id": "t-invoice-export", "name": "Invoice export", "colour": "#5A6C9A", "glyph": "●"},
+     "billable": true, "earnings_cents": 23333, "flag": null},
+    {"id": "e-fri-3", "start": "2026-12-11T19:05:00+11:00", "end": "2026-12-11T20:35:00+11:00", "running": false, "seconds": 5400,
+     "description": "Review + deploy", "project": {"id": "p-fjord", "name": "Fjord Labs", "colour": "#5A6C9A", "glyph": "●"},
+     "task": {"id": "t-invoice-export", "name": "Invoice export", "colour": "#5A6C9A", "glyph": "●"},
+     "billable": true, "earnings_cents": 15000, "flag": null},
+    {"id": "e-fri-4", "start": "2026-12-11T22:10:00+11:00", "end": "2026-12-11T23:55:00+11:00", "running": false, "seconds": 6300,
+     "description": "Tower deploy fix", "project": {"id": "p-calm", "name": "Calm Suite", "colour": "#B8592F", "glyph": "●"},
+     "task": null, "billable": false, "earnings_cents": 0, "flag": null},
+    {"id": "e-fri-5", "start": "2026-12-12T01:58:00+11:00", "end": null, "running": true, "seconds": 3000,
+     "description": "Dashboard design read", "project": {"id": "p-calm", "name": "Calm Suite", "colour": "#B8592F", "glyph": "●"},
+     "task": null, "billable": false, "earnings_cents": 0, "flag": null}
+  ],
+  "gaps": [
+    {"start": "2026-12-11T14:25:00+11:00", "end": "2026-12-11T15:00:00+11:00", "seconds": 2100, "longest": false,
+     "overlaps": [{"kind": "calendar", "label": "Norwegian lesson", "seconds": 300}, {"kind": "screen", "label": "Instagram", "seconds": 720}]},
+    {"start": "2026-12-11T17:20:00+11:00", "end": "2026-12-11T19:05:00+11:00", "seconds": 6300, "longest": false,
+     "overlaps": [{"kind": "calendar", "label": "Reading — Pachinko", "seconds": 300}, {"kind": "screen", "label": "YouTube", "seconds": 1440}]},
+    {"start": "2026-12-11T20:35:00+11:00", "end": "2026-12-11T22:10:00+11:00", "seconds": 5700, "longest": false,
+     "overlaps": [{"kind": "calendar", "label": "Call · Mikkel", "seconds": 1800}]},
+    {"start": "2026-12-11T23:55:00+11:00", "end": "2026-12-12T01:58:00+11:00", "seconds": 7380, "longest": true,
+     "overlaps": [{"kind": "screen", "label": "YouTube", "seconds": 2880}, {"kind": "screen", "label": "Instagram", "seconds": 720}]}
+  ],
+  "flags": [
+    {"kind": "long_timer", "entry_id": "e-thu-deploy", "description": "deploy",
+     "project": {"id": "p-fjord", "name": "Fjord Labs", "colour": "#5A6C9A", "glyph": "●"},
+     "start": "2026-12-10T22:28:00+11:00", "end": "2026-12-11T07:40:00+11:00", "seconds": 33120, "held_out": true, "running": false}
+  ],
+  "calendar": {
+    "today": [
+      {"id": "ev-norsk-lesson", "title": "Norwegian lesson", "start": "2026-12-11T13:30:00+11:00", "end": "2026-12-11T14:30:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "past", "commitment_id": null, "missed": false},
+      {"id": "ev-pachinko", "title": "Reading — Pachinko", "start": "2026-12-11T19:00:00+11:00", "end": "2026-12-11T19:30:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "past", "commitment_id": "c-reading", "missed": true},
+      {"id": "ev-mikkel", "title": "Call · Mikkel", "start": "2026-12-11T21:00:00+11:00", "end": "2026-12-11T21:30:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "past", "commitment_id": null, "missed": false},
+      {"id": "ev-reading-0330", "title": "Reading — 30 min", "start": "2026-12-12T03:30:00+11:00", "end": "2026-12-12T04:00:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "next", "commitment_id": "c-reading", "missed": false}
+    ],
+    "next": {"id": "ev-reading-0330", "title": "Reading — 30 min", "start": "2026-12-12T03:30:00+11:00", "end": "2026-12-12T04:00:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "next", "commitment_id": "c-reading", "missed": false},
+    "tomorrow": [
+      {"id": "ev-gym", "title": "Gym", "start": "2026-12-12T11:00:00+11:00", "end": "2026-12-12T12:00:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "later", "commitment_id": null, "missed": false},
+      {"id": "ev-norsk-lesson-sat", "title": "Norwegian lesson", "start": "2026-12-12T14:00:00+11:00", "end": "2026-12-12T15:00:00+11:00", "all_day": false,
+       "calendar": {"name": "Personal", "colour": "#8C7C66", "glyph": "●"}, "status": "later", "commitment_id": null, "missed": false}
+    ]
+  },
+  "totals": {
+    "today": {"tracked": 25800, "untracked": 21480, "billable": 13800, "earnings_cents": 38333,
+              "after_midnight": 3000, "goal": 28800, "goal_left": 3000},
+    "week": {"start": "2026-12-07", "end": "2026-12-13", "tracked": 135600, "goal": 144000, "goal_left": 8400,
+             "billable": 69000, "earnings_cents": 191667, "after_midnight": 33600,
+             "days": [
+               {"day": "2026-12-07", "weekday": 1, "tracked": 27600, "goal_met": false, "is_today": false},
+               {"day": "2026-12-08", "weekday": 2, "tracked": 29700, "goal_met": true, "is_today": false},
+               {"day": "2026-12-09", "weekday": 3, "tracked": 21900, "goal_met": false, "is_today": false},
+               {"day": "2026-12-10", "weekday": 4, "tracked": 30600, "goal_met": true, "is_today": false},
+               {"day": "2026-12-11", "weekday": 5, "tracked": 25800, "goal_met": false, "is_today": true},
+               {"day": "2026-12-12", "weekday": 6, "tracked": 0, "goal_met": false, "is_today": false},
+               {"day": "2026-12-13", "weekday": 7, "tracked": 0, "goal_met": false, "is_today": false}
+             ]}
+  },
+  "projects": [
+    {"project": {"id": "p-fjord", "name": "Fjord Labs", "colour": "#5A6C9A", "glyph": "●"}, "client": "Fjord Labs",
+     "today": 13800, "week": 69000, "billable_week": 69000, "earnings_week_cents": 191667},
+    {"project": {"id": "p-calm", "name": "Calm Suite", "colour": "#B8592F", "glyph": "●"}, "client": null,
+     "today": 9300, "week": 44400, "billable_week": 0, "earnings_week_cents": 0},
+    {"project": {"id": "p-norsk", "name": "Norwegian", "colour": "#4C8063", "glyph": "●"}, "client": null,
+     "today": 2700, "week": 11100, "billable_week": 0, "earnings_week_cents": 0},
+    {"project": {"id": "p-admin", "name": "Admin", "colour": "#6C6F72", "glyph": "●"}, "client": null,
+     "today": 0, "week": 8400, "billable_week": 0, "earnings_week_cents": 0},
+    {"project": {"id": "p-reading", "name": "Reading", "colour": "#7C5C99", "glyph": "●"}, "client": null,
+     "today": 0, "week": 2700, "billable_week": 0, "earnings_week_cents": 0}
+  ],
+  "estimates": [
+    {"kind": "task", "label": "Fjord Labs · Invoice export", "project": {"id": "p-fjord", "name": "Fjord Labs", "colour": "#5A6C9A", "glyph": "●"},
+     "estimate": 108000, "actual": 96000, "ratio": 0.889},
+    {"kind": "task", "label": "Calm Suite · Notes", "project": {"id": "p-calm", "name": "Calm Suite", "colour": "#B8592F", "glyph": "●"},
+     "estimate": 72000, "actual": 113400, "ratio": 1.575}
+  ],
+  "goals": {
+    "daily": {"goal": 28800, "tracked": 25800, "met": false},
+    "weekly": {"goal": 144000, "tracked": 135600, "met": false},
+    "streak": {"current": 1, "best": 9, "met_days": ["2026-12-08", "2026-12-10"]}
+  },
+  "commitments": [
+    {"id": "c-norsk", "name": "Norwegian", "period": "day", "target": 900, "tracked": 2700, "planned": null,
+     "streak_days": 23, "last_tracked_day": "2026-12-11", "missed_event_ids": []},
+    {"id": "c-reading", "name": "Reading", "period": "week", "target": 12600, "tracked": 2700, "planned": 12600,
+     "streak_days": 0, "last_tracked_day": "2026-12-08", "missed_event_ids": ["ev-pachinko"]}
+  ],
+  "notes": {
+    "items": [
+      {"id": "n-invoice-spec", "title": "Fjord Labs — Invoice export spec", "kind": "pinned", "edited_at": "2026-12-11T16:05:00+11:00", "url": "calm-notes://page/n-invoice-spec"},
+      {"id": "n-norsk-ord", "title": "Norsk — ord og uttrykk", "kind": "pinned", "edited_at": "2026-12-11T14:20:00+11:00", "url": "calm-notes://page/n-norsk-ord"},
+      {"id": "n-dash-read", "title": "Calm Dashboard — design read", "kind": "pinned", "edited_at": "2026-12-12T02:30:00+11:00", "url": "calm-notes://page/n-dash-read"},
+      {"id": "n-daily-1211", "title": "Daily note — Fri 11 Dec", "kind": "recent", "edited_at": "2026-12-11T23:58:00+11:00", "url": "calm-notes://page/n-daily-1211"}
+    ]
+  },
+  "screen": {
+    "apps": [
+      {"name": "YouTube", "today": 4320, "after_midnight": 2880, "week": 24600, "last_week": 18600},
+      {"name": "Instagram", "today": 1440, "after_midnight": 720, "week": 6000, "last_week": 7200}
+    ],
+    "buckets": [
+      {"start": "2026-12-11T14:30:00+11:00", "app": "Instagram", "seconds": 720},
+      {"start": "2026-12-11T18:10:00+11:00", "app": "YouTube", "seconds": 1440},
+      {"start": "2026-12-12T00:20:00+11:00", "app": "YouTube", "seconds": 2880},
+      {"start": "2026-12-12T01:20:00+11:00", "app": "Instagram", "seconds": 720}
+    ]
+  },
+  "hours": null,
+  "links": {"time": "calm-time://", "calendar": "calm-calendar://", "notes": "calm-notes://"}
+}
