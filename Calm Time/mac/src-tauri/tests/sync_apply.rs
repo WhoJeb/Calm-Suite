@@ -149,13 +149,30 @@ fn pulled_row_keeps_unsent_local_edit_on_top() {
 }
 
 #[test]
-fn status_reads_local_only_until_a_server_is_set() {
+fn status_reads_local_only_until_paired() {
     let c = db::open_in_memory().unwrap();
-    assert_eq!(sync::status(&c, false).unwrap().mode, "local");
-    assert!(sync::set_config(&c, "tower:8484", "t").is_err());
-    sync::set_config(&c, "http://tower:8484/", "secret").unwrap();
+    let s = sync::status(&c, false).unwrap();
+    assert_eq!((s.mode.as_str(), s.paired), ("local", false));
+    assert!(sync::save_pairing(&c, "tower:8484", "t", "dev-1", "Mac (Calm Time)").is_err());
+    sync::save_pairing(&c, "http://tower:8484/", "secret", "dev-1", "Mac (Calm Time)").unwrap();
     let s = sync::status(&c, false).unwrap();
     assert_eq!(s.server_url.as_deref(), Some("http://tower:8484"));
-    assert!(s.has_token);
-    assert_eq!(s.mode, "offline", "configured but never synced");
+    assert!(s.paired);
+    assert_eq!(s.device_name.as_deref(), Some("Mac (Calm Time)"));
+    assert_eq!(s.mode, "offline", "paired but never synced");
+}
+
+#[test]
+fn unpairing_goes_local_but_keeps_the_address_and_the_waiting_changes() {
+    let mut c = db::open_in_memory().unwrap();
+    store::start_timer(&mut c, TimerInput { description: "Waiting".into(), ..Default::default() }, "mac").unwrap();
+    let waiting = sync::pending_count(&c).unwrap();
+    assert!(waiting > 0);
+    sync::save_pairing(&c, "https://tower:8787", "secret", "dev-1", "Mac (Calm Time)").unwrap();
+    sync::clear_pairing(&c).unwrap();
+    let s = sync::status(&c, false).unwrap();
+    assert_eq!((s.mode.as_str(), s.paired, s.device_name.as_deref()), ("local", false, None));
+    assert_eq!(s.server_url.as_deref(), Some("https://tower:8787"));
+    assert_eq!(sync::config(&c).unwrap(), None);
+    assert_eq!(sync::pending_count(&c).unwrap(), waiting);
 }

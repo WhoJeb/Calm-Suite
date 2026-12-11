@@ -98,7 +98,7 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/v1/devices         
 curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/v1/devices/<its own id>/revoke   # unpair this device
 ```
 
-For clients that can't pair themselves (Ada, a script, or the Calm Time Mac app until it gets a pairing screen), make a token on the server machine:
+For clients that can't pair themselves (Ada or a script), make a token on the server machine:
 
 ```sh
 uv run calm-admin add-device --name ada            # platform defaults to "other"

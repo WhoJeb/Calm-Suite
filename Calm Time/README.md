@@ -5,28 +5,15 @@ Mac app. Android and the automatic activity tracker are not built yet (build-pla
 
 ## Try it in 3 steps
 
-1. **Start the server** (the same one Calm Calendar uses; leave it running). If it's already
-   running from before the merge, stop it with Ctrl-C and start it again so it has Calm Time:
+1. **The server** is calm-server on Tower (the same one Calm Calendar uses):
+   `https://unraid-server.tailfc0f2a.ts.net:8787`, reachable over Tailscale.
 
-   ```bash
-   cd calm-server && scripts/run-local.sh
-   ```
+2. **Open the Mac app** from Applications (or run it from source with live reload:
+   `cd "Calm Time/mac" && npm run tauri dev`).
 
-   First time only, make the Mac app a token (printed once, copy it):
-
-   ```bash
-   cd calm-server && uv run calm-admin add-device --name "Calm Time Mac" --platform mac
-   ```
-
-2. **Open the Mac app** (a debug build is already made):
-
-   ```bash
-   open "Calm Time/mac/src-tauri/target/debug/bundle/macos/Calm Time.app"
-   ```
-
-   Or run it from source with live reload: `cd "Calm Time/mac" && npm run tauri dev`.
-
-3. **Connect them:** in the app, Settings → Sync: server `http://127.0.0.1:8787`, the token from step 1, Save.
+3. **Pair them:** in the app, Settings → Sync: the server address and the server's pairing code
+   (the same code Calm Calendar uses; on Tower it is `CALM_PAIRING_CODE` in
+   `/mnt/user/appdata/calm/.env`), then **Pair this Mac**.
    Without this the app works fully on its own ("Local only").
 
 ## Things to try

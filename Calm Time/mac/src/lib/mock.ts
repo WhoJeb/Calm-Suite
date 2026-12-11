@@ -146,7 +146,7 @@ function patch<T extends object>(row: T | undefined, changes: Record<string, unk
   return row;
 }
 
-const status = (): SyncStatus => ({ mode: "local", last_synced_at: null, pending: 0, error: null, rejected: null, server_url: null, has_token: false });
+const status = (): SyncStatus => ({ mode: "local", last_synced_at: null, pending: 0, error: null, rejected: null, server_url: null, paired: false, device_name: null });
 
 type Args = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -284,8 +284,10 @@ export async function handle<T>(cmd: string, a: Args): Promise<T> {
       return r(patch(settings, a.changes, "settings"));
     case "sync_status":
     case "sync_now":
-    case "set_server":
+    case "pair_device":
       return r(status());
+    case "unpair_device":
+      return r([status(), null]);
     case "get_pending_away":
       return r(null);
     case "resolve_away":

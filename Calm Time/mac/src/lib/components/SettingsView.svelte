@@ -1,9 +1,9 @@
 <!--
-  Settings: the sync server (address, token, Sync now, status) and the
-  synced preferences (rate, goals, idle, reminders, rounding).
+  Settings: sync with the Calm server (pair with the server's pairing code,
+  like Calm Calendar; then status, Sync now, Unpair) and the synced
+  preferences (rate, goals, idle, reminders, rounding).
 
-  The token is never shown back: Rust only tells the UI whether one is saved.
-  Leave the token field empty to keep the saved one.
+  The token the server hands back at pairing stays in Rust; the UI never sees it.
 -->
 <script lang="ts">
   import * as api from "$lib/api";
@@ -13,22 +13,38 @@
   import { errorText } from "$lib/errorText";
 
   let url = $state(app.sync?.server_url ?? "");
-  let token = $state("");
+  let code = $state("");
+  let busy = $state(false);
   let syncNote = $state("");
   let error = $state("");
   let saved = $state("");
 
   const s = $derived(app.settings);
 
-  async function connect() {
-    syncNote = "Connecting…";
+  async function pair() {
+    busy = true;
+    syncNote = "Pairing…";
     try {
-      app.sync = await api.setServer(url.trim(), token.trim() ? token.trim() : null);
-      token = "";
+      app.sync = await api.pairDevice(url.trim(), code.trim());
+      code = "";
       syncNote = "";
       await app.loadAll();
     } catch (e) {
       syncNote = errorText(e);
+    } finally {
+      busy = false;
+    }
+  }
+  async function unpair() {
+    busy = true;
+    try {
+      const [status, note] = await api.unpairDevice();
+      app.sync = status;
+      syncNote = note ?? "";
+    } catch (e) {
+      syncNote = errorText(e);
+    } finally {
+      busy = false;
     }
   }
   async function syncNow() {
@@ -70,19 +86,28 @@
 
   <section>
     <h2>Sync</h2>
-    <p class="small secondary">
-      Calm Time works fully on this Mac. To share entries with your phone and Ada, point it at your Calm server
-      (e.g. <span class="num">http://tower:8787</span> over Tailscale) with a device token.
-    </p>
-    <label><span class="caption">Server address (empty = local only)</span><input type="url" bind:value={url} placeholder="http://tower:8787" /></label>
-    <label>
-      <span class="caption">Device token {app.sync?.has_token ? "(one is saved — leave empty to keep it)" : ""}</span>
-      <input type="password" bind:value={token} autocomplete="off" placeholder={app.sync?.has_token ? "••••••••" : "paste the token"} />
-    </label>
-    <div class="buttons">
-      <button class="button" onclick={connect}>Save</button>
-      <button class="action" onclick={syncNow} disabled={!app.sync?.server_url}>Sync now</button>
-    </div>
+    {#if !app.sync?.paired}
+      <p class="small secondary">
+        Calm Time works fully on this Mac. Pair it with your Calm server to share entries with your phone and Ada.
+        The pairing code is in the server's settings (the same one Calm Calendar uses).
+      </p>
+      <form class="pair" onsubmit={(e) => { e.preventDefault(); pair(); }}>
+        <label><span class="caption">Server address</span><input type="url" bind:value={url} placeholder="https://tower:8787" spellcheck="false" autocomplete="off" /></label>
+        <label><span class="caption">Pairing code</span><input type="text" bind:value={code} spellcheck="false" autocomplete="off" /></label>
+        <div class="buttons">
+          <button class="button" type="submit" disabled={busy || !url.trim() || !code.trim()}>{busy ? "Pairing…" : "Pair this Mac"}</button>
+        </div>
+      </form>
+    {:else}
+      <dl>
+        <dt class="caption">Server</dt><dd class="num">{app.sync.server_url}</dd>
+        <dt class="caption">This Mac</dt><dd>{app.sync.device_name ?? "—"}</dd>
+      </dl>
+      <div class="buttons">
+        <button class="button" onclick={syncNow} disabled={busy || app.sync.mode === "syncing"}>Sync now</button>
+        <button class="action" onclick={unpair} disabled={busy}>Unpair</button>
+      </div>
+    {/if}
     {#if app.sync}
       <p class="small">
         {syncText(app.sync)}{#if app.sync.error}<span class="secondary">{" "}— {app.sync.error}</span>{/if}
@@ -160,6 +185,21 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-3) var(--space-5);
+  }
+  .pair {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    align-items: baseline;
+  }
+  dd {
+    margin: 0;
   }
   .buttons {
     display: flex;

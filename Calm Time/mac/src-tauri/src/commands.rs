@@ -242,19 +242,19 @@ pub async fn sync_now(app: AppHandle) -> AppResult<SyncStatus> {
     Ok(background::run_sync(&app).await)
 }
 
-/// Save the server address and token ("" = local only), then sync.
-/// A `None` token keeps the saved one (the UI never sees it).
+/// Pair this Mac with the server using its pairing code, then sync.
 #[tauri::command]
-pub async fn set_server(app: AppHandle, state: State<'_, AppState>, server_url: String, token: Option<String>) -> AppResult<SyncStatus> {
-    with_db(state, move |c| {
-        let token = match token {
-            Some(t) => t,
-            None => crate::db::get_local(c, "token")?.unwrap_or_default(),
-        };
-        sync::set_config(c, &server_url, &token)
-    })
-    .await?;
+pub async fn pair_device(app: AppHandle, state: State<'_, AppState>, server_url: String, pairing_code: String) -> AppResult<SyncStatus> {
+    sync::pair(&state.db, &sync::http_client(), &server_url, &pairing_code).await?;
     Ok(background::run_sync(&app).await)
+}
+
+/// Unpair this Mac (revoking its token on the server when it can). Returns
+/// the new status and, if the server couldn't be told, a note saying so.
+#[tauri::command]
+pub async fn unpair_device(app: AppHandle, state: State<'_, AppState>) -> AppResult<(SyncStatus, Option<String>)> {
+    let note = sync::unpair(&state.db, &sync::http_client()).await?;
+    Ok((background::run_sync(&app).await, note))
 }
 
 // ---- idle ------------------------------------------------------------------

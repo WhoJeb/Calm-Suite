@@ -113,8 +113,10 @@ export const getSettings = () => call<Settings>("get_settings");
 export const updateSettings = (changes: Changes) => call<Settings>("update_settings", { changes });
 export const syncStatus = () => call<SyncStatus>("sync_status");
 export const syncNow = () => call<SyncStatus>("sync_now");
-/** Save the server address and token. `token: null` keeps the saved one. */
-export const setServer = (serverUrl: string, token: string | null) => call<SyncStatus>("set_server", { serverUrl, token });
+/** Pair with the server using its pairing code (the same code Calm Calendar uses). */
+export const pairDevice = (serverUrl: string, pairingCode: string) => call<SyncStatus>("pair_device", { serverUrl, pairingCode });
+/** Unpair; the note says when the server couldn't be told. */
+export const unpairDevice = () => call<[SyncStatus, string | null]>("unpair_device");
 
 // ---- idle ----
 export const getPendingAway = () => call<Away | null>("get_pending_away");

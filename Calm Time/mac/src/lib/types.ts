@@ -121,7 +121,10 @@ export interface SyncStatus {
   error: string | null;
   rejected: string | null;
   server_url: string | null;
-  has_token: boolean;
+  /** Paired with the server (the token never reaches the UI). */
+  paired: boolean;
+  /** The name this Mac is paired under. */
+  device_name: string | null;
 }
 
 /** A stretch away from the Mac while a timer ran (from Rust's idle watcher). */

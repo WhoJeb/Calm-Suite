@@ -103,7 +103,8 @@ pub async fn run_sync(app: &AppHandle) -> SyncStatus {
         error: Some("couldn't read the sync state".into()),
         rejected: None,
         server_url: None,
-        has_token: false,
+        paired: false,
+        device_name: None,
     });
     let _ = app.emit("sync-status", status.clone());
     status
