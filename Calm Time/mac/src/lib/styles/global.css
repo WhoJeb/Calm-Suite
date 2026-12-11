@@ -1,0 +1,195 @@
+/*
+  Base styles for the Paper skin. Colours and sizes come from tokens.css
+  (generated from design/tokens.json). House rules: no shadows, no gradients,
+  no cards; hairlines for structure; selection is inverted ink.
+*/
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--color-background);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-body);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-family-display);
+  font-weight: var(--font-weight-regular);
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Buttons are plain text by default; components add rules where needed. */
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 0;
+}
+button:disabled {
+  cursor: default;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="date"],
+input[type="time"],
+select,
+textarea {
+  background: transparent;
+  border: none;
+  border-bottom: var(--size-hairline) solid var(--color-hairline);
+  border-radius: 0;
+  padding: var(--space-1) 0;
+  outline: none;
+  width: 100%;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-bottom-color: var(--color-ink);
+}
+input[type="checkbox"] {
+  accent-color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 1px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-ink);
+  color: var(--color-background);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Calm Time additions ---------------------------------------------- */
+
+/* Numbers that line up in columns (durations, money): Literata's tabular figures. */
+.num {
+  font-family: var(--font-family-display);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="number"],
+input[type="password"],
+input[type="url"],
+input[type="search"] {
+  background: transparent;
+  border: none;
+  border-bottom: var(--size-hairline) solid var(--color-hairline);
+  border-radius: 0;
+  padding: var(--space-1) 0;
+  outline: none;
+  width: 100%;
+}
+input[type="color"] {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: var(--size-hairline) solid var(--color-hairline);
+  background: none;
+}
+input[type="radio"] {
+  accent-color: var(--color-ink);
+}
+
+/* A text button with a hairline underline on hover: the house style for actions. */
+.action {
+  color: var(--color-ink);
+  font-size: var(--font-size-small);
+  padding: 2px 0;
+  border-bottom: var(--size-hairline) solid transparent;
+}
+.action:hover {
+  border-bottom-color: var(--color-ink);
+}
+.action.quiet {
+  color: var(--color-ink-secondary);
+}
+/* A bordered button for the one main action on a panel. */
+.button {
+  border: var(--size-hairline) solid var(--color-ink);
+  padding: 3px var(--space-3);
+  font-size: var(--font-size-small);
+}
+.button:hover,
+.button.on {
+  background: var(--color-ink);
+  color: var(--color-background);
+}
+
+.secondary {
+  color: var(--color-ink-secondary);
+}
+.small {
+  font-size: var(--font-size-small);
+}
+.caption {
+  font-size: var(--font-size-caption);
+  color: var(--color-ink-secondary);
+}
+/* The ONLY uses of the accent colour: the running dot and "today". */
+.accent {
+  color: var(--color-accent);
+}
+
+/* Glyph in ink on a faint wash of the project colour: shape identifies, colour only hints. */
+.glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  line-height: 1;
+  background: color-mix(in srgb, var(--c, transparent) var(--tint-strength), transparent);
+}
+
+/* Section labels like "THIS WEEK". */
+.label {
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-secondary);
+}
+
+/* Inverted selection, everywhere a row can be selected. */
+.selected,
+.selected * {
+  background: var(--color-ink);
+  color: var(--color-background) !important;
+}
+
+kbd {
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-caption);
+  color: var(--color-ink-secondary);
+}

@@ -1,0 +1,125 @@
+{
+  "$description": "Calm Time rule cases (spec §3). The server (pytest) and the Mac app (cargo test) both load this file and must produce exactly these results. Add cases; never change a case that passes on both sides without changing both implementations. Ids are fixed so the R1 tie-break (sort by start_at, then id) is deterministic.",
+  "running_conflict": [
+    {
+      "name": "Both offline: Mac started 09:00, phone 09:30; Mac syncs first",
+      "existing": [],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "mac" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T09:30:00Z", "stop_at": null, "device_id": "phone" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": "2026-12-11T09:30:00Z", "stopped_by": "conflict" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": null, "stopped_by": null }
+      ]
+    },
+    {
+      "name": "Both offline: same timers, phone syncs first",
+      "existing": [],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T09:30:00Z", "stop_at": null, "device_id": "phone" },
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "mac" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": "2026-12-11T09:30:00Z", "stopped_by": "conflict" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": null, "stopped_by": null }
+      ]
+    },
+    {
+      "name": "Three running timers arriving out of order chain end to end",
+      "existing": [],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000c", "start_at": "2026-12-11T10:00:00Z", "stop_at": null, "device_id": "ada" },
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "mac" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T09:30:00Z", "stop_at": null, "device_id": "phone" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": "2026-12-11T09:30:00Z", "stopped_by": "conflict" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": "2026-12-11T10:00:00Z", "stopped_by": "conflict" },
+        { "id": "00000000-0000-0000-0000-00000000000c", "stop_at": null, "stopped_by": null }
+      ]
+    },
+    {
+      "name": "Equal start times: the lower id is stopped (zero length), the higher keeps running",
+      "existing": [],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "phone" },
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "mac" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": "2026-12-11T09:00:00Z", "stopped_by": "conflict" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": null, "stopped_by": null }
+      ]
+    },
+    {
+      "name": "A stopped entry is never touched",
+      "existing": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T08:00:00Z", "stop_at": "2026-12-11T09:00:00Z", "device_id": "mac" }
+      ],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T08:30:00Z", "stop_at": null, "device_id": "phone" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": "2026-12-11T09:00:00Z", "stopped_by": null },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": null, "stopped_by": null }
+      ]
+    },
+    {
+      "name": "A deleted running entry is ignored",
+      "existing": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "mac", "deleted_at": "2026-12-11T09:05:00Z" }
+      ],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T09:30:00Z", "stop_at": null, "device_id": "phone" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": null, "stopped_by": null },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": null, "stopped_by": null }
+      ]
+    },
+    {
+      "name": "A late-arriving timer that started earlier is the one stopped",
+      "existing": [
+        { "id": "00000000-0000-0000-0000-00000000000b", "start_at": "2026-12-11T10:00:00Z", "stop_at": null, "device_id": "mac" }
+      ],
+      "arrivals": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "start_at": "2026-12-11T09:00:00Z", "stop_at": null, "device_id": "phone" }
+      ],
+      "expect": [
+        { "id": "00000000-0000-0000-0000-00000000000a", "stop_at": "2026-12-11T10:00:00Z", "stopped_by": "conflict" },
+        { "id": "00000000-0000-0000-0000-00000000000b", "stop_at": null, "stopped_by": null }
+      ]
+    }
+  ],
+  "rate": [
+    { "name": "Task rate wins", "default_rate_cents": 10000, "client": { "rate_cents": 12000 }, "project": { "fee_type": "hourly", "rate_cents": 15000 }, "task": { "rate_cents": 20000 }, "expect_rate_cents": 20000 },
+    { "name": "Project rate when the task has none", "default_rate_cents": 10000, "client": { "rate_cents": 12000 }, "project": { "fee_type": "hourly", "rate_cents": 15000 }, "task": { "rate_cents": null }, "expect_rate_cents": 15000 },
+    { "name": "Client rate when project and task have none", "default_rate_cents": 10000, "client": { "rate_cents": 12000 }, "project": { "fee_type": "hourly", "rate_cents": null }, "task": null, "expect_rate_cents": 12000 },
+    { "name": "Default rate when nothing else is set", "default_rate_cents": 10000, "client": null, "project": { "fee_type": "hourly", "rate_cents": null }, "task": null, "expect_rate_cents": 10000 },
+    { "name": "No project at all uses the default", "default_rate_cents": 10000, "client": null, "project": null, "task": null, "expect_rate_cents": 10000 },
+    { "name": "Fixed-fee project: no per-entry rate", "default_rate_cents": 10000, "client": { "rate_cents": 12000 }, "project": { "fee_type": "fixed", "rate_cents": 15000 }, "task": { "rate_cents": 20000 }, "expect_rate_cents": null }
+  ],
+  "earnings": [
+    { "name": "1h30 at A$100/h", "duration_seconds": 5400, "billable": true, "rate_cents": 10000, "expect_cents": 15000 },
+    { "name": "Not billable earns nothing", "duration_seconds": 5400, "billable": false, "rate_cents": 10000, "expect_cents": 0 },
+    { "name": "20 minutes rounds to the nearest cent", "duration_seconds": 1200, "billable": true, "rate_cents": 10000, "expect_cents": 3333 },
+    { "name": "Half a cent rounds up", "duration_seconds": 18, "billable": true, "rate_cents": 100, "expect_cents": 1 },
+    { "name": "No rate earns nothing", "duration_seconds": 3600, "billable": true, "rate_cents": null, "expect_cents": 0 }
+  ],
+  "day": [
+    { "name": "Late UTC evening is the next day in Sydney", "start_at": "2026-12-10T23:30:00Z", "timezone": "Australia/Sydney", "expect_day": "2026-12-11" },
+    { "name": "Same instant is still the 10th in Los Angeles", "start_at": "2026-12-10T23:30:00Z", "timezone": "America/Los_Angeles", "expect_day": "2026-12-10" },
+    { "name": "And the 10th in London", "start_at": "2026-12-10T23:30:00Z", "timezone": "Europe/London", "expect_day": "2026-12-10" },
+    { "name": "Tokyo morning", "start_at": "2026-12-10T22:00:00Z", "timezone": "Asia/Tokyo", "expect_day": "2026-12-11" }
+  ],
+  "week_start": [
+    { "name": "Sunday belongs to the week starting the Monday before", "date": "2026-12-13", "week_start": 1, "expect": "2026-12-07" },
+    { "name": "Monday starts its own week", "date": "2026-12-07", "week_start": 1, "expect": "2026-12-07" },
+    { "name": "Friday", "date": "2026-12-11", "week_start": 1, "expect": "2026-12-07" }
+  ],
+  "rounding": [
+    { "name": "Off: plain sum", "durations_seconds": [420, 480, 1350], "rounding_minutes": 0, "expect_total_seconds": 2250 },
+    { "name": "Nearest 15 min per entry, half up", "durations_seconds": [420, 480, 1350], "rounding_minutes": 15, "expect_total_seconds": 2700 },
+    { "name": "Nearest 5 min", "durations_seconds": [149, 150, 3599], "rounding_minutes": 5, "expect_total_seconds": 3900 }
+  ]
+}

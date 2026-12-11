@@ -1,0 +1,60 @@
+[package]
+name = "calm-calendar"
+version = "0.1.0"
+description = "Calm Calendar - Mac desktop app"
+authors = ["Project Calm"]
+edition = "2024"
+
+[lib]
+# The `_lib` suffix keeps the library name distinct from the binary name.
+name = "calm_calendar_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+# macOS notifications for reminders, and native open/save dialogs (used from Rust).
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Local database: SQLite compiled into the app ("bundled"), no system lib needed.
+rusqlite = { version = "0.44", features = ["bundled"] }
+# Recurrence rules (RFC 5545 RRULE expansion).
+rrule = "0.14"
+# Dates, times and IANA time zones.
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+uuid = { version = "1", features = ["v4"] }
+thiserror = "2"
+# Reads the Mac's own time-zone setting (local only, no network) for seeding.
+iana-time-zone = "0.1"
+# Sync with calm-server: HTTP (rustls, no OpenSSL), async runtime pieces,
+# streaming the server's Server-Sent Events, and the Mac's name for pairing.
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "stream", "rustls"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
+futures-util = "0.3"
+gethostname = "1"
+
+# macOS: reminder notifications through UNUserNotificationCenter, so a click
+# can open its event (see src/mac_notify.rs). Already in the tree via Tauri.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-user-notifications = "0.3"
+block2 = "0.6"
+
+[dev-dependencies]
+# A small fake calm-server for the sync tests.
+axum = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["json", "query"] }
+tokio = { version = "1", features = ["sync", "time", "rt", "rt-multi-thread", "macros", "net"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

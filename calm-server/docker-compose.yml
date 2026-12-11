@@ -1,0 +1,52 @@
+# UNTESTED and NOT USED on Tower: Unraid has no `docker compose`, so Tower runs
+# deploy/tower.sh instead (same containers). Kept for a machine that has compose.
+# Usage on Tower:
+#   cp .env.example .env   # set CALM_PAIRING_CODE, POSTGRES_PASSWORD, CALM_DATA_PATH
+#   docker compose up -d --build
+#   tailscale serve --bg --https=443 http://127.0.0.1:8787
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CALM_PAIRING_CODE: ${CALM_PAIRING_CODE:?set CALM_PAIRING_CODE in .env}
+      CALM_DATABASE_URL: postgresql+psycopg://calm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/calm
+    ports:
+      # Host loopback only; tailscale serve publishes it to the tailnet over HTTPS.
+      - "127.0.0.1:8787:8787"
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: calm
+      POSTGRES_DB: calm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - ${CALM_DATA_PATH:-/mnt/user/appdata/calm}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calm -d calm"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: calm
+      PGDATABASE: calm
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: "14"
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ${CALM_BACKUP_PATH:-/mnt/user/backups/calm}:/backups
+      - ./deploy/backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]

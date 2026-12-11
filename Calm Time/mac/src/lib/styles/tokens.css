@@ -1,0 +1,45 @@
+/* GENERATED from design/tokens.json by scripts/build-tokens.mjs. Do not edit by hand. */
+:root {
+  --color-background: #EFE9DF;
+  --color-band: #E5DDD0;
+  --color-ink: #1A1A1A;
+  --color-ink-secondary: #5E584D;
+  --color-hairline: #D3C9B6;
+  --color-accent: #C2410C;
+  --font-family-display: 'Literata', Georgia, serif;
+  --font-family-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-size-body: 17px;
+  --font-size-line: 15px;
+  --font-size-small: 14px;
+  --font-size-caption: 13px;
+  --font-size-date: 18px;
+  --font-size-section: 20px;
+  --font-size-title: 32px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --size-sidebar: 240px;
+  --size-editor: 380px;
+  --size-hairline: 1px;
+  --size-rule: 1px;
+  --tint-strength: 15%;
+  color-scheme: light dark;
+}
+
+/* Warm Night: follows the system's dark mode setting. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #1B1916;
+    --color-band: #23201C;
+    --color-ink: #E6DFD0;
+    --color-ink-secondary: #A39B8B;
+    --color-hairline: #3A362F;
+    --color-accent: #E0A458;
+  }
+}

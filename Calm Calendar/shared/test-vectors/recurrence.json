@@ -1,0 +1,219 @@
+{
+  "format_version": 2,
+  "notes": [
+    "Shared recurrence test vectors for Calm Calendar (Mac, server, Android). Every implementation must produce exactly `expected` (and the optional expected_* lists) for each case.",
+    "event.start/end: timed events use local wall-clock 'YYYY-MM-DDTHH:MM:SS' in event.timezone (IANA). All-day events use 'YYYY-MM-DD', end exclusive, timezone null. event.title is optional (default 'Event').",
+    "event.rrule: RFC 5545 RRULE value without the 'RRULE:' prefix, or null. A floating UNTIL (no 'Z') is read in the event's zone; a date-only UNTIL includes that whole day; a UTC UNTIL is converted to the event's wall-clock.",
+    "Rules are expanded in WALL-CLOCK time; each generated wall-clock start is then resolved in the event's zone.",
+    "DST policy: a wall-clock time inside a spring-forward gap is read with the UTC offset in force before the gap (01:30 Europe/London on the change day shows as 02:30+01:00); a time inside a fall-back overlap takes the EARLIER instant. If an occurrence STARTS in a gap, its end is the shifted start plus the wall-clock duration (01:30-02:00 shows 02:30-03:00).",
+    "Recurrence id = the occurrence's NOMINAL start (the generated wall-clock value, same format as event.start), even when the shown time was shifted by a gap. Exdates and overrides are matched by it.",
+    "Durations are wall-clock: occurrence end = occurrence start (wall-clock) + (event.end - event.start) as wall-clock, then resolved in the zone. A one-off event therefore ends exactly at its stored end.",
+    "event.exdates: recurrence ids to skip, same format as event.start.",
+    "overrides (optional): edited single occurrences, storing only changed fields; absent fields are inherited from the event. recurrence_id = nominal original start; start/end (optional) = new times (end defaults to start + event duration); title (optional); all_day/timezone (optional); cancelled (default false) removes it; detached (default false) draws it even if the rule does not generate its recurrence_id. A non-detached override whose recurrence_id the rule does not generate is an orphan and is NOT drawn.",
+    "range.from/to: half-open window [from, to) as wall-clock in range.timezone if given, otherwise in event.timezone (UTC for all-day). A date means midnight. An occurrence is included if it overlaps the window.",
+    "expected: occurrence starts sorted ascending. Timed: RFC 3339 with the UTC offset in effect in the occurrence's zone. All-day: 'YYYY-MM-DD'.",
+    "expected_ends (optional): the matching ends, same format. expected_ids (optional): the matching recurrence ids (null for a one-off). expected_titles (optional): the matching effective titles."
+  ],
+  "cases": [
+    {
+      "name": "daily",
+      "event": {"start": "2027-01-04T08:00:00", "end": "2027-01-04T08:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY", "exdates": []},
+      "range": {"from": "2027-01-04", "to": "2027-01-08"},
+      "expected": ["2027-01-04T08:00:00+00:00", "2027-01-05T08:00:00+00:00", "2027-01-06T08:00:00+00:00", "2027-01-07T08:00:00+00:00"]
+    },
+    {
+      "name": "weekly on Mon, Wed and Fri",
+      "event": {"start": "2027-01-04T18:00:00", "end": "2027-01-04T19:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR", "exdates": []},
+      "range": {"from": "2027-01-04", "to": "2027-01-18"},
+      "expected": ["2027-01-04T18:00:00+00:00", "2027-01-06T18:00:00+00:00", "2027-01-08T18:00:00+00:00", "2027-01-11T18:00:00+00:00", "2027-01-13T18:00:00+00:00", "2027-01-15T18:00:00+00:00"]
+    },
+    {
+      "name": "weekly every other week (INTERVAL=2)",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;INTERVAL=2", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-02-01"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-18T10:00:00+00:00"]
+    },
+    {
+      "name": "monthly by date (15th)",
+      "event": {"start": "2027-01-15T12:00:00", "end": "2027-01-15T13:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-05-01"},
+      "expected": ["2027-01-15T12:00:00+00:00", "2027-02-15T12:00:00+00:00", "2027-03-15T12:00:00+00:00", "2027-04-15T12:00:00+01:00"]
+    },
+    {
+      "name": "monthly on the 31st skips shorter months",
+      "event": {"start": "2027-01-31T09:00:00", "end": "2027-01-31T10:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-05-01"},
+      "expected": ["2027-01-31T09:00:00+00:00", "2027-03-31T09:00:00+01:00"]
+    },
+    {
+      "name": "monthly on the 2nd Tuesday",
+      "event": {"start": "2027-01-12T19:00:00", "end": "2027-01-12T21:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY;BYDAY=2TU", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-05-01"},
+      "expected": ["2027-01-12T19:00:00+00:00", "2027-02-09T19:00:00+00:00", "2027-03-09T19:00:00+00:00", "2027-04-13T19:00:00+01:00"]
+    },
+    {
+      "name": "monthly on the last Friday",
+      "event": {"start": "2027-01-29T17:00:00", "end": "2027-01-29T18:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY;BYDAY=-1FR", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-05-01"},
+      "expected": ["2027-01-29T17:00:00+00:00", "2027-02-26T17:00:00+00:00", "2027-03-26T17:00:00+00:00", "2027-04-30T17:00:00+01:00"]
+    },
+    {
+      "name": "yearly (New York)",
+      "event": {"start": "2027-02-10T09:00:00", "end": "2027-02-10T10:00:00", "timezone": "America/New_York", "all_day": false, "rrule": "FREQ=YEARLY", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2030-01-01"},
+      "expected": ["2027-02-10T09:00:00-05:00", "2028-02-10T09:00:00-05:00", "2029-02-10T09:00:00-05:00"]
+    },
+    {
+      "name": "COUNT limits the series",
+      "event": {"start": "2027-01-04T07:00:00", "end": "2027-01-04T07:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY;COUNT=3", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-02-01"},
+      "expected": ["2027-01-04T07:00:00+00:00", "2027-01-05T07:00:00+00:00", "2027-01-06T07:00:00+00:00"]
+    },
+    {
+      "name": "UNTIL in UTC (inclusive)",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;UNTIL=20270125T235959Z", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-03-01"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-11T10:00:00+00:00", "2027-01-18T10:00:00+00:00", "2027-01-25T10:00:00+00:00"]
+    },
+    {
+      "name": "UNTIL as a floating date includes that whole day",
+      "event": {"start": "2027-01-04T20:00:00", "end": "2027-01-04T21:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY;UNTIL=20270107", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2027-02-01"},
+      "expected": ["2027-01-04T20:00:00+00:00", "2027-01-05T20:00:00+00:00", "2027-01-06T20:00:00+00:00", "2027-01-07T20:00:00+00:00"]
+    },
+    {
+      "name": "exdate removes one occurrence",
+      "event": {"start": "2027-01-06T12:00:00", "end": "2027-01-06T13:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-13T12:00:00"]},
+      "range": {"from": "2027-01-01", "to": "2027-02-01"},
+      "expected": ["2027-01-06T12:00:00+00:00", "2027-01-20T12:00:00+00:00", "2027-01-27T12:00:00+00:00"]
+    },
+    {
+      "name": "weekly across the spring DST change keeps local time (Europe/London)",
+      "event": {"start": "2027-03-15T09:00:00", "end": "2027-03-15T09:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "range": {"from": "2027-03-15", "to": "2027-04-06"},
+      "expected": ["2027-03-15T09:00:00+00:00", "2027-03-22T09:00:00+00:00", "2027-03-29T09:00:00+01:00", "2027-04-05T09:00:00+01:00"]
+    },
+    {
+      "name": "all-day yearly (birthday)",
+      "event": {"start": "2027-02-14", "end": "2027-02-15", "timezone": null, "all_day": true, "rrule": "FREQ=YEARLY", "exdates": []},
+      "range": {"from": "2027-01-01", "to": "2030-01-01"},
+      "expected": ["2027-02-14", "2028-02-14", "2029-02-14"]
+    },
+    {
+      "name": "all-day yearly on 29 February only occurs in leap years",
+      "event": {"start": "2028-02-29", "end": "2028-03-01", "timezone": null, "all_day": true, "rrule": "FREQ=YEARLY", "exdates": []},
+      "range": {"from": "2028-01-01", "to": "2033-01-01"},
+      "expected": ["2028-02-29", "2032-02-29"]
+    },
+    {
+      "name": "multi-day all-day event overlapping the start of the range",
+      "event": {"start": "2027-01-30", "end": "2027-02-02", "timezone": null, "all_day": true, "rrule": null, "exdates": []},
+      "range": {"from": "2027-02-01", "to": "2027-03-01"},
+      "expected": ["2027-01-30"]
+    },
+    {
+      "name": "overnight occurrence still running at the start of the range",
+      "event": {"start": "2027-01-04T23:00:00", "end": "2027-01-05T01:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY", "exdates": []},
+      "range": {"from": "2027-01-06", "to": "2027-01-07"},
+      "expected": ["2027-01-05T23:00:00+00:00", "2027-01-06T23:00:00+00:00"]
+    },
+    {
+      "name": "edited single occurrence moved to another day",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-11T10:00:00", "start": "2027-01-12T15:00:00", "end": "2027-01-12T16:00:00"} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-25"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-12T15:00:00+00:00", "2027-01-18T10:00:00+00:00"]
+    },
+    {
+      "name": "cancelled single occurrence",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-11T10:00:00", "cancelled": true} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-25"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-18T10:00:00+00:00"]
+    },
+    {
+      "name": "viewer in another zone: range read in range.timezone",
+      "event": {"start": "2027-01-04T23:30:00", "end": "2027-01-05T00:30:00", "timezone": "Europe/London", "all_day": false, "rrule": null, "exdates": []},
+      "range": {"from": "2027-01-04", "to": "2027-01-05", "timezone": "America/New_York"},
+      "expected": ["2027-01-04T23:30:00+00:00"]
+    },
+    {
+      "name": "one-off overnight across the spring DST change ends at its stored wall-clock end",
+      "event": {"start": "2027-03-27T22:00:00", "end": "2027-03-28T06:00:00", "timezone": "Europe/London", "all_day": false, "rrule": null, "exdates": []},
+      "range": {"from": "2027-03-27", "to": "2027-03-29"},
+      "expected": ["2027-03-27T22:00:00+00:00"],
+      "expected_ends": ["2027-03-28T06:00:00+01:00"],
+      "expected_ids": [null]
+    },
+    {
+      "name": "daily overnight occurrences keep their wall-clock end across DST",
+      "event": {"start": "2027-03-26T22:00:00", "end": "2027-03-27T06:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY;COUNT=3", "exdates": []},
+      "range": {"from": "2027-03-26", "to": "2027-03-30"},
+      "expected": ["2027-03-26T22:00:00+00:00", "2027-03-27T22:00:00+00:00", "2027-03-28T22:00:00+01:00"],
+      "expected_ends": ["2027-03-27T06:00:00+00:00", "2027-03-28T06:00:00+01:00", "2027-03-29T06:00:00+01:00"]
+    },
+    {
+      "name": "spring-forward gap: shown at the shifted time, recurrence id stays nominal",
+      "event": {"start": "2027-03-27T01:30:00", "end": "2027-03-27T02:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY", "exdates": []},
+      "range": {"from": "2027-03-27", "to": "2027-03-30"},
+      "expected": ["2027-03-27T01:30:00+00:00", "2027-03-28T02:30:00+01:00", "2027-03-29T01:30:00+01:00"],
+      "expected_ends": ["2027-03-27T02:00:00+00:00", "2027-03-28T03:00:00+01:00", "2027-03-29T02:00:00+01:00"],
+      "expected_ids": ["2027-03-27T01:30:00", "2027-03-28T01:30:00", "2027-03-29T01:30:00"]
+    },
+    {
+      "name": "spring-forward gap occurrence is skipped by its nominal id",
+      "event": {"start": "2027-03-27T01:30:00", "end": "2027-03-27T02:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY", "exdates": ["2027-03-28T01:30:00"]},
+      "range": {"from": "2027-03-27", "to": "2027-03-30"},
+      "expected": ["2027-03-27T01:30:00+00:00", "2027-03-29T01:30:00+01:00"]
+    },
+    {
+      "name": "fall-back overlap: the earlier instant",
+      "event": {"start": "2027-10-30T01:30:00", "end": "2027-10-30T02:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY", "exdates": []},
+      "range": {"from": "2027-10-30", "to": "2027-11-02"},
+      "expected": ["2027-10-30T01:30:00+01:00", "2027-10-31T01:30:00+01:00", "2027-11-01T01:30:00+00:00"],
+      "expected_ends": ["2027-10-30T02:00:00+01:00", "2027-10-31T02:00:00+00:00", "2027-11-01T02:00:00+00:00"],
+      "expected_ids": ["2027-10-30T01:30:00", "2027-10-31T01:30:00", "2027-11-01T01:30:00"]
+    },
+    {
+      "name": "override that changes only the title inherits the times",
+      "event": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:15:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-11T10:00:00", "title": "Standup (room 4)"} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-25"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-11T10:00:00+00:00", "2027-01-18T10:00:00+00:00"],
+      "expected_ends": ["2027-01-04T10:15:00+00:00", "2027-01-11T10:15:00+00:00", "2027-01-18T10:15:00+00:00"],
+      "expected_titles": ["Standup", "Standup (room 4)", "Standup"]
+    },
+    {
+      "name": "override that changes only the start inherits the title and duration",
+      "event": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:15:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-11T10:00:00", "start": "2027-01-11T11:00:00"} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-25"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-11T11:00:00+00:00", "2027-01-18T10:00:00+00:00"],
+      "expected_ends": ["2027-01-04T10:15:00+00:00", "2027-01-11T11:15:00+00:00", "2027-01-18T10:15:00+00:00"],
+      "expected_ids": ["2027-01-04T10:00:00", "2027-01-11T10:00:00", "2027-01-18T10:00:00"],
+      "expected_titles": ["Standup", "Standup", "Standup"]
+    },
+    {
+      "name": "orphaned override (rule does not generate its id) is not drawn",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-12T10:00:00", "start": "2027-01-12T15:00:00", "end": "2027-01-12T16:00:00"} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-19"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-11T10:00:00+00:00", "2027-01-18T10:00:00+00:00"]
+    },
+    {
+      "name": "detached override is drawn although the rule does not generate its id",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-12T10:00:00", "start": "2027-01-12T15:00:00", "end": "2027-01-12T16:00:00", "detached": true} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-19"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-11T10:00:00+00:00", "2027-01-12T15:00:00+00:00", "2027-01-18T10:00:00+00:00"]
+    },
+    {
+      "name": "override can make one occurrence all-day",
+      "event": {"start": "2027-01-04T10:00:00", "end": "2027-01-04T11:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [ {"recurrence_id": "2027-01-11T10:00:00", "all_day": true, "start": "2027-01-11", "end": "2027-01-12"} ],
+      "range": {"from": "2027-01-04", "to": "2027-01-19"},
+      "expected": ["2027-01-04T10:00:00+00:00", "2027-01-11", "2027-01-18T10:00:00+00:00"],
+      "expected_ids": ["2027-01-04T10:00:00", "2027-01-11T10:00:00", "2027-01-18T10:00:00"]
+    }
+  ]
+}

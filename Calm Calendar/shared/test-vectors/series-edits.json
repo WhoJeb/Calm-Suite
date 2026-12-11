@@ -1,0 +1,192 @@
+{
+  "format_version": 1,
+  "notes": [
+    "Shared series-edit test vectors for Calm Calendar (Mac, server, Android): what editing or deleting an occurrence with scope this / following / all does to the stored rows.",
+    "Time formats, DST policy and recurrence ids are as in recurrence.json.",
+    "series: the stored series before the action (title, description, location, start, end, timezone, all_day, rrule, exdates). overrides: its live overrides, storing only changed fields (absent = inherited).",
+    "action.kind: 'edit' or 'delete'. action.recurrence_id: the occurrence's nominal start, or null for the series itself / a one-off event (then scope must be 'all'). action.scope: 'this' | 'following' | 'all'. action.changes (edit): the fields the user changed, with times in the event's zone as shown for that occurrence; 'rrule' may be null (stop repeating) or a new rule written relative to the occurrence's (new) date. Fields equal to the occurrence's current values are ignored.",
+    "this: an override storing only fields that differ from the series (a field set back to the series value is inherited again; an empty override is removed). this cannot change the rule. delete this: adds an exdate and removes that occurrence's override.",
+    "all: if the occurrence's start moved, the series start, exdates and override recurrence ids move by the same wall-clock amount; BYDAY/BYMONTHDAY/BYMONTH follow a day move (an ordinal BYDAY is recomputed from the new start date: 2nd Tuesday + 1 day = 2nd Wednesday) and UNTIL shifts too. A new rule is anchored at its first occurrence on or after the (moved) series start. Overrides and exdates the resulting rule does not generate are removed. Explicit override times are kept.",
+    "following: the series ends just before the occurrence (COUNT reduced to the occurrences before it, otherwise UNTIL = the occurrence's nominal start minus one second as floating 'YYYYMMDDTHHMMSS', or the previous day 'YYYYMMDD' for all-day). A new series starts at the occurrence with the changes; overrides and exdates from the occurrence on move to it (shifted like 'all'). On the first occurrence, following = all. delete following: the same cut, the later overrides are removed.",
+    "expect.series: the live series after the action, sorted by start. Each lists start, end, rrule, exdates (default []), title, and overrides (default []): recurrence_id plus title/description/start/end (absent = null). New series ids are not compared.",
+    "expect.occurrences: every occurrence overlapping range [from, to) (wall-clock in range.timezone): start as wall-clock in range.timezone, and the effective title. expect.error: instead of a result, the action must fail with this error kind (invalid | not_found) and change nothing."
+  ],
+  "cases": [
+    {
+      "name": "edit this: only the changed field is stored",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "this", "changes": {"title": "Standup", "description": "Bring notes", "start": "2027-01-11T10:00:00", "end": "2027-01-11T10:30:00"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": [], "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "description": "Bring notes"}]}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-01-11T10:00:00", "title": "Standup"}, {"start": "2027-01-18T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "edit this: move one occurrence",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "this", "changes": {"title": "Standup (moved)", "start": "2027-01-12T15:00:00", "end": "2027-01-12T15:30:00"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": [], "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "title": "Standup (moved)", "start": "2027-01-12T15:00:00"}]}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-01-12T15:00:00", "title": "Standup (moved)"}, {"start": "2027-01-18T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "edit this: setting a field back to the series value removes the override",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "title": "Special"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "this", "changes": {"title": "Standup"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-01-11T10:00:00", "title": "Standup"}, {"start": "2027-01-18T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "edit this cannot change the rule",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "this", "changes": {"rrule": "FREQ=DAILY"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"error": "invalid"}
+    },
+    {
+      "name": "edit this rejects an end before the start",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "this", "changes": {"end": "2027-01-11T09:00:00"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"error": "invalid"}
+    },
+    {
+      "name": "edit this on an occurrence the rule does not generate",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-12T10:00:00", "scope": "this", "changes": {"title": "x"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"error": "not_found"}
+    },
+    {
+      "name": "edit all: a title change reaches overridden occurrences that did not change the title",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "description": "Bring notes"}, {"recurrence_id": "2027-01-18T10:00:00", "title": "Retro"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-04T10:00:00", "scope": "all", "changes": {"title": "Daily sync"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Daily sync", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": [], "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "description": "Bring notes"}, {"recurrence_id": "2027-01-18T10:00:00", "title": "Retro"}]}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Daily sync"}, {"start": "2027-01-11T10:00:00", "title": "Daily sync"}, {"start": "2027-01-18T10:00:00", "title": "Retro"}]}
+    },
+    {
+      "name": "edit all: moving the series by a day and an hour shifts BYDAY, exdates and overrides",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;BYDAY=MO,WE", "exdates": ["2027-01-13T10:00:00"]},
+      "overrides": [{"recurrence_id": "2027-01-18T10:00:00", "title": "Retro"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "all", "changes": {"start": "2027-01-12T11:00:00", "end": "2027-01-12T11:30:00"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-05T11:00:00", "end": "2027-01-05T11:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;BYDAY=TU,TH", "exdates": ["2027-01-14T11:00:00"], "overrides": [{"recurrence_id": "2027-01-19T11:00:00", "title": "Retro"}]}], "occurrences": [{"start": "2027-01-05T11:00:00", "title": "Standup"}, {"start": "2027-01-07T11:00:00", "title": "Standup"}, {"start": "2027-01-12T11:00:00", "title": "Standup"}, {"start": "2027-01-19T11:00:00", "title": "Retro"}, {"start": "2027-01-21T11:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "edit all: moving the 2nd Tuesday by a day makes it the 2nd Wednesday",
+      "series": {"title": "Book club", "start": "2027-01-12T19:00:00", "end": "2027-01-12T21:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY;BYDAY=2TU", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-02-09T19:00:00", "scope": "all", "changes": {"start": "2027-02-10T19:00:00", "end": "2027-02-10T21:00:00"}},
+      "range": {"from": "2027-01-01", "to": "2027-05-01", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Book club", "start": "2027-01-13T19:00:00", "end": "2027-01-13T21:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY;BYDAY=2WE", "exdates": []}], "occurrences": [{"start": "2027-01-13T19:00:00", "title": "Book club"}, {"start": "2027-02-10T19:00:00", "title": "Book club"}, {"start": "2027-03-10T19:00:00", "title": "Book club"}, {"start": "2027-04-14T19:00:00", "title": "Book club"}]}
+    },
+    {
+      "name": "edit all: an hour later keeps skipped dates skipped and edited occurrences attached",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-11T10:00:00"]},
+      "overrides": [{"recurrence_id": "2027-01-18T10:00:00", "title": "Retro"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-04T10:00:00", "scope": "all", "changes": {"start": "2027-01-04T11:00:00", "end": "2027-01-04T11:30:00"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T11:00:00", "end": "2027-01-04T11:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-11T11:00:00"], "overrides": [{"recurrence_id": "2027-01-18T11:00:00", "title": "Retro"}]}], "occurrences": [{"start": "2027-01-04T11:00:00", "title": "Standup"}, {"start": "2027-01-18T11:00:00", "title": "Retro"}]}
+    },
+    {
+      "name": "edit all: a rule change removes overrides and exdates the new rule does not generate",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-18T10:00:00"]},
+      "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "title": "Moved"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-04T10:00:00", "scope": "all", "changes": {"rrule": "FREQ=MONTHLY"}},
+      "range": {"from": "2027-01-01", "to": "2027-04-01", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=MONTHLY", "exdates": []}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-02-04T10:00:00", "title": "Standup"}, {"start": "2027-03-04T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "edit all: a new rule picked on a later occurrence is anchored at its first match",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-06T10:00:00", "scope": "all", "changes": {"rrule": "FREQ=WEEKLY"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-06T10:00:00", "end": "2027-01-06T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []}], "occurrences": [{"start": "2027-01-06T10:00:00", "title": "Standup"}, {"start": "2027-01-13T10:00:00", "title": "Standup"}, {"start": "2027-01-20T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "edit following: the series is split and later exceptions move to the new series",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-11T10:00:00", "2027-02-01T10:00:00"]},
+      "overrides": [{"recurrence_id": "2027-01-25T10:00:00", "title": "Demo"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-18T10:00:00", "scope": "following", "changes": {"title": "New standup", "start": "2027-01-18T11:00:00", "end": "2027-01-18T11:30:00"}},
+      "range": {"from": "2027-01-04", "to": "2027-02-08", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;UNTIL=20270118T095959", "exdates": ["2027-01-11T10:00:00"]}, {"title": "New standup", "start": "2027-01-18T11:00:00", "end": "2027-01-18T11:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-02-01T11:00:00"], "overrides": [{"recurrence_id": "2027-01-25T11:00:00", "title": "Demo"}]}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-01-18T11:00:00", "title": "New standup"}, {"start": "2027-01-25T11:00:00", "title": "Demo"}]}
+    },
+    {
+      "name": "edit following with COUNT splits the count",
+      "series": {"title": "Course", "start": "2027-01-04T09:00:00", "end": "2027-01-04T10:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY;COUNT=5", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-06T09:00:00", "scope": "following", "changes": {"title": "Course (room B)"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Course", "start": "2027-01-04T09:00:00", "end": "2027-01-04T10:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY;COUNT=2", "exdates": []}, {"title": "Course (room B)", "start": "2027-01-06T09:00:00", "end": "2027-01-06T10:00:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=DAILY;COUNT=3", "exdates": []}], "occurrences": [{"start": "2027-01-04T09:00:00", "title": "Course"}, {"start": "2027-01-05T09:00:00", "title": "Course"}, {"start": "2027-01-06T09:00:00", "title": "Course (room B)"}, {"start": "2027-01-07T09:00:00", "title": "Course (room B)"}, {"start": "2027-01-08T09:00:00", "title": "Course (room B)"}]}
+    },
+    {
+      "name": "edit following on the first occurrence is the same as all",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-04T10:00:00", "scope": "following", "changes": {"title": "Daily sync"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Daily sync", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Daily sync"}, {"start": "2027-01-11T10:00:00", "title": "Daily sync"}, {"start": "2027-01-18T10:00:00", "title": "Daily sync"}]}
+    },
+    {
+      "name": "edit following: the edited occurrence's own override takes the changes",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "title": "Special", "location": "Room 4"}],
+      "action": {"kind": "edit", "recurrence_id": "2027-01-11T10:00:00", "scope": "following", "changes": {"title": "Weekly sync"}},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;UNTIL=20270111T095959", "exdates": []}, {"title": "Weekly sync", "start": "2027-01-11T10:00:00", "end": "2027-01-11T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": [], "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "location": "Room 4"}]}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-01-11T10:00:00", "title": "Weekly sync"}, {"start": "2027-01-18T10:00:00", "title": "Weekly sync"}]}
+    },
+    {
+      "name": "delete this adds an exdate and removes the occurrence's override",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "title": "Special"}],
+      "action": {"kind": "delete", "recurrence_id": "2027-01-11T10:00:00", "scope": "this"},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-11T10:00:00"]}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}, {"start": "2027-01-18T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "delete following ends the series and removes later overrides",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": ["2027-01-25T10:00:00"]},
+      "overrides": [{"recurrence_id": "2027-01-18T10:00:00", "title": "Retro"}],
+      "action": {"kind": "delete", "recurrence_id": "2027-01-11T10:00:00", "scope": "following"},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY;UNTIL=20270111T095959", "exdates": []}], "occurrences": [{"start": "2027-01-04T10:00:00", "title": "Standup"}]}
+    },
+    {
+      "name": "delete following on the first occurrence deletes the series",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "delete", "recurrence_id": "2027-01-04T10:00:00", "scope": "following"},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [], "occurrences": []}
+    },
+    {
+      "name": "delete all removes the series and its overrides",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": "FREQ=WEEKLY", "exdates": []},
+      "overrides": [{"recurrence_id": "2027-01-11T10:00:00", "title": "Special"}],
+      "action": {"kind": "delete", "recurrence_id": "2027-01-11T10:00:00", "scope": "all"},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"series": [], "occurrences": []}
+    },
+    {
+      "name": "delete this on a one-off event is rejected",
+      "series": {"title": "Standup", "start": "2027-01-04T10:00:00", "end": "2027-01-04T10:30:00", "timezone": "Europe/London", "all_day": false, "rrule": null, "exdates": []},
+      "overrides": [],
+      "action": {"kind": "delete", "recurrence_id": "2027-01-04T10:00:00", "scope": "this"},
+      "range": {"from": "2027-01-04", "to": "2027-01-25", "timezone": "Europe/London"},
+      "expect": {"error": "invalid"}
+    },
+    {
+      "name": "all-day: delete following uses a date UNTIL",
+      "series": {"title": "Holiday", "start": "2027-01-04", "end": "2027-01-05", "timezone": null, "all_day": true, "rrule": "FREQ=DAILY", "exdates": []},
+      "overrides": [],
+      "action": {"kind": "delete", "recurrence_id": "2027-01-06", "scope": "following"},
+      "range": {"from": "2027-01-01", "to": "2027-01-10", "timezone": "Europe/London"},
+      "expect": {"series": [{"title": "Holiday", "start": "2027-01-04", "end": "2027-01-05", "timezone": null, "all_day": true, "rrule": "FREQ=DAILY;UNTIL=20270105", "exdates": []}], "occurrences": [{"start": "2027-01-04", "title": "Holiday"}, {"start": "2027-01-05", "title": "Holiday"}]}
+    }
+  ]
+}

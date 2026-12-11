@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+target/
+dist/
+build/
+.svelte-kit/
+
+# Tauri generated schemas
+**/src-tauri/gen/
+
+# OS / editor noise
+.DS_Store
+*.log
+
+# Local env files
+.env
+.env.*
+!.env.example
