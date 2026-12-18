@@ -1,16 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calm Calendar launcher icon background: the Daylight sky, pale day to dusk. -->
+<!-- Calm Calendar launcher icon background: Meridian navy. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0 H108 V108 H0 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="108">
-                <item android:offset="0" android:color="#FAF8F3" />
-                <item android:offset="0.55" android:color="#F7E6C9" />
-                <item android:offset="0.8" android:color="#E5D3DA" />
-                <item android:offset="1" android:color="#C3C9DF" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <path android:fillColor="#0B1420" android:pathData="M0,0 H108 V108 H0 Z" />
 </vector>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sand">#EFE9DF</color>
-    <color name="ink">#1A1A1A</color>
-    <color name="accent">#C2410C</color>
+    <!-- Meridian day (design/tokens.json → themes.meridian.day): the window behind the first frame. -->
+    <color name="sand">#F6F3EE</color>
+    <color name="ink">#0B1420</color>
+    <color name="accent">#FFB99F</color>
 </resources>

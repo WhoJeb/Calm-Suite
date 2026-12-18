@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import app.calm.calendar.ui.CalmRoot
 import app.calm.calendar.ui.CalmTheme
+import app.calm.calendar.ui.UiPrefs
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,7 +30,8 @@ class MainActivity : ComponentActivity() {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) { repo.syncSoon() }
         })
-        setContent { CalmTheme { CalmRoot(repo) } }
+        val prefs = UiPrefs(this)
+        setContent { CalmTheme(prefs.appearance) { CalmRoot(repo, prefs) } }
         // Not after a configuration change (it was handled), nor when relaunched from recents.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleOpen(intent)
         handleDebug(intent)

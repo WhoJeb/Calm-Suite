@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sand">#1B1916</color>
-    <color name="ink">#E6DFD0</color>
-    <color name="accent">#E0A458</color>
+    <!-- Meridian night. -->
+    <color name="sand">#0B1420</color>
+    <color name="ink">#F3F0EC</color>
+    <color name="accent">#FFB99F</color>
 </resources>
