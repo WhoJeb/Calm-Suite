@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calm Calendar launcher icon: today's light.
-     Drawn from design/icons/calm-calendar.svg (1024 grid, scaled 0.08 into the 108dp
-     adaptive-icon canvas so it sits inside the 66dp safe zone). Vector drawables
-     have no dashes, so the dashed arc is written out as short strokes. -->
+<!-- Calm Calendar launcher icon: the month, with today in peach.
+     Drawn from design/icons/calm-calendar.svg (120-unit grid scaled 0.6, offset 18,
+     into the 108dp adaptive-icon canvas, inside the 66dp safe zone). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#471C2230" android:strokeWidth="1.6" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M65.89,50.43 L66.32,50.82 L66.74,51.23 L67.17,51.65 L67.60,52.09 L67.61,52.10 M69.23,53.88 L69.61,54.33 L69.99,54.79 L70.37,55.26 L70.76,55.74 L70.76,55.74 M72.20,57.67 L72.55,58.15 L72.89,58.65 L73.24,59.15 L73.58,59.65 M74.89,61.68 L75.20,62.18 L75.51,62.68 L75.82,63.20 L76.14,63.72 L76.14,63.73 M77.35,65.82 L77.36,65.84 L77.36,65.84" />
-    <path android:strokeColor="#E58A1F" android:strokeWidth="3" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M30.64,65.84 Q45.12,40.08 59.60,46.24" />
-    <path android:fillColor="#FAF8F3" android:pathData="M52.08,46.24 a7.52,7.52 0 1,0 15.04,0 a7.52,7.52 0 1,0 -15.04,0" />
-    <path android:fillColor="#F2A541" android:pathData="M53.68,46.24 a5.92,5.92 0 1,0 11.84,0 a5.92,5.92 0 1,0 -11.84,0" />
-    <path android:strokeColor="#1C2230" android:strokeWidth="1.6" android:strokeLineCap="round"
-        android:pathData="M26.64,65.84 L81.36,65.84" />
+    <path android:fillColor="#293A4B" android:pathData="M33.60,48.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M45.60,48.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M57.60,48.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M69.60,48.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M33.60,61.20 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M45.60,61.20 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M69.60,61.20 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M33.60,74.40 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M45.60,74.40 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M57.60,74.40 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M69.60,74.40 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z" />
+    <path android:fillColor="#FFB99F" android:pathData="M35.70,32.40 h13.80 a2.10,2.10 0 0 1 0,4.20 h-13.80 a2.10,2.10 0 0 1 0,-4.20 Z" />
+    <path android:fillColor="#FFB99F" android:pathData="M54.60,61.20 a6.60,6.60 0 1,0 13.20,0 a6.60,6.60 0 1,0 -13.20,0 Z" />
 </vector>

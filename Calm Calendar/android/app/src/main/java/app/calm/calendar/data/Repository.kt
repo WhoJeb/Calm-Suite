@@ -7,12 +7,12 @@ import app.calm.calendar.core.Calendar
 import app.calm.calendar.core.EntityKind
 import app.calm.calendar.core.Event
 import app.calm.calendar.core.EventChanges
-import app.calm.calendar.core.Label
 import app.calm.calendar.core.Override
 import app.calm.calendar.core.Scope
 import app.calm.calendar.core.Seed
 import app.calm.calendar.core.SeriesEdit
 import app.calm.calendar.core.Store
+import app.calm.calendar.core.Undo
 import app.calm.calendar.core.Writer
 import app.calm.calendar.reminders.ReminderScheduler
 import app.calm.calendar.sync.HttpSyncApi
@@ -37,7 +37,6 @@ import java.time.ZoneId
 /** Everything the UI shows, loaded in one go (the data set is small). */
 data class Snapshot(
     val calendars: List<Calendar> = emptyList(),
-    val labels: List<Label> = emptyList(),
     val events: List<Event> = emptyList(),
     val overrides: List<Override> = emptyList(),
     val outboxCount: Int = 0,
@@ -80,7 +79,6 @@ class Repository(private val context: Context, val store: Store) {
     suspend fun reload() = withContext(Dispatchers.IO) {
         val s = Snapshot(
             calendars = store.all(EntityKind.CALENDAR).map { it as Calendar },
-            labels = store.all(EntityKind.LABEL).map { it as Label }.filter { it.isLive() },
             events = store.all(EntityKind.EVENT).map { it as Event },
             overrides = store.all(EntityKind.OVERRIDE).map { it as Override },
             outboxCount = store.outboxCount(),
@@ -106,37 +104,63 @@ class Repository(private val context: Context, val store: Store) {
 
     // ---- writes (all through the writer) ----
 
+    /**
+     * One-step undo: every recorded write keeps the writer ops that take it back
+     * (core/Undo.kt). A newer write replaces it; undo applies it once.
+     */
+    private var undoOps: List<Writer.Op>? = null
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo
+
+    /** Runs [block] in one transaction and remembers how to undo what it changed. */
+    private fun <T> recorded(block: () -> T): T = store.transaction {
+        val before = Undo.capture(store)
+        val r = block()
+        val ops = Undo.inverse(before, Undo.capture(store))
+        undoOps = ops.ifEmpty { null }
+        _canUndo.value = undoOps != null
+        r
+    }
+
+    /** Undo the last recorded write (create, edit, move, delete). */
+    suspend fun undo(): Result<Unit> = io {
+        val ops = undoOps ?: error("Nothing to undo")
+        undoOps = null
+        _canUndo.value = false
+        writer.applyLocal(ops)
+        Unit
+    }
+
     suspend fun createEvent(e: Event): Result<Event> = io {
         val prepared = SeriesEdit.prepareNew(e)
-        writer.put(prepared)
+        recorded { writer.put(prepared) }
         prepared
     }
 
     suspend fun editEvent(series: Event, recurrenceId: String?, scope: Scope, changes: EventChanges): Result<Unit> = io {
         val ovs = store.all(EntityKind.OVERRIDE).map { it as Override }
         val plan = SeriesEdit.planEdit(series, ovs, recurrenceId, scope, changes)
-        writer.applyLocal(plan.ops)
+        recorded { writer.applyLocal(plan.ops) }
         Unit
     }
 
     suspend fun deleteEvent(series: Event, recurrenceId: String?, scope: Scope): Result<Unit> = io {
         val ovs = store.all(EntityKind.OVERRIDE).map { it as Override }
         val plan = SeriesEdit.planDelete(series, ovs, recurrenceId, scope)
-        writer.applyLocal(plan.ops)
+        recorded { writer.applyLocal(plan.ops) }
         Unit
     }
 
-    // ---- labels ----
+    // ---- calendars ----
 
-    suspend fun putLabel(l: Label): Result<Unit> = io { writer.put(l.copy(name = l.name.trim())); Unit }
+    suspend fun putCalendar(c: Calendar): Result<Unit> = io { recorded { writer.put(c.copy(name = c.name.trim())) }; Unit }
 
-    /** Deletes the label and takes it off events and overrides (separate mutations, see Writer.deleteLabel). */
-    suspend fun deleteLabel(id: String): Result<Unit> = io { writer.deleteLabel(id); Unit }
-
-    suspend fun putCalendar(c: Calendar): Result<Unit> = io { writer.put(c); Unit }
+    /** Deletes the calendar and (as their own mutations) its events and their overrides. */
+    suspend fun deleteCalendar(id: String): Result<Unit> = io { recorded { writer.delete(EntityKind.CALENDAR, id) }; Unit }
 
     suspend fun setHidden(id: String, hidden: Boolean) = withContext(Dispatchers.IO) {
         writer.setCalendarHidden(id, hidden); reload()
+        ReminderScheduler.reschedule(context, this@Repository)
     }
 
     private suspend fun <T> io(block: () -> T): Result<T> = withContext(Dispatchers.IO) {
