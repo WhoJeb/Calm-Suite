@@ -1,0 +1,106 @@
+# ADR 0008: Calm Maps driving data: the phone fetches published lists itself, and cameras, hazards and later weather share one Alert pipeline
+
+Status: accepted, 2026-12-19
+Context: Calm Maps (spec `Calm Maps/spec.md` "Driving: speed limits, cameras and breath tests", "Map views and layers", "Decisions"; terms as in GLOSSARY "Maps")
+
+## Context
+
+While driving, Calm Maps shows the **Speed ring** and warns about things on the road ahead: fixed, red-light and point-to-point cameras, mobile camera sites, road hazards (crash, roadworks, flood, fire, closure) and, later, weather. It also draws them as **Layers**: speed cameras, mobile camera hotspots, road hazards and the user's own RBT markers.
+
+The data is uneven. Each state publishes something different, in a different shape and on a different schedule:
+
+| State | Fixed, red-light, point-to-point | Mobile cameras | Updated | Open licence? |
+|---|---|---|---|---|
+| [NSW](https://data.nsw.gov.au/data/dataset/d1ee41dd-35ce-4ee6-8615-392a0074a83e) | GPS points, school-zone cameras flagged | Approved sites, by street and suburb | Irregular (last Feb 2025) | Yes (CC BY) |
+| [VIC](https://www.vic.gov.au/mobile-road-safety-cameras) | Listed | About 2,000–2,500 approved sites | Monthly | Yes (data.gov.au copy) |
+| [QLD](https://www.data.qld.gov.au/dataset/active-mobile-speed-camera-sites) | Listed | About 3,500 active sites, plus trailer sites | Quarterly | Yes (CC BY 4.0) |
+| SA | Listed | Selected locations by day, metro and country | Weekly | No, web page only |
+| WA | Listed, incl. average-speed zones | Locations for the week | Weekly | No, web page only |
+| TAS | Listed | Picked monthly from approved sites | Monthly | No, web page only |
+| ACT | All cameras | Where the camera vans actually went | Regularly | Yes |
+| NT | Listed | Not published | – | No |
+
+OpenStreetMap also marks about 800 Australian cameras (2022 count). No state publishes breath-test (RBT) locations; police keep them random on purpose.
+
+We need to decide:
+
+- **who fetches the data and how often**, given the decision that Calm Maps has no server of any kind (spec Decisions, chat 1) and never pays for anything (chat 2);
+- **how many warning systems there are**: one per kind, or one shared;
+- **how a mobile camera list that only names a street and suburb is shown** without pretending to know an exact spot;
+- **where the Speed ring's limit comes from**, including school zones;
+- **what RBT support means**, and which lines the app never crosses.
+
+The constraints: it must work offline once fetched; a state changing its web page must not break driving; warnings must not need a tap while driving; radar detectors are illegal across Australia (WA banned them in October 2020); and the rules have to be testable without a phone or a car.
+
+## Options considered
+
+| Option | Why not / why |
+| --- | --- |
+| A server (Tower, or any hosted service) fetches, cleans and serves the lists | Rejected: Tower is vetoed and the app is phone-only. Nothing to keep running, nothing to pay for. |
+| **The phone fetches each state's list itself, on that state's schedule, and caches it** | **Chosen.** The lists are small, change weekly at most, and a phone can parse and match them. |
+| Crowd reports (Waze-style shared cameras and RBT sightings) | Rejected: needs other users and a server to pass reports between them, and some countries are moving to ban sharing police locations. RBT stays personal (spec Decisions, chat 6). |
+| OpenStreetMap cameras only | Rejected as the main source: about 800 cameras in 2022, no mobile sites, and nobody keeps them current. **Used only as a backup**, for cameras no state list covers (and for NT). |
+| A separate system per kind (a camera warner, a hazard warner, later a weather warner) | Rejected: three copies of "what's ahead on my road, how far, and should I chime", which drift apart the first time one is fixed. |
+| **One Alert pipeline: every kind becomes an Alert with the same fields** | **Chosen.** One matcher, one chip, one chime rule, one set of switches. |
+| Mobile sites drawn as a pin at the street's midpoint, or geocoded to one point | Rejected: fake precision. A camera "on Smith St, Richmond" could be anywhere along it. |
+| **Mobile sites matched to road sections and drawn as shaded stretches** | **Chosen.** Shows what the list actually says. |
+| Detecting enforcement (radar, laser, Bluetooth or radio sniffing, police scanners) | Rejected: radar detectors are illegal across Australia, and the app uses published lists and the user's own notes only. |
+
+## Decision
+
+1. **One Alert pipeline.** Cameras, hazards and later weather all become an **Alert** (GLOSSARY "Alert") with the same fields:
+   - **type**: `fixed`, `red-light`, `red-light-speed`, `point-to-point zone`, `mobile approved site`, `mobile scheduled` (on a published list for a given day or week, as in SA and WA), `trailer site`, `phone-detection camera`, the hazard kinds (`crash`, `roadworks`, `flood`, `fire`, `closure`), and `RBT marker`. Weather types are added later without changing the other fields.
+   - **shape**: a `point`, a `road section` (a stretch of road from the on-phone map data, e.g. a point-to-point zone or a matched street), or `street in suburb` (a name pair as published). A `street in suburb` is never drawn or alerted on directly; it is first matched to road sections (point 3).
+   - **validity**: when it applies. Always for fixed cameras; a day or a week for SA and WA lists; a list's period for VIC, QLD and TAS; a start and expected end for hazards; a few hours for RBT markers. An Alert outside its validity is not drawn and never chimes.
+   - **source**: which state reader (or OpenStreetMap, or the user) produced it.
+   - **licence**: the licence it was published under, e.g. CC BY 4.0, "© OpenStreetMap contributors", or "no open licence, personal use".
+   - **fetchedAt**: when the phone got it, so stale data can be shown as stale.
+
+   Everything after this point (matching to the road, choosing what's ahead, the chip, the chime, the Layers) works on Alerts only and doesn't care where they came from.
+
+2. **Fetched by the phone directly, on each state's own schedule.** No server, no Calm service, no paid API. A background job checks once a day (network required) and fetches only what is due:
+   - **SA and WA**: weekly, when the new week's list is out.
+   - **VIC**: monthly. **TAS**: monthly.
+   - **QLD**: quarterly.
+   - **NSW and ACT**: when they change (the job compares the dataset's last-modified date or ETag and downloads only on a change).
+   - **NT**: fixed cameras as listed; no mobile data exists.
+   - **OpenStreetMap cameras**: come with city downloads (ADR 0005 decision 2, step 4); no separate fetch.
+   - **Hazards**: live, polled while online and driving or while the hazard Layer is on (NSW first). Not kept past their validity.
+
+   The last good copy of each state's list is cached on the phone, so cameras and hotspots work offline. A failed fetch or a reader that can't parse a changed page keeps the last good copy and marks that state stale, as Calm Dashboard does with its sources (ADR 0002 point 3); it never clears the state's data or stops the app.
+
+   **Each state reader is small, pure and tested in `:core`**: bytes in (CSV, JSON or the published web page), a list of Alerts out, with the source, licence and `fetchedAt` passed in. Each reader is tested against saved sample files of that state's real data, so a format change shows up as a failing test against a fresh sample rather than as wrong alerts on the road.
+
+3. **Street-name lists become shaded road stretches, never fake points.** A `street in suburb` Alert is matched to road sections using the on-phone search index (street and suburb names, G-NAF localities in Australia) and the downloaded map's roads. The matched sections are drawn lightly shaded ("cameras may operate here"). If the street can't be found, or the name matches more than one road and the suburb doesn't settle it, the Alert stays unmatched: it is not drawn and does not alert, and the count of unmatched sites per state is visible in the attribution screen. Matching is a pure function in `:core` over a road-lookup interface, so it is tested with a small fake road network.
+
+4. **Layers you can switch on and off.** The layers sheet has, each on its own:
+   - **Speed cameras**: fixed, red-light, red-light-speed, point-to-point and phone-detection cameras as icons.
+   - **Mobile camera hotspots**: shading over road sections, darker where mobile cameras turn up most (GLOSSARY "Mobile camera hotspot"). Built per state from the best data there is: in the **ACT**, real van visits; in **SA and WA**, the history of weekly lists the phone has kept (it saves each week's list, so the shading builds up over time from install); **elsewhere**, site density (how many approved sites fall on each stretch).
+   - **Road hazards**: live, online only.
+   - **RBT markers**: the user's own, fading.
+
+   Separately, **each alert category can be switched on or off per state** in Settings (e.g. "QLD: mobile camera alerts off"). These are settings stored on the phone, not code, so changing them needs no app update. Layer switches decide what is drawn; per-state switches decide what is drawn and what chimes.
+
+5. **Speed ring** (GLOSSARY "Speed ring"):
+   - **The limit** comes from OpenStreetMap `maxspeed` along the route, read from the route's annotations (Ferrostar route annotations from Valhalla). With no route ("driving, no destination"), it comes from map matching the GPS position to the nearest road section in the on-phone route files; where there are none, the limit is unknown.
+   - **The ring** fills toward the limit (full at the limit) and turns red when the speed is over it. Current speed shows small underneath.
+   - **"?"** when the limit is unknown. The app never guesses one from the road type.
+   - **School zones** use a small per-state calendar bundled with the app: that state's school-zone hours, which days are school days, and that year's term dates. The lower limit shows only when the road is a school zone and the calendar says the zone is active now. When unsure (no term dates for this year, a school-zone road whose times can't be read, or a state with no calendar entry), the ring shows **"School zone – check signs"** instead of a number.
+   - **All of this is pure functions in `:core`** with the time, position, speed and road data passed in: which limit applies, how full the ring is, whether it is red, whether a school zone is active. Tested without a phone.
+
+6. **RBT: personal markers only.** A one-tap "RBT seen here" adds an Alert of type `RBT marker` with source "you". It is kept on the phone only, never sent anywhere, and fades out after a few hours (its validity). No sharing, import or export of RBT markers.
+
+7. **Never detect enforcement.** The app uses only published lists, OpenStreetMap and the user's own markers. It never tries to sense police or cameras by radar, laser, radio, Bluetooth or anything else. Warnings are a chip beside the Speed ring with a soft chime, voice optional, with nothing to tap or dismiss while driving. The design assumes the phone is mounted; phone-use laws are the real legal risk.
+
+8. **Attribution screen.** An about screen lists every source in use, with its licence, the credit line it requires (CC BY for NSW, VIC's data.gov.au copy, QLD and ACT; "© OpenStreetMap contributors"), when it was last fetched, and whether it is stale. The screen is built from the `source`, `licence` and `fetchedAt` fields of the cached Alerts, so a new source is credited as soon as it is added.
+
+## Consequences
+
+- No server to keep running, and no cost. Each phone does its own small fetches; one state being down or changing its format affects only that state, and only until its reader is fixed.
+- SA, WA and TAS publish web pages, not open data. Their readers parse HTML and will break when the page changes; the saved-sample tests and the stale marking keep that from becoming wrong alerts. Their data has no open licence, so it is used on the phone for the user only and never passed on.
+- Street matching needs on-phone map and search data. The home state's addresses alone have no road shapes, so mobile sites outside a city download stay unmatched until that area is downloaded.
+- The SA and WA hotspot shading starts empty and gets better each week the app is installed. Losing the phone's data loses that history.
+- The Speed ring is only as good as OpenStreetMap's `maxspeed` coverage, which isn't known for Australian roads yet (spec: measure it for the usual areas early). Gaps show as "?", not as wrong numbers. School-zone term dates need a yearly data update in the app.
+- A new kind of warning (weather, or a new camera type) is a new Alert type and, if it has a new source, a new reader. The matcher, chip, chime, Layers and switches already handle it.
+- Hazards are online only; with no signal the hazard Layer is empty rather than out of date.
+- Because the alert and speed-limit logic lives in `:core` and not in the screens, it stays usable by a later Driver mode or Android Auto without change (spec "Navigation separate from the screens").

@@ -1,0 +1,137 @@
+# ADR 0005: Calm Maps city downloads are built on the phone, as one folder per city with a manifest
+
+Status: accepted, 2026-12-19
+Context: Calm Maps (spec `Calm Maps/spec.md` "Offline cities and caching", "Where search runs", "Directions", Decisions chat 1–2, Open questions Q11–Q12 and "Still to confirm"; ADR 0003 decisions 3 and 6; ADR 0004 decision 7)
+
+## Context
+
+A **city download** (GLOSSARY) keeps a city or region on the phone so the map, search and directions work with no signal: Melbourne, Sydney, Chongqing, Dallas, Tennessee (Q2). It holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). ADR 0003 settled that the phone builds them itself: no Tower, no Calm server, nothing paid.
+
+This ADR decides how a download is made and stored:
+
+- what goes in it and how it is laid out on disk;
+- when and how the phone builds it, given that it is long, heavy work on a phone that is also the user's phone;
+- where each part's raw data comes from, and how downloads are kept up to date;
+- what happens where two downloads overlap or touch, including routes that cross from one to the other;
+- how the home state's addresses are kept on the phone outside any city;
+- how route files get made, which is the part nobody has shown working on a phone;
+- China, and what the storage screen needs.
+
+Facts this rests on (checked 2026-12-19, see Sources):
+
+- **PMTiles** archives can be cut straight from a remote file: `pmtiles extract` takes a local or remote source, an area (`--bbox`, or `--region` with a GeoJSON polygon) and `--maxzoom`, and the docs call a 0-to-maxzoom extract "always an efficient operation". The source must be clustered, which Protomaps' builds are. Protomaps publishes a daily world build (`build.protomaps.com/YYYYMMDD.pmtiles`, listed at maps.protomaps.com/builds). How long old builds stay up isn't documented.
+- **BBBike** has about 238 ready-cut cities and regions (Melbourne included), all re-cut together (every entry dated 2026-12-13 when checked); each is described as 2–50 MB. Custom areas go through extract.bbbike.org, a queued service meant for people, not apps.
+- **Geofabrik** has Australia as one 938 MB file, updated daily, with no state files on its Australia page.
+- **valhalla-mobile** routes on Android "entirely against the tiles on the device", from a "pre-parsed valhalla tileset". It only routes; it does not build tiles. It is built with the NDK.
+- **Valhalla's tile builder** (mjolnir, `valhalla_build_tiles`, built when `ENABLE_DATA_TOOLS` is on) officially builds on Linux, macOS and Windows. Android and cross-compiling aren't mentioned anywhere, and nobody has published memory figures. A Docker setup uses 6 GB of RAM "which only covers the build", and needs several times the extract's size in free disk.
+- **G-NAF** comes as one zip of pipe-separated (PSV) files for all states (in GDA94 or GDA2020), released quarterly in February, May, August and November. There are no per-state downloads.
+- **Overture** places are GeoParquet in dated monthly releases (e.g. `2026-12-16.0`), with a `bbox` column so a reader can fetch only one area.
+- **BRouter** stores routing data as 5° × 5° `rd5` segments, published weekly. Its focus is bicycles; its car profiles are tuned by hand and have been reported routing cars down bike lanes.
+
+## Options considered
+
+| Option | Why not / why |
+| --- | --- |
+| Tower as map factory (Tower cuts the map, builds the index and route files, the phone downloads them) | Rejected by the user (ADR 0003): Tower may be off or out of reach, and it puts a server in the middle of an app that needs none. |
+| CoMaps / Organic Maps map files (`.mwm`), downloaded ready-made | Rejected: the format belongs to their engine. Their map, search and routing come as one package, so we'd be tied to their renderer and their search, which is the search that fails today. MapLibre and Ferrostar (ADR 0004) can't read it. |
+| BRouter segments for offline routes (free, ready-made, weekly) | Rejected for driving: BRouter is built for bikes and its car routing is weak (reported bike-lane routes for cars). It has no turn lanes and returns different instructions from online Valhalla, so offline and online turn cards would differ. Its 5° squares are also big for one city (Melbourne sits in one square that covers most of Victoria). |
+| Ready-made Valhalla tiles from someone else | Rejected: nobody publishes free ready-made Valhalla route files. |
+| **Phone builds everything itself: map cut from Protomaps by range requests, search index and Valhalla route files built from raw OpenStreetMap and address data** | **Chosen.** Nothing at home, nothing paid, one routing engine online and offline. Route files are the risk (decision 6). |
+| Free scheduled cloud build of route files only (GitHub Actions), downloaded by the phone | **Fallback, not decided.** Used only if the on-phone build fails the Melbourne experiment (decision 6). |
+| One big download per country or state | Rejected as the unit: Q2 asks for cities, and Victoria or Texas is far bigger than a trip needs. A region can still be drawn by hand. |
+
+## Decision
+
+1. **A city download is one folder with four things in it.** In the app's internal storage, excluded from Android backup (`noBackupFilesDir`, so a few GB never goes to Google Drive):
+
+   ```
+   cities/<city-id>/
+     manifest.json   what this download is
+     map.pmtiles     the map: Protomaps tiles cut to the area, zoom 0–15
+     search.sqlite   the search index
+   route-areas/<route-area-id>/
+     routes.tar      route files: Valhalla tiles in one tar (Valhalla's tile_extract)
+   addresses/<state>/
+     gnaf.sqlite     the home state's G-NAF addresses (decision 5)
+   ```
+
+   Route files live in a **route area** shared by downloads that touch or overlap (decision 4); a download on its own has a route area of one.
+
+   **The manifest** (JSON, with a `schema` number so later versions can read old ones) holds:
+   - `id`, `name` ("Melbourne"), `kind` (`listed` from the city list, or `drawn`);
+   - `area`: the GeoJSON polygon, plus its bounding box;
+   - `version` (counts up on each update), `builtAt`;
+   - `sources`: for each source, its date or release: Protomaps build (`20261218`), OSM extract timestamp and where it came from (BBBike or Geofabrik), G-NAF release (`2026-11`) and state, Overture release (`2026-12-16.0`);
+   - `sizes`: bytes for map, search index and route files, and the peak temporary space the build used;
+   - `routeArea`: which route area its routes are in;
+   - `builder`: app version and the Valhalla version the route files were built with (tiles from another Valhalla version are rebuilt, never loaded).
+
+   **Search index:** SQLite with FTS4 full-text tables, opened read-only with Android's built-in SQLite. Every index file, the home state's `gnaf.sqlite` included, has the same tables, so one query path serves them all (ADR 0004 decision 7). It holds streets, addresses and places, each with its source and source id (OSM id, G-NAF PID, Overture id) for removing duplicates, plus a grid-cell index for nearest-first. The table layout and ranking belong to ADR 0006 (decision 8); this ADR only says the file is per download and built on the phone.
+
+2. **Built on Wi-Fi while charging, as a resumable background job.** A build is a WorkManager chain with constraints **unmetered network**, **charging** and **storage not low**. While it runs it is a foreground worker with a progress notification ("Melbourne: building routes, 3 of 5"). The download screen shows the same progress. Steps:
+   1. **Map:** cut `map.pmtiles` from the newest Protomaps daily build, area polygon, maxzoom 15. We use go-pmtiles' own extract code (the reference implementation) bound to Kotlin, so results match the `pmtiles extract` CLI. Only the needed tiles are fetched, by HTTP range requests.
+   2. **Raw OSM:** download the area's extract (decision 3), resuming with HTTP `Range` if interrupted.
+   3. **Places and addresses:** Overture places for the bounding box; in Australia, the state's G-NAF if the area isn't in the home state (decision 5).
+   4. **Search index:** build `search.sqlite` from steps 2–3. The same step keeps the area's OpenStreetMap speed cameras (`highway=speed_camera`), which ADR 0008 uses as its backup camera source.
+   5. **Route files:** build the route area's `routes.tar` (decisions 4 and 6), then write the built-in time-of-week speed profiles into the tiles' predicted-speed slots (ADR 0007 decision 4).
+   6. **Check and swap:** open each part, run a test search and a test route, write the manifest, then move the new folder into place in one rename. An update builds next to the old version, which keeps working until the swap.
+
+   Every step writes its output and a done marker into `cities/<city-id>.building/`. A chain that stops (Wi-Fi lost, unplugged, phone restarted, app killed) starts again at the first unfinished step. Downloads resume mid-file; a build step that was cut off restarts from its start. Raw downloads are deleted once the download is swapped in. Android 15+ limits `dataSync` foreground work to 6 hours a day, which is another reason each step must be able to stop and pick up again.
+
+3. **Sources per part, and monthly updates.**
+
+   | Part | Source | Their schedule |
+   | --- | --- | --- |
+   | Map | [Protomaps daily build](https://maps.protomaps.com/builds), cut by range requests | daily |
+   | Raw OSM | A [BBBike](https://download.bbbike.org/osm/bbbike/) city when the area fits inside one; otherwise the smallest [Geofabrik](https://download.geofabrik.de/) extract that contains it, streamed and cut to the area polygon on the phone, so the large file is never stored whole | weekly (BBBike), daily (Geofabrik) |
+   | Addresses | Australia: [G-NAF](https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf), GDA2020 (close enough to the map's WGS 84 for finding a house). Elsewhere: OSM `addr:*` plus Overture addresses where they exist (early-stage) | quarterly (G-NAF) |
+   | Places | OSM, plus [Overture places](https://docs.overturemaps.org/getting-data/) read for the bounding box | monthly |
+   | Route files | The same raw OSM, built into Valhalla tiles, plus the app's built-in time-of-week speed profiles (ADR 0007 decision 4) | with the raw OSM |
+
+   A periodic WorkManager job checks each download **once a month** and rebuilds it whole as a new version (no partial patches: simpler, and every source moves at least monthly except G-NAF). G-NAF is only re-read when a new quarterly release is out. Updates use the same constraints as a first build. The user can also update or delete a download by hand. Foursquare Open Source Places is left for later, as another source for the same index step.
+
+4. **Overlapping and adjoining downloads.**
+   - **Map:** each download keeps its own `map.pmtiles`. The app serves map tiles to MapLibre through one local tile source that looks up each tile in the downloads covering it, newest first. Each map is cut on whole-tile boundaries, so a tile from either archive is complete; there are no seams or doubled labels.
+   - **Search:** search queries every download's index plus the home state's addresses, and removes duplicates by source id.
+   - **Routes:** Valhalla tiles from two separate builds can't be mixed. A road crossing a tile edge points at a node in the next tile by number, and the numbering depends on the input data, so two builds' versions of the same tile disagree. So downloads whose areas **touch or overlap** form one **route area**, and its route files are built once, from all of their raw OSM combined (merged, duplicates dropped). Adding Geelong next to Melbourne rebuilds the Melbourne–Geelong route area; deleting one rebuilds the rest. Downloads that don't touch (Melbourne and Sydney) are separate route areas, and a trip between them is routed online (ADR 0007 decision 1).
+   - A new area entirely inside an existing download is not built twice; the app says it's already covered.
+
+5. **The home state's G-NAF addresses are always on the phone.** They are kept separately from city downloads, in `addresses/<state>/gnaf.sqlite`, and built on first run (Wi-Fi and charging) from the national G-NAF zip, keeping only that state. If the data.gov.au host allows range requests, only that state's files are read out of the zip. Otherwise the whole zip is downloaded once a quarter, read and deleted. This index can't be deleted from the storage screen, only replaced by changing the home state. City downloads inside the home state don't copy its addresses; downloads in other Australian states include that state's G-NAF addresses inside their area. **The home state is Victoria (assumed from the user's examples; confirm)** (spec Addendum, Q12), so `addresses/VIC/gnaf.sqlite` is the always-on-phone address set. G-NAF's licence limits must be confirmed before it is built (spec "Still to confirm").
+
+6. **Route files: build on the phone, after one experiment. This is the main technical risk in Calm Maps.**
+   - **Experiment first:** cross-compile Valhalla with its data tools (mjolnir) for Android arm64 with the NDK, beside the routing that valhalla-mobile already builds. Then build Melbourne's route files on the Pixel from the BBBike Melbourne extract. The build includes the step that writes the time-of-week speed profiles into the tiles (ADR 0007 decision 4, Valhalla's `valhalla_add_predicted_traffic`), so that is timed and checked too. Record wall time, peak memory, peak temporary disk, `routes.tar` size and battery and heat. Then check the result: routes from the phone-built tiles must match routes from the same tiles built on the Mac. Also check that the build knows Australia drives on the left. Valhalla reads that from its admin database (`valhalla_build_admins`), which needs SpatiaLite, so that has to build for Android too or be replaced by a small bundled table.
+   - **Pass:** Melbourne finishes in about an hour or less, while charging, without Android killing the app for memory, and its routes match the Mac's. Chongqing is built second, for a non-Australian size.
+   - **Fallback (still open, Q11):** a free GitHub Actions workflow in a public repo builds route files on a schedule (monthly) for a list of areas, and publishes them as release assets for the phone to download. It costs nothing and runs nothing at home (ADR 0003 decision 6). Only route files would move; map and search stay on the phone. The speed-profile step would then run in that workflow too, and learning speeds from the user's own drives (ADR 0007 decision 4b) would need that step to run on the phone over downloaded tiles. Open points if it's needed: how a new city gets onto the list (a commit, or a token on the phone), whether to build fixed regions (states) instead of cities, which would also make route areas simpler, and the 2 GB limit per release file.
+   - Nothing that depends on offline routes is built before the experiment's result. Until then, directions use online Valhalla (FOSSGIS) everywhere.
+
+7. **China.**
+   - **Download before you go.** Many foreign services are blocked there, so the app expects to be fully offline in China. When a trip or a saved place is in mainland China and no download covers it, the app says so while it still has a good connection. The sources (Protomaps, BBBike or Geofabrik, Overture) may themselves be slow or blocked from inside China.
+   - **Coordinates.** Everything Calm Maps stores is WGS 84, as OpenStreetMap and Protomaps are. Chinese apps and links use GCJ-02 (and Baidu's BD-09), which are deliberately shifted by hundreds of metres. A coordinate from a Chinese source is **never imported without converting it to WGS 84 first**. The conversion lives in `:core` with tests, and applies only inside China's borders.
+   - Expect thin data: few house numbers, so address search in China leans on OSM names and Overture places.
+
+8. **What the storage screen needs.** Pixels have no memory card, so everything is in internal storage and the screen must make space visible:
+   - for each download: size of the map, search index and route files, total, last updated and source dates (from the manifest), and its route area;
+   - the home state's addresses as a separate line that can't be deleted;
+   - the phone's free space;
+   - **before** a build: an estimate of the final size and the temporary space needed. The map size is known exactly before downloading (from the PMTiles directories), raw OSM from its download size, and search and routes from ratios measured on Melbourne and Chongqing. A build won't start if free space is below the temporary space plus a margin.
+   - update and delete per download; deleting one that shares a route area says the others will be rebuilt.
+
+## Consequences
+
+- Everything works with no server and no account, and a download's sources are written in its manifest, so an odd result can be traced to a release.
+- **The whole offline-routes promise rests on one unproven build.** If mjolnir won't build or run on Android, offline directions wait for the GitHub Actions fallback, a separate piece of infrastructure in a public repo. If that is also rejected, offline routing waits altogether. Map and offline search don't depend on it.
+- Route areas make neighbouring downloads join up, but each change to a group rebuilds the group's routes, and a group can grow large (all of Victoria plus Melbourne is one Victoria-sized build).
+- Monthly whole rebuilds use more data and charging time than patches would, but they keep one simple path that's easy to test.
+- Builds need temporary space well beyond the final size (raw OSM plus mjolnir's working files). On a phone without a card, that limits how big a drawn region can be. The estimates only become real after Melbourne and Chongqing.
+- Many small rules can be tested in `:core` without a phone, test-first: manifest reading and schema versions, grouping downloads into route areas, the size and free-space checks, the step-resume rules, the monthly and quarterly update decisions, and GCJ-02/BD-09 to WGS 84 conversion.
+- New native code: go-pmtiles bound to Kotlin, Valhalla's data tools built with the NDK, and a GeoParquet reader for Overture on Android (still to choose). Each adds to the app's size and build setup.
+- Still to confirm: G-NAF licence limits and whether its host allows range requests; the home state (Victoria, assumed from the user's examples; confirm); how long Protomaps keeps daily builds (the job always takes the newest, so this matters only for a stalled build); real download sizes.
+
+## Sources
+
+- [Protomaps getting started](https://docs.protomaps.com/guide/getting-started), [PMTiles CLI](https://docs.protomaps.com/pmtiles/cli)
+- [BBBike city extracts](https://download.bbbike.org/osm/bbbike/), [Geofabrik Australia and Oceania](https://download.geofabrik.de/australia-oceania.html)
+- [valhalla-mobile](https://github.com/Rallista/valhalla-mobile), [Valhalla building](https://valhalla.github.io/valhalla/start/building/), [docker-valhalla specs discussion](https://www.github.com/gis-ops/docker-valhalla/discussions/90), [community-scripts Valhalla](https://community-scripts.org/scripts/valhalla?from=home)
+- [G-NAF on data.gov.au](https://www.data.gov.au/data/dataset/geocoded-national-address-file-g-naf), [Geoscape G-NAF](https://geoscape.com.au/?p=4593)
+- [Overture getting data](https://docs.overturemaps.org/getting-data/), [Overture addresses](https://docs.overturemaps.org/guides/addresses/)
+- [BRouter](https://github.com/abrensch/brouter), [c:geo issue on BRouter car routes](https://www.github.com/cgeo/cgeo/issues/15620)
