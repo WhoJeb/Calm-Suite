@@ -13,10 +13,16 @@
     "windows": [
       {
         "title": "Calm Calendar",
-        "width": 1200,
-        "height": 800,
-        "minWidth": 900,
-        "minHeight": 600
+        "width": 1320,
+        "height": 860,
+        "minWidth": 1040,
+        "minHeight": 660,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 16,
+          "y": 19
+        }
       }
     ],
     "security": {

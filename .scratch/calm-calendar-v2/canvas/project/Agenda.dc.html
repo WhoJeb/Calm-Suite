@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agenda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="agenda" eyebrow="AGENDA" heading="Upcoming" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<div style="width: 960px; height: 676px; box-sizing: border-box; overflow: hidden; padding: 2px 48px 0 58px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="6">
+<div style="font-size: 13px; font-weight: 700; letter-spacing: 0.22em; color: #8B96A4; padding: 12px 0 3px">{{g.label}}</div>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="1">
+<div style="display: flex; gap: 14px; align-items: center; height: 58px; padding: 0 12px; margin: 0 -12px; border-radius: 12px; background: {{r.bg}}">
+<span style="width: 4px; height: 38px; border-radius: 2px; flex: none; background: {{r.col}}"></span>
+<div style="flex: 1; min-width: 0">
+<div style="font-size: 16px; font-weight: 600">{{r.title}}</div>
+<div style="font-size: 13px; color: #8B96A4">{{r.when}}</div>
+</div>
+<span style="display: {{r.lock}}; font-size: 12px; color: #8B96A4">Read-only</span>
+<span style="display: {{r.hover}}; gap: 6px">
+<button style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 500 13px Inter, sans-serif; cursor: pointer">Duplicate</button>
+<button style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #293A4B; background: none; color: #FFB99F; font: 500 13px Inter, sans-serif; cursor: pointer">Delete</button>
+</span>
+</div>
+</sc-for>
+</sc-for>
+</div>
+<dc-import name="Panel" kind="next" hint-size="320px,676px"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const r = (title, when, col, opts) => ({ title, when, col, bg: opts === 'hover' ? '#172435' : 'transparent', hover: opts === 'hover' ? 'flex' : 'none', lock: opts === 'ro' ? 'inline' : 'none' });
+return {
+groups: [
+{ label: 'TODAY · SAT 19 DEC', rows: [r('Farmers market', '09:30 – 11:00 · Gasworks · Life', '#27916D'), r('Call Mum', '15:00 – 15:45 · Personal', '#D9607F', 'hover'), r('Dinner at Ana\u2019s', '19:00 – 21:30 · Brunswick · Personal', '#D9607F')] },
+{ label: 'TOMORROW · SUN 20 DEC', rows: [r('Brunch', '10:30 – 12:00 · Personal', '#D9607F')] },
+{ label: 'MON 21 DEC', rows: [r('Team sync', '09:00 – 09:45 · Weekly · Work', '#3D8BD8')] },
+{ label: 'TUE 22 DEC', rows: [r('Dentist', '14:00 – 15:00 · Life', '#27916D')] },
+{ label: 'WED 23 DEC', rows: [r('Beach house', '23 – 27 Dec · All day · Personal', '#D9607F')] },
+{ label: 'FRI 25 DEC', rows: [r('Christmas Day', 'All day · Public holidays · VIC', '#CF6A50', 'ro')] }
+]
+};
+}
+}
+</script>
+</body>
+</html>

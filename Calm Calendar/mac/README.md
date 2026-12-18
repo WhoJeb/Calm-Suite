@@ -36,13 +36,13 @@ Delete that file to start again with fresh sample data.
 
 1. Start `calm-server` (see `Project Calm/calm-server/README.md`). Its pairing
    code is `CALM_PAIRING_CODE` in `calm-server/.env`.
-2. In the app, click the gear at the bottom of the sidebar (or the sync line
-   next to it). Enter the server address (default `http://127.0.0.1:8787`; over
+2. In the app, click the sync label at the top right of the window (or
+   Calendars → Settings, or ⌘,). Enter the server address (default `http://127.0.0.1:8787`; over
    Tailscale use the server's tailnet name) and the pairing code, then
    **Pair this Mac**.
 3. That's it. The app syncs on start, ~3 s after each change, every 5 minutes,
    when the server announces a change (live event stream), and on **Sync now**.
-   The sidebar's bottom line shows the state ("Synced 2 min ago",
+   The label at the top right shows the state ("Synced 2 min ago",
    "Offline · 3 changes waiting", …).
 
 First sync: if the server already has calendars, the untouched sample data on
@@ -100,7 +100,7 @@ behaviour so the app is easy to find and ⌘Tab works.
 
 ## Import, export, Trash, undo
 
-- **Import .ics…** (Settings): choose a file, then a calendar (or a new one
+- **Import .ics** (Calendars sheet): choose a file, then a calendar (or a new one
   named after the file). Works with Proton, Google, Apple, Outlook and
   Thunderbird exports: time zones (IANA, Windows names, VTIMEZONE locations),
   all-day events, repeat rules, skipped dates, changed and cancelled
@@ -108,13 +108,14 @@ behaviour so the app is easy to find and ⌘Tab works.
   does not use is kept at the end of the description under "Imported
   details:" and counted in the summary. Importing the same file again updates
   the events it imported before instead of duplicating them.
-- **Export calendar…** (Settings): one calendar or all, as a standard .ics file.
-- **Trash** (sidebar footer): events deleted in the last 30 days. Restoring
+- **Export everything** (Calendars sheet): all calendars, as a standard .ics file.
+- **Trash** (Calendars sheet, bottom): events deleted in the last 30 days. Restoring
   creates a *new* event with the same details (the server treats deletions
   as final). Deleted rows are removed for good after 30 days, or when you
   empty the Trash, but only once the deletion has reached the server.
-- **⌘Z / ⇧⌘Z** undo and redo the last 50 changes made in this session (an
-  import or a "this and following" edit is one step). Undoing a delete
+- **Undo** on the toast after every change, and **⌘Z / ⇧⌘Z**, undo and redo
+  the last 50 changes made in this session (an import or a "this and following"
+  edit is one step). Undoing a delete
   restores the event as a new event, as above.
 
 ## Folder structure
@@ -123,8 +124,8 @@ behaviour so the app is easy to find and ⌘Tab works.
 mac/
 ├── src/                         Svelte front end (what you see)
 │   ├── routes/
-│   │   ├── +layout.svelte       loads fonts + global styles
-│   │   └── +page.svelte         the app screen: state, keyboard shortcuts
+│   │   ├── +layout.svelte       loads the Inter font + global styles
+│   │   └── +page.svelte         the window: state, every save, keyboard shortcuts
 │   └── lib/
 │       ├── api.ts               the only file that calls Rust (invoke) or listens to its events
 │       ├── mock.ts              fake data when running in a plain browser
@@ -133,27 +134,36 @@ mac/
 │       ├── monthLayout.ts       where events go in the month grid (pure logic)
 │       ├── daySpans.ts          which days an event touches, clipped per day (all views)
 │       ├── timeGrid.ts          Week/Day layout: columns, all-day lanes, drag maths
-│       ├── quickAdd.ts          the ⌘K natural-language parser (pure, tested)
-│       ├── repeat.ts            the repeat picker's choices ↔ RRULE text
-│       ├── settings.ts          constants + the week-start preference (localStorage)
+│       ├── quickAdd.ts          the New event box's natural-language parser (pure, tested)
+│       ├── rrule.ts             repeat presets + custom repeat ↔ RRULE text (pure, tested)
+│       ├── prefs.svelte.ts      per-device preferences (Settings), kept in localStorage
+│       ├── settings.ts          constants (calendar glyphs)
 │       ├── syncStatus.svelte.ts shared, live sync status (from the `sync-status` event)
-│       ├── syncText.ts          words for the sync status line
+│       ├── syncText.ts          words for the sync status label
 │       ├── styles/
-│       │   ├── tokens.css       GENERATED from design/tokens.json
-│       │   └── global.css       base Paper-skin styles
-│       └── components/
-│           ├── Header.svelte    title, ‹ Today ›, view switcher
-│           ├── Sidebar.svelte   mini-month, calendars, labels (create/edit/delete), sync line
-│           ├── SettingsPanel.svelte  sync, week start, .ics import/export, reminders note
-│           ├── TrashPanel.svelte     deleted events of the last 30 days (restore, empty)
-│           ├── SyncStatus.svelte     the quiet sync line
+│       │   ├── tokens.css       GENERATED from design/tokens.json (Meridian theme)
+│       │   └── global.css       base styles: fields, buttons, switches, dialogs
+│       └── ui/
+│           ├── Header.svelte         title band, big title, New event box, views, tools
+│           ├── QuickAddBox.svelte    the New event box (⌘K) with its live preview card
+│           ├── MonthView.svelte      the month (week numbers, bars, drag to move)
+│           ├── TimeView.svelte       Week and Day (hour grid, drag to create/move/resize,
+│           │                         second time zone, now line)
+│           ├── AgendaView.svelte     the Upcoming list
+│           ├── SidePanel.svelte      mini month, the day's list, Up next, or the selected event
 │           ├── MiniMonth.svelte
-│           ├── MonthGrid.svelte the month view
-│           ├── TimeGrid.svelte  the Week and Day views (hour grid, drag/resize)
-│           ├── AgendaView.svelte the agenda list
-│           ├── QuickAdd.svelte  the ⌘K bar with live preview
-│           ├── SearchPanel.svelte search ("/")
-│           └── EventEditor.svelte  side panel for creating/editing
+│           ├── QuickCreate.svelte    the small New event card beside a clicked time
+│           ├── EventEditor.svelte    the full editor (sheet on the right)
+│           ├── RepeatDialog.svelte   custom repeat: every N, weekdays, ends
+│           ├── ScopeDialog.svelte    this / this and following / all
+│           ├── CalendarsSheet.svelte show/hide, colours, default reminders, .ics, Trash
+│           ├── SettingsDialog.svelte preferences, look, sync (pair, Sync now, Unpair)
+│           ├── SearchDialog.svelte
+│           ├── TrashDialog.svelte
+│           ├── Toast.svelte + toasts.svelte.ts   "Saved … · Undo"
+│           ├── Dialog.svelte         the shared modal frame
+│           ├── Icon.svelte           line icons
+│           └── look.ts               colours, readable ink, swatches, date words
 ├── src-tauri/                   Rust back end (where data lives)
 │   ├── src/
 │   │   ├── lib.rs               starts Tauri, opens the DB, registers commands
@@ -237,9 +247,10 @@ columns on every table:
 
 **Where the look comes from.** `design/tokens.json` holds the colours, fonts
 and sizes. `npm run tokens` (run automatically by `npm run dev` / `build`) turns
-it into CSS variables like `--color-ink`. Dark mode (Warm Night) follows the
-system setting automatically. Fonts (Literata, Atkinson Hyperlegible) are
-installed from npm and bundled into the app; nothing is downloaded at runtime.
+it into CSS variables like `--color-ink`; this app uses the Meridian theme
+(the suite's default look). Dark and light follow the Mac, or the Appearance
+setting, which sets the window's own theme. The Inter font is installed from
+npm and bundled into the app; nothing is downloaded at runtime.
 
 ## Keyboard
 
@@ -248,11 +259,19 @@ installed from npm and bundled into the app; nothing is downloaded at runtime.
 | M / W / D / A | Month / Week / Day / Agenda view |
 | T | Go to today |
 | ← / K, → / J | Previous / next period (month, week, day; a week in Agenda) |
-| N | New event (selected day, or today) |
-| ⌘Z / ⇧⌘Z | Undo / redo the last change |
+| N | New event (selected day) |
+| ⌘K | New event box ("Lunch with Sam fri 1pm #personal @Café", "go to 4 March", "week") |
 | / or ⌘F | Search |
-| ⌘K | Quick add / command bar ("Lunch with Sam fri 1pm #personal", "go to 4 March", "week") |
-| Alt+↑/↓, Alt+←/→ | On a focused event in Week/Day: move 15 minutes / a day |
+| ⌘, | Settings |
+| Return | Edit the selected event |
+| ⌫ | Delete the selected event (a repeating one asks which) |
+| ⌘D | Duplicate the selected event |
+| ⌘Z / ⇧⌘Z | Undo / redo the last change |
+| ⌘Return | Save, in the editor |
+| Alt+↑/↓, Alt+←/→ | On a focused event in Week/Day: move 15 minutes / a day (Month: Alt+←/→) |
 | Alt+Shift+↑/↓ | On a focused event in Week/Day: end 15 minutes earlier / later |
-| \\ | Show/hide sidebar |
-| Esc | Cancel a drag or pending drop, close quick add/search, the "+ N more" list, or the editor |
+| Esc | Close what is open (card, dialog, editor), cancel a drag, else clear the selection |
+
+Mouse: click a time to add an event there, drag down empty time to choose its
+length, drag an event to move it, drag its bottom edge to change its end;
+double-click a day in Month to add one that day.

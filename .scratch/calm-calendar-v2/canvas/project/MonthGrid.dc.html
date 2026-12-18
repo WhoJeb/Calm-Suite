@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Month grid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; z-index: 0; isolation: isolate; width: 960px; height: 676px; box-sizing: border-box; padding: 0 12px; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: {{t.bg}}; color: {{t.ink}}">
+<div style="display: grid; grid-template-columns: 40px repeat(7, minmax(0, 1fr)); height: 34px; align-items: center; font-size: 13px; font-weight: 500; color: {{t.ink2}}; text-align: center">
+<span></span>
+<sc-for list="{{heads}}" as="h" hint-placeholder-count="7"><span>{{h}}</span></sc-for>
+</div>
+<sc-for list="{{weeks}}" as="w" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 40px repeat(7, minmax(0, 1fr)); grid-template-rows: 28px repeat(3, 19px) 13px; row-gap: 2px; height: 107px; box-sizing: border-box; border-top: 1px solid {{w.grid}}">
+<span style="grid-column: 1; grid-row: 1 / -1; font-size: 12px; color: {{w.ink2}}; text-align: center; padding-top: 9px">{{w.wn}}</span>
+<sc-for list="{{w.cells}}" as="c" hint-placeholder-count="7">
+<button aria-label="{{c.aria}}" style="grid-column: {{c.col}}; grid-row: 1 / -1; margin: 0 2px; border: 0; border-radius: 10px; padding: 3px 0 0; display: flex; justify-content: center; align-items: flex-start; cursor: pointer; font: inherit; background: {{c.bg}}">
+<span style="width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: {{c.fw}}; background: {{c.circ}}; color: {{c.fg}}">{{c.n}}</span>
+</button>
+</sc-for>
+<sc-for list="{{w.pills}}" as="p" hint-placeholder-count="2">
+<div style="grid-row: {{p.row}}; grid-column: {{p.col}}; z-index: 1; pointer-events: none; margin: 0 5px; border-radius: 6px; padding: 0 7px; font-size: 12px; line-height: 19px; font-weight: {{p.fw}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: {{p.bg}}; color: {{p.fg}}"><span style="display: inline-block; width: {{p.dotW}}; height: 7px; border-radius: 50%; margin-right: {{p.dotM}}; vertical-align: 1px; background: {{p.dot}}"></span>{{p.label}}</div>
+</sc-for>
+<sc-for list="{{w.more}}" as="m" hint-placeholder-count="0">
+<span style="grid-row: 5; grid-column: {{m.col}}; z-index: 1; pointer-events: none; font-size: 11px; line-height: 13px; text-align: center; color: {{m.fg}}">{{m.label}}</span>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"light":{"editor":"boolean","default":false},"sel":{"editor":"int","default":19,"min":1,"max":31},"dim":{"editor":null,"default":false},"$preview":{"width":960,"height":676}}'>
+class Component extends DCLogic {
+renderVals() {
+const D = { bg: '#0B1420', up: '#172435', grid: '#1A2737', ink: '#F3F0EC', ink2: '#8B96A4', acc: '#FFB99F', accInk: '#2A1A14', out: '#4C5A6A' };
+const L = { bg: '#F6F3EE', up: '#FFFFFF', grid: '#E8E2D8', ink: '#0B1420', ink2: '#556171', acc: '#FFB99F', accInk: '#2A1A14', out: '#A9A39A' };
+const t = this.props.light ? L : D;
+const sel = this.props.sel ?? 19, today = 19;
+const C = { personal: '#D9607F', work: '#3D8BD8', life: '#27916D', hobbies: '#B36AD6', hol: '#CF6A50' };
+// [title, calendar, first day, last day, start time]; day 0 = Mon 30 Nov, 32 = Fri 1 Jan
+const E = [
+['Studio shoot', 'work', 1, 1], ['Track day', 'work', 7, 7],
+['Team sync', 'work', 14, 14, '09:00'], ['Run', 'life', 15, 15, '07:00'], ['Climbing', 'hobbies', 16, 16, '18:30'],
+['Sam\u2019s birthday', 'personal', 17, 17], ['Lunch with Sam', 'personal', 17, 17, '12:30'], ['Run', 'life', 18, 18, '07:00'],
+['Farmers market', 'life', 19, 19, '09:30'], ['Call Mum', 'personal', 19, 19, '15:00'], ['Dinner at Ana\u2019s', 'personal', 19, 19, '19:00'],
+['Brunch', 'personal', 20, 20, '10:30'], ['Team sync', 'work', 21, 21, '09:00'], ['Dentist', 'life', 22, 22, '14:00'],
+['Beach house', 'personal', 23, 27], ['Christmas Day', 'hol', 25, 25], ['Boxing Day', 'hol', 26, 26],
+['Team sync', 'work', 28, 28, '09:00'], ['Boxing Day (additional)', 'hol', 28, 28], ['Guitar lesson', 'hobbies', 29, 29, '17:00'],
+['New Year\u2019s Day', 'hol', 32, 32], ['Planning day', 'work', 36, 36, '10:00']
+];
+const weeks = [49, 50, 51, 52, 53, 1].map((wn, w) => {
+const ws = w * 7, we = ws + 6;
+const cells = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+const k = ws + i, out = k < 1 || k > 31, n = k < 1 ? 30 : k > 31 ? k - 31 : k;
+const isT = k === today, isS = k === sel;
+return { n, col: i + 2, aria: (k < 1 ? 'November ' : k > 31 ? 'January ' : 'December ') + n,
+bg: isS ? t.up : 'transparent', circ: isT ? t.acc : 'transparent', fg: isT ? t.accInk : out ? t.out : t.ink, fw: isT ? 700 : 500 };
+});
+const ev = E.filter((e) => e[2] <= we && e[3] >= ws).sort((x, y) =>
+(!!x[4] - !!y[4]) || ((y[3] - y[2]) - (x[3] - x[2])) || (x[2] - y[2]) || String(x[4] || '').localeCompare(String(y[4] || '')));
+const lanes = [], hid = [0, 0, 0, 0, 0, 0, 0], pills = [];
+for (const e of ev) {
+const s = Math.max(0, e[2] - ws), f = Math.min(6, e[3] - ws);
+let l = 0;
+while (lanes[l] && lanes[l].some((r) => !(f < r[0] || s > r[1]))) l++;
+if (l > 2) { for (let i = s; i <= f; i++) hid[i]++; continue; }
+(lanes[l] = lanes[l] || []).push([s, f]);
+const timed = !!e[4];
+pills.push({ label: e[0], row: l + 2, col: (s + 2) + ' / span ' + (f - s + 1), fw: timed ? 500 : 600,
+bg: timed ? 'transparent' : C[e[1]], fg: timed ? t.ink : '#0B1420', dot: C[e[1]], dotW: timed ? '7px' : '0px', dotM: timed ? '6px' : '0px' });
+}
+const more = hid.map((n, i) => ({ n, col: i + 2, label: '+' + n + ' more', fg: t.ink2 })).filter((m) => m.n);
+return { wn, cells, pills, more, grid: t.grid, ink2: t.ink2 };
+});
+return { t, weeks, heads: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] };
+}
+}
+</script>
+</body>
+</html>

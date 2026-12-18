@@ -12,9 +12,9 @@ const cal = (id: string, name: string, glyph: string, colour: string, sort_order
   id, name, glyph, colour, sort_order, default_reminders: [10], hidden: false, ...stamp,
 });
 const calendars: Calendar[] = [
-  cal("p", "Personal", "●", "#3F6C8C", 0),
-  cal("w", "Work", "■", "#8A6A2F", 1),
-  cal("h", "Health", "▲", "#4D7A55", 2),
+  cal("p", "Personal", "●", "#D9607F", 0),
+  cal("w", "Work", "■", "#3D8BD8", 1),
+  cal("h", "Health", "▲", "#27916D", 2),
 ];
 const labels: Label[] = [
   { id: "l1", name: "Family", colour: "#7A5C8C", ...stamp },

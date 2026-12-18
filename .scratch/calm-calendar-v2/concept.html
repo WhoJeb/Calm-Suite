@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calm Calendar rebuild</title>
+<meta name="claude:search" content="A concept for rebuilding a desktop calendar app in a dark navy and peach style taken from a phone calendar. It opens with a clickable desktop mock-up with month, week, day and agenda views, then lists every feature with where it comes from, the improvements, what gets dropped, the build order and open questions. Similar to a product redesign brief or feature audit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0B1420;--up:#172435;--line:#293A4B;--ink:#F3F0EC;--ink2:#8B96A4;--acc:#FFB99F;--now:#9DDCDE;--accInk:#2A1A14}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,52px);line-height:1.05;font-weight:900;letter-spacing:-.02em;margin:0 0 14px}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;font-weight:800;letter-spacing:-.01em;margin:0 0 12px}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;color:var(--ink);max-width:62ch}
+.muted{color:var(--ink2)}
+.small{font-size:13px}
+a{color:var(--acc)}
+.scroll{overflow-x:auto}
+nav.scroll{display:flex;gap:8px;padding:12px max(5vw,16px);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink2);padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px}
+nav.scroll a:hover{color:var(--ink);border-color:var(--ink2)}
+
+/* ---------- desktop mock-up ---------- */
+.win{background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 30px 80px #0008;margin-top:22px}
+.bar{display:flex;gap:8px;padding:12px 14px;background:#0E1826;border-bottom:1px solid var(--line)}
+.bar i{width:12px;height:12px;border-radius:50%;background:#3a4656}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 20px;padding:18px 22px 14px}
+.ttl .yr{font-size:13px;letter-spacing:.3em;color:var(--ink2);font-weight:600}
+.ttl .mo{font-size:clamp(30px,3.6vw,44px);font-weight:900;letter-spacing:-.03em;line-height:1}
+.seg{display:flex;background:var(--up);border-radius:999px;padding:4px;margin-left:auto}
+.seg button{font:600 14px Inter,sans-serif;color:var(--ink2);background:none;border:0;border-radius:999px;padding:8px 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#473D3F;color:var(--acc)}
+.qa{flex:1 1 180px;display:flex;align-items:center;gap:10px;background:var(--up);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px}
+.qa input{flex:1;background:none;border:0;color:var(--ink);font:16px Inter,sans-serif;outline:0}
+.qa input::placeholder{color:var(--ink2)}
+.qa kbd{font:12px Inter,sans-serif;color:var(--ink2);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.ic{display:flex;gap:4px}
+.ic button{width:44px;height:44px;border:0;background:none;color:var(--ink);border-radius:10px;cursor:pointer;display:grid;place-items:center}
+.ic button:hover,.ic button:focus-visible{background:var(--up)}
+.prev{display:none;padding:0 22px 12px}
+.prev span{display:inline-flex;gap:8px;align-items:center;background:var(--up);border-radius:999px;padding:6px 12px;font-size:14px;margin:0 6px 6px 0}
+.prev b{width:9px;height:9px;border-radius:50%;display:inline-block}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 300px;border-top:1px solid var(--line);height:560px}
+.main{overflow:auto;position:relative}
+.side{border-left:1px solid var(--line);overflow:auto;padding:18px}
+.lab{font-size:13px;letter-spacing:.22em;color:var(--ink2);font-weight:700;margin:0 0 12px}
+
+.mdays{display:grid;grid-template-columns:36px repeat(7,minmax(0,1fr));padding:10px 8px 4px;color:var(--ink2);font-size:13px;text-align:center}
+.wk{display:grid;grid-template-columns:36px repeat(7,minmax(0,1fr));grid-template-rows:34px repeat(3,21px) 15px;row-gap:3px;padding:0 8px;min-height:84px;border-top:1px solid #1a2737}
+.wn{grid-row:1/-1;grid-column:1;color:var(--ink2);font-size:12px;padding-top:12px;text-align:center}
+.cell{grid-row:1/-1;border-radius:10px;cursor:pointer;display:flex;justify-content:center;padding-top:6px}
+.cell:hover{background:#111d2c}
+.cell.sel{background:var(--up)}
+.cell span{width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-size:15px;font-weight:500}
+.cell.out span{color:#4c5a6a}
+.cell.today span{background:var(--acc);color:var(--accInk);font-weight:700}
+.pill{pointer-events:none;z-index:1;margin:0 3px;border-radius:6px;font-size:12px;font-weight:600;padding:2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#0B1420;line-height:18px}
+.pill.t{background:none;color:var(--ink);font-weight:500;padding-left:3px}
+.pill.t b{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.more{pointer-events:none;z-index:1;font-size:11px;color:var(--ink2);text-align:center}
+
+.row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #1a2737}
+.row .bar2{width:4px;border-radius:2px;flex:none}
+.row .t{font-weight:600}
+.row .s{color:var(--ink2);font-size:14px}
+.row .lk{margin-left:auto;color:var(--ink2);font-size:13px}
+.empty{text-align:center;padding:40px 10px;color:var(--ink2)}
+.empty .sun{width:64px;height:64px;border-radius:50%;background:var(--up);display:grid;place-items:center;margin:0 auto 14px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+.act{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0}
+.act span{text-align:center;font-size:12px;color:var(--ink2)}
+.act span i{display:block;font-style:normal;color:var(--acc);font-size:18px}
+
+.tg{display:grid;grid-template-columns:52px repeat(var(--n),minmax(0,1fr))}
+.tg .dh{text-align:center;padding:10px 0 6px;font-size:12px;color:var(--ink2);position:sticky;top:0;background:var(--bg);z-index:3}
+.tg .dh b{display:block;font-size:18px;color:var(--ink);margin:2px auto 0;width:34px;height:34px;line-height:34px;border-radius:50%}
+.tg .dh.today b{background:var(--acc);color:var(--accInk)}
+.tg .ad{border-bottom:1px solid var(--line);padding:4px 0;min-height:30px}
+.tg .ad.lb{font-size:11px;color:var(--ink2);padding:10px 4px 0;text-align:right}
+.tg .col{position:relative;border-left:1px solid var(--line)}
+.tg .hr{height:48px;border-top:1px solid #1a2737;font-size:11px;color:var(--ink2);text-align:right;padding-right:8px;transform:translateY(-8px)}
+.tg .ev{position:absolute;left:3px;right:3px;border-radius:8px;padding:4px 7px;font-size:12px;line-height:1.3;color:#0B1420;overflow:hidden}
+.tg .ev b{display:block;font-weight:700}
+.tg .nl{position:absolute;left:0;right:0;height:2px;background:var(--now);z-index:2}
+.tg .nl::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--now)}
+
+@media(max-width:820px){.body{grid-template-columns:minmax(0,1fr);height:auto}.main{height:520px}.side{border-left:0;border-top:1px solid var(--line)}.seg{margin-left:0}}
+
+/* ---------- document ---------- */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:22px}
+.step{background:var(--up);border-radius:16px;padding:20px}
+.step .k{font-size:13px;color:var(--acc);font-weight:700;margin-bottom:6px}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--ink2);font-weight:600;font-size:13px;padding:10px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid #1a2737;vertical-align:top}
+td:first-child{font-weight:600}
+tr.grp td{color:var(--acc);font-weight:700;padding-top:22px;border-bottom:1px solid var(--line)}
+td.new{color:var(--ink)}
+td.no{color:#5d6b7b}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:#473D3F;color:var(--acc);margin-left:6px;vertical-align:1px}
+ul.list{padding:0;margin:0;list-style:none}
+ul.list li{padding:14px 0;border-bottom:1px solid #1a2737}
+ul.list li b{display:block;margin-bottom:2px}
+.phases{display:grid;gap:10px;margin-top:18px}
+.ph{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start;background:var(--up);border-radius:14px;padding:16px 18px}
+.ph .n{font-weight:800;color:var(--acc)}
+.q{background:var(--up);border-radius:14px;padding:16px 18px;margin-bottom:10px}
+.q b{display:block;margin-bottom:4px}
+@media(max-width:600px){.ph{grid-template-columns:1fr;gap:4px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink2)}.stack td:empty{display:none}.stack tr.grp td{padding-inline-start:0}.stack tr.grp td::before{display:none}}
+button:focus-visible,input:focus-visible,.cell:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap">
+<h1>Calm Calendar, rebuilt in Meridian's image</h1>
+<p class="lede">The plan: give the Mac app Meridian's look and every Meridian feature, and keep Calm's engine underneath (Tower sync, repeat maths, reminders, .ics import). Nothing on the server or in your data is thrown away. Only the screens are rewritten from scratch.</p>
+<p class="muted small">The mock-up below is clickable: switch views, pick a day, try the keys M W D A. Events in it are made-up samples.</p>
+
+<div class="win" id="app">
+  <div class="bar"><i></i><i></i><i></i></div>
+  <div class="hd">
+    <div class="ttl"><div class="yr" id="yr">2026</div><div class="mo" id="mo">December</div></div>
+    <label class="qa" for="qa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFB99F" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><input id="qa" placeholder="New event: lunch with Sam fri 1pm @Cafe #Personal" autocomplete="off"><kbd>⌘K</kbd></label>
+    <div class="seg" role="group" aria-label="View" id="seg"></div>
+    <div class="ic">
+      <button title="Today (T)" aria-label="Today" id="today"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/><text x="12" y="18" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="Inter">19</text></svg></button>
+      <button title="Search (/)" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+      <button title="Calendars and settings" aria-label="Calendars and settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><path d="M15 4v4M9 10v4M17 16v4"/></svg></button>
+    </div>
+  </div>
+  <div class="prev" id="prev"></div>
+  <div class="body">
+    <div class="main" id="main"></div>
+    <aside class="side" id="side"></aside>
+  </div>
+</div>
+<p class="muted small" style="margin-top:12px">Desktop translation of Meridian: its bottom tabs become the view switch in the header, the list under its month becomes a day panel on the right, and its quick-create sheet becomes the type-to-add bar (which also understands plain English, a Calm feature Meridian lacks).</p>
+</div>
+</section>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#approach">Approach</a><a href="#features">Every feature</a><a href="#better">Improvements</a><a href="#drop">Dropped</a><a href="#engine">Engine changes</a><a href="#order">Build order</a><a href="#questions">Questions</a>
+</nav>
+
+<section class="band" id="approach">
+<div class="wrap">
+<h2>Keep the engine, replace everything you see</h2>
+<p>"Rewrite from scratch" applies to the screens. The parts that make syncing work took most of the effort and are tested against shared cases, so they stay. That keeps your Tower data, Ada and the Dashboard working on day one.</p>
+<div class="steps">
+  <div class="step"><div class="k">Stays</div><h3>Calm's engine</h3><p class="muted">Local database, offline changes queued and synced to Tower, live updates, pairing, repeat and "this / following / all" logic, reminder scheduling, .ics import and export, undo history, trash, menu-bar list.</p></div>
+  <div class="step"><div class="k">New</div><h3>Every screen</h3><p class="muted">A fresh Svelte front end in Meridian's look: header, month with day panel, week, day, agenda, quick create, editor, event detail, calendars sheet, settings, search.</p></div>
+  <div class="step"><div class="k">Added</div><h3>What Meridian has that Calm lacks</h3><p class="muted">Event colours, custom repeats on the Mac, per-calendar reminders, subscriptions, public holidays, second time zone, duplicate and share, snooze, synced preferences.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="features" style="background:#0E1826">
+<div class="wrap">
+<h2>Every feature, and where it lands</h2>
+<p class="muted">Meridian's column comes from its screens on your phone and the text inside the app. Calm's column comes from a read of the Mac and Android code.</p>
+<div class="scroll">
+<table class="stack" id="ft"><thead><tr><th>Feature</th><th>Meridian</th><th>Calm today</th><th>Rebuilt app</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</section>
+
+<section class="band" id="better">
+<div class="wrap">
+<h2>Improvements, from how a calendar actually gets used</h2>
+<div class="split">
+<ul class="list">
+<li><b>Most events are added in a hurry.</b>Typing "dentist tue 2pm" beats filling a form. The header bar parses it and shows exactly what will be created before you press Return. Clicking or dragging on an empty slot opens Meridian's small quick-create card for that time.</li>
+<li><b>Most looks are "what's today, what's next".</b>Month view keeps the selected day's list beside it, like Meridian's split screen, so you never leave month to read a day. The menu-bar list shows what's left of today.</li>
+<li><b>Changes are often mistakes.</b>Every move, edit and delete gets Meridian's Undo toast, backed by Calm's ⌘Z history (50 steps) and the 30-day trash.</li>
+<li><b>Repeats need more than presets.</b>The Mac currently can't make "every 2 weeks on Mon and Thu, 10 times". Meridian's custom repeat screen comes across whole.</li>
+</ul>
+<ul class="list">
+<li><b>Reminders should follow a rule you can see.</b>Today hidden calendars still remind you on the Mac but not on Android. New rule: each calendar has a "Remind me" switch and its own default reminders, separate from show/hide.</li>
+<li><b>Feeds belong on the server.</b>Meridian refreshes subscriptions on the phone only. Here Tower fetches them, so a uni timetable or Proton link shows up on every device and in Ada.</li>
+<li><b>Settings should match across devices.</b>Week start, 24-hour time, default length and calendar, second time zone and week numbers sync through Tower instead of living in one app's storage.</li>
+<li><b>A keyboard-first desktop.</b>Calm's shortcuts stay (M W D A, T, arrows, N, ⌘K, /, ⌥-arrows to nudge events), with a shortcut sheet on ?.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="drop" style="background:#0E1826">
+<div class="wrap">
+<h2>What gets dropped</h2>
+<div class="split">
+<ul class="list">
+<li><b>Daylight and Paper themes, and the sky painting.</b>Replaced by Meridian dark and light, following macOS.</li>
+<li><b>Labels</b><span class="chip">your call</span>Stored on events but never shown or filterable anywhere. Meridian's per-event colour covers the same need. Existing labels stay in the data.</li>
+</ul>
+<ul class="list">
+<li><b>Phone-only Meridian bits on the Mac.</b>App lock, encrypted backup files and phone-calendar access. Tower is the backup, .ics export gives a copy, and macOS login is the lock.</li>
+<li><b>Raw "Custom (RRULE)" text.</b>Every repeat gets a plain summary like "Every 2 weeks on Mon, Thu, 10 times".</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="engine">
+<div class="wrap">
+<h2>Engine changes needed for Meridian's features</h2>
+<div class="steps">
+  <div class="step"><div class="k">Events</div><p class="muted">Optional event colour (falls back to the calendar's). Duplicate is a new event with the same fields. Share writes one .ics.</p></div>
+  <div class="step"><div class="k">Calendars</div><p class="muted">"Remind me" switch, editable default reminders, a kind (yours, subscription, holidays), and a feed URL with refresh interval for subscriptions. Read-only calendars show a lock.</p></div>
+  <div class="step"><div class="k">Tower</div><p class="muted">A feed fetcher that turns subscriptions and Victorian public holidays into read-only calendars, synced like any other. A synced preferences record.</p></div>
+  <div class="step"><div class="k">Reminders</div><p class="muted">"On the day at 09:00" and "1 day before at 09:00" for all-day events on the Mac, Snooze 10 min, and a private mode that hides titles.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="order" style="background:#0E1826">
+<div class="wrap">
+<h2>Build order</h2>
+<p class="muted">Each step ends with something you can open and judge before the next starts.</p>
+<div class="phases" id="phases"></div>
+</div>
+</section>
+
+<section class="band" id="questions">
+<div class="wrap">
+<h2>Open questions</h2>
+<div id="qs"></div>
+<p class="muted small">Captures of Meridian and its in-app text are saved in the project under .scratch/calm-calendar-v2/meridian.</p>
+</div>
+</section>
+
+<script>
+{
+const C={personal:['Personal','#D9607F'],work:['Work','#3D8BD8'],life:['Life','#27916D'],hobbies:['Hobbies','#B36AD6'],hol:['Public holidays · VIC','#CF6A50']};
+const E=[
+ {t:'Studio shoot',c:'work',d:'2026-12-01'},
+ {t:'Track day',c:'work',d:'2026-12-07'},
+ {t:'Team sync',c:'work',d:'2026-12-14',s:'09:00',e:'09:45',l:'Repeats weekly'},
+ {t:'Team sync',c:'work',d:'2026-12-21',s:'09:00',e:'09:45',l:'Repeats weekly'},
+ {t:'Climbing',c:'hobbies',d:'2026-12-16',s:'18:30',e:'20:00',l:'Northside Boulders'},
+ {t:'Lunch with Sam',c:'personal',d:'2026-12-17',s:'12:30',e:'13:30',l:'Cafe Rosa'},
+ {t:'Run',c:'life',d:'2026-12-15',s:'07:00',e:'07:45'},
+ {t:'Run',c:'life',d:'2026-12-18',s:'07:00',e:'07:45'},
+ {t:'Farmers market',c:'life',d:'2026-12-19',s:'09:30',e:'11:00',l:'Gasworks'},
+ {t:'Call Mum',c:'personal',d:'2026-12-19',s:'15:00',e:'15:45'},
+ {t:'Dinner at Ana\u2019s',c:'personal',d:'2026-12-19',s:'19:00',e:'21:30',l:'Brunswick'},
+ {t:'Brunch',c:'personal',d:'2026-12-20',s:'10:30',e:'12:00'},
+ {t:'Dentist',c:'life',d:'2026-12-22',s:'14:00',e:'15:00'},
+ {t:'Beach house',c:'personal',d:'2026-12-23',to:'2026-12-27'},
+ {t:'Christmas Day',c:'hol',d:'2026-12-25',ro:1},
+ {t:'Boxing Day',c:'hol',d:'2026-12-26',ro:1},
+ {t:'Boxing Day (additional)',c:'hol',d:'2026-12-28',ro:1},
+ {t:'New Year\u2019s Day',c:'hol',d:'2027-01-01',ro:1},
+ {t:'Guitar lesson',c:'hobbies',d:'2026-12-29',s:'17:00',e:'18:00'},
+ {t:'Planning day',c:'work',d:'2027-01-05',s:'10:00',e:'16:00'}
+];
+const P=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const TODAY=P('2026-12-19'),NOW=10*60+40;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+E.forEach(e=>{e.a=P(e.d);e.b=e.to?P(e.to):e.a;e.all=!e.s});
+const on=d=>E.filter(e=>e.a<=d&&e.b>=d).sort((x,y)=>(y.all-x.all)||(x.s||'').localeCompare(y.s||''));
+const isoWeek=d=>{const t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+3-((d.getDay()+6)%7));const f=new Date(t.getFullYear(),0,4);return 1+Math.round(((t-f)/864e5-3+((f.getDay()+6)%7))/7)};
+let view='month',sel=TODAY;
+const $=i=>document.getElementById(i);
+const VIEWS=[['month','Month','M'],['week','Week','W'],['day','Day','D'],['agenda','Agenda','A']];
+$('seg').innerHTML=VIEWS.map(v=>`<button data-v="${v[0]}" title="${v[1]} (${v[2]})">${v[1]}</button>`).join('');
+const when=e=>e.all?(e.to?`${e.a.getDate()} – ${e.b.getDate()} ${MON[e.b.getMonth()].slice(0,3)} · All day`:'All day'):`${e.s} – ${e.e}`;
+const rowHTML=e=>`<div class="row"><div class="bar2" style="background:${C[e.c][1]}"></div><div><div class="t">${esc(e.t)}</div><div class="s">${esc(when(e))}${e.l?' · '+esc(e.l):''}</div><div class="s">${esc(C[e.c][0])}</div></div>${e.ro?'<div class="lk" title="Read-only">🔒︎</div>':''}</div>`;
+const dayLabel=d=>`${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()].slice(0,3)}`.toUpperCase();
+
+function month(){
+  const first=new Date(sel.getFullYear(),sel.getMonth(),1);
+  const start=add(first,-((first.getDay()+6)%7));
+  let h='<div class="mdays"><span></span>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')+'</div>';
+  for(let w=0;w<6;w++){
+    const ws=add(start,w*7),we=add(ws,6);
+    h+=`<div class="wk"><div class="wn">${isoWeek(ws)}</div>`;
+    for(let i=0;i<7;i++){const d=add(ws,i);const cls=['cell'];if(d.getMonth()!==sel.getMonth())cls.push('out');if(+d===+TODAY)cls.push('today');if(+d===+sel)cls.push('sel');
+      h+=`<div class="${cls.join(' ')}" style="grid-column:${i+2}" data-d="${key(d)}" tabindex="0" role="button" aria-label="${d.getDate()} ${MON[d.getMonth()]}"><span>${d.getDate()}</span></div>`}
+    const evs=E.filter(e=>e.a<=we&&e.b>=ws).sort((x,y)=>(y.all-x.all)||((y.b-y.a)-(x.b-x.a))||(x.a-y.a)||(x.s||'').localeCompare(y.s||''));
+    const lanes=[],hidden=Array(7).fill(0);
+    for(const e of evs){
+      const s=Math.max(0,Math.round((e.a-ws)/864e5)),f=Math.min(6,Math.round((e.b-ws)/864e5));
+      let L=0;while(lanes[L]&&lanes[L].some(r=>!(f<r[0]||s>r[1])))L++;
+      if(L>2){for(let i=s;i<=f;i++)hidden[i]++;continue}
+      (lanes[L]=lanes[L]||[]).push([s,f]);
+      const col=C[e.c][1];
+      h+=e.all?`<div class="pill" style="grid-row:${L+2};grid-column:${s+2}/span ${f-s+1};background:${col}">${esc(e.t)}</div>`
+             :`<div class="pill t" style="grid-row:${L+2};grid-column:${s+2}"><b style="background:${col}"></b>${esc(e.t)}</div>`;
+    }
+    hidden.forEach((n,i)=>{if(n)h+=`<div class="more" style="grid-row:5;grid-column:${i+2}">+${n} more</div>`});
+    h+='</div>';
+  }
+  return h;
+}
+
+function grid(days){
+  const H0=7,H1=23,ph=48;
+  let h=`<div class="tg" style="--n:${days.length}"><div class="dh"></div>`;
+  h+=days.map(d=>`<div class="dh${+d===+TODAY?' today':''}">${DOW[d.getDay()].toUpperCase()}<b>${d.getDate()}</b></div>`).join('');
+  h+='<div class="ad lb">all day</div>'+days.map(d=>`<div class="ad">${on(d).filter(e=>e.all).map(e=>`<div class="pill" style="background:${C[e.c][1]};margin:2px 3px">${esc(e.t)}</div>`).join('')}</div>`).join('');
+  let hrs='';for(let i=H0;i<H1;i++)hrs+=`<div class="hr">${i?String(i).padStart(2,'0')+':00':''}</div>`;
+  h+=`<div>${hrs}</div>`;
+  h+=days.map(d=>{
+    let c='';for(let i=H0;i<H1;i++)c+='<div style="height:48px;border-top:1px solid #1a2737"></div>';
+    for(const e of on(d).filter(e=>!e.all)){const m=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+      const top=(m(e.s)-H0*60)/60*ph,ht=Math.max(22,(m(e.e)-m(e.s))/60*ph-2);
+      c+=`<div class="ev" style="top:${top}px;height:${ht}px;background:${C[e.c][1]}"><b>${esc(e.t)}</b>${esc(e.s)}${e.l&&ht>44?' · '+esc(e.l):''}</div>`}
+    if(+d===+TODAY)c+=`<div class="nl" style="top:${(NOW-H0*60)/60*ph}px"></div>`;
+    return `<div class="col">${c}</div>`}).join('');
+  return h+'</div>';
+}
+
+function agenda(){
+  let h='<div style="padding:16px 22px">',d=TODAY;
+  for(let i=0;i<30;i++,d=add(d,1)){const l=on(d);if(!l.length)continue;h+=`<p class="lab" style="margin-top:14px">${dayLabel(d)}</p>`+l.map(rowHTML).join('')}
+  return h+'</div>';
+}
+
+function side(){
+  const l=on(sel);
+  let h=`<p class="lab">${dayLabel(sel)}</p>`;
+  if(!l.length)return h+`<div class="empty"><div class="sun"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFB99F" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></div><b>Nothing planned</b>Press N or type above to add one.</div>`;
+  h+=l.map(rowHTML).join('');
+  const e=l[0];
+  h+=`<p class="lab" style="margin-top:26px">SELECTED EVENT</p><div class="row" style="border:0"><div class="bar2" style="background:${C[e.c][1]}"></div><div><div class="t" style="font-size:18px">${esc(e.t)}</div><div class="s">${esc(when(e))}</div></div></div>
+  <div class="act"><span><i>✎</i>Edit</span><span><i>⧉</i>Duplicate</span><span><i>⇪</i>Share</span><span><i>⌫</i>Delete</span></div>
+  <p class="s muted small">Click any event to see it here. Reminders, notes, guests and repeat rule list under the actions, as in Meridian's detail page.</p>`;
+  return h;
+}
+
+function draw(){
+  $('yr').textContent=view==='agenda'?'AGENDA':sel.getFullYear();
+  $('mo').textContent=view==='agenda'?'Upcoming':MON[sel.getMonth()];
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  const ws=add(sel,-((sel.getDay()+6)%7));
+  $('main').innerHTML=view==='month'?month():view==='week'?grid([0,1,2,3,4,5,6].map(i=>add(ws,i))):view==='day'?grid([sel]):agenda();
+  $('side').innerHTML=side();
+  if(view==='week'||view==='day')$('main').scrollTop=48*1.5;
+}
+
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view=b.dataset.v;draw()}});
+$('main').addEventListener('click',e=>{const c=e.target.closest('[data-d]');if(c){sel=P(c.dataset.d);draw()}});
+$('main').addEventListener('keydown',e=>{const c=e.target.closest('[data-d]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel=P(c.dataset.d);draw()}});
+$('today').addEventListener('click',()=>{sel=TODAY;draw()});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.metaKey||e.ctrlKey)return;
+  const v={m:'month',w:'week',d:'day',a:'agenda'}[e.key.toLowerCase()];
+  if(v){view=v;draw()}else if(e.key.toLowerCase()==='t'){sel=TODAY;draw()}
+});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('qa').focus()}});
+$('qa').addEventListener('input',e=>{
+  const v=e.target.value.trim(),p=$('prev');
+  if(!v){p.style.display='none';return}
+  p.style.display='block';
+  p.innerHTML=`<span><b style="background:${C.personal[1]}"></b>${esc(v.replace(/\b(fri|1pm|tomorrow|tmrw)\b|[@#]\S+/gi,'').replace(/\s+/g,' ').trim()||v)}</span><span>Fri 25 Dec · 13:00 – 14:00</span><span>Personal</span><span class="muted">Return to add · ⌘Return for more options</span>`;
+});
+draw();
+
+const F=[
+ ['Views'],
+ ['Month','Week numbers; list of the tapped day underneath','Month grid, "+N more" popover','Month with day panel beside it, multi-day bars'],
+ ['Week','All-day lane, pinch for taller hours','Mac only','Yes, pinch or ⌘-scroll to zoom hours'],
+ ['Day','Yes','Yes (Android adds a sky strip)','Yes, with optional second time-zone column'],
+ ['Agenda','"Upcoming" list, swipe left to delete, right to duplicate','Yes','Meridian\u2019s rows, Delete and ⌘D on a row'],
+ ['Go to today, go to date','Today button shows the date','T, arrows, mini month','Today button plus all Calm keys'],
+ ['Creating and editing'],
+ ['Quick create','Sheet: title, time chip, calendar chip','⌘K bar that understands plain English','Both: the ⌘K bar, and a small card on a clicked or dragged slot'],
+ ['Full editor','All day, start, end, time zone search, repeat, calendar, colour, location, reminders, guests, notes','Same minus colour; typed 24-hour times','Meridian\u2019s editor as a side panel, with time pickers'],
+ ['Custom repeat','Every N, weekdays, ends never / on date / after N','Android only; Mac has presets','Yes, on the Mac too'],
+ ['Event colour','12 swatches or the calendar\u2019s','No','Yes'],
+ ['Move and resize','Long-press and drag','Mac drag, 15-minute snap, ⌥-arrow keys','Yes, plus drag on empty time to create'],
+ ['Duplicate, share as .ics','Yes','No','Yes'],
+ ['Undo','Toast after delete','⌘Z history, 50 steps, no toast','Both'],
+ ['Trash','No','30 days','Kept'],
+ ['Repeating event changes','Only this, or every occurrence','This, this and following, all','This, this and following, all'],
+ ['Calendars'],
+ ['Your calendars','Colour, show/hide, new, delete','Mac full; Android can\u2019t recolour or delete','Full on both'],
+ ['Per-calendar reminders','"Remind me" switch and default reminders','Stored, not editable','Yes'],
+ ['Labels','No','Stored, never shown','Dropped (your call)'],
+ ['Subscriptions','https and webcal feeds, refresh interval, Proton links','No','Yes, fetched by Tower for every device'],
+ ['Public holidays','Victoria built in, incl. Grand Final Friday','No','Yes, as a read-only calendar'],
+ ['Phone calendars','Reads and edits the phone\u2019s accounts','No','Not on the Mac (your call)'],
+ ['Import .ics','Yes, with a "Coming from Proton?" guide','Mac: Proton, Google, Apple, Outlook; re-import updates','Calm\u2019s importer, Meridian\u2019s guide'],
+ ['Export .ics','Yes','Yes','Yes'],
+ ['Invitations','Opens .ics invites, organiser, going / not going','Guests stored only','Open an invite file and add it'],
+ ['Reminders and settings'],
+ ['Notifications','Snooze 10 min, private mode','Click opens the event, survives sleep and DST','All of it'],
+ ['All-day reminders','"1 day before at 09:00"','Android only','Yes'],
+ ['Preferences','Week start, 24-hour, open on, default length and calendar, week numbers','Week start and theme, per device','Meridian\u2019s list, synced through Tower'],
+ ['Second time zone','Yes','No','Yes'],
+ ['Theme','Dark and light, follows phone','Daylight and Paper','Meridian dark and light, follows macOS'],
+ ['App lock, encrypted backup','PIN or fingerprint; passphrase backup','No','Not on the Mac'],
+ ['Widget','Home-screen upcoming list','Mac menu-bar list of today','Menu-bar list, restyled'],
+ ['Search','Titles, places, notes','Titles, places, notes','Also guests and changed occurrences'],
+ ['Sync across devices','None, phone only','Tower, offline-first, live','Unchanged']
+];
+document.querySelector('#ft tbody').innerHTML=F.map(r=>r.length===1?`<tr class="grp"><td colspan="4">${r[0]}</td></tr>`:`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="${r[2]==='No'?'no':''}">${r[2]}</td><td class="new">${r[3]}</td></tr>`).join('');
+
+const PH=[
+ ['Look','Turn Meridian\u2019s colours and type into Calm tokens; static mock-ups of every screen, dark and light. You approve.'],
+ ['Read','New shell: header, month with day panel, week, day, agenda, search, detail panel. Runs on your real synced data, read-only.'],
+ ['Edit','Quick create card and ⌘K bar, full editor, custom repeat, drag and resize, duplicate, delete with Undo toast, trash.'],
+ ['Calendars','Calendars sheet, settings, event colour, per-calendar reminders, synced preferences. Small server and sync additions.'],
+ ['Feeds','Tower fetches subscriptions and Victorian holidays; they arrive as read-only calendars.'],
+ ['Finish','Menu bar, notifications with snooze, shortcut sheet, keyboard pass. Retire the old screens.']
+];
+$('phases').innerHTML=PH.map(p=>`<div class="ph"><div class="n">${p[0]}</div><div class="muted">${p[1]}</div></div>`).join('');
+
+const Q=[
+ ['Android too?','Rebuild Calm Calendar on the phone in the same way, so your phone syncs with the Mac and Meridian can retire? Recommended, as a later phase.'],
+ ['Drop labels?','They exist in the data but no screen uses them; event colour replaces them.'],
+ ['Light mode','I captured Meridian in dark only. Should I briefly switch Meridian to light on your phone to copy it, or design light mode from the dark palette?'],
+ ['Apple Calendar accounts','Meridian can show the phone\u2019s own calendars. Do you want the Mac app to show iCloud/Google calendars from macOS too, or keep everything in Calm?'],
+ ['Holidays','Victorian public holidays only, or another region too?']
+];
+$('qs').innerHTML=Q.map(q=>`<div class="q"><b>${q[0]}</b><span class="muted">${q[1]}</span></div>`).join('');
+}
+</script>
+</body>
+</html>
