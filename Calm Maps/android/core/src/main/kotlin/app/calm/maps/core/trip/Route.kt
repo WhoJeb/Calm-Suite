@@ -1,5 +1,7 @@
 package app.calm.maps.core.trip
 
+import app.calm.maps.core.geo.LatLng
+
 /**
  * What the router returns for a [Trip]: one leg per stop, plus the whole route's shape.
  *

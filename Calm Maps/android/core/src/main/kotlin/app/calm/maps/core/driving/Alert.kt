@@ -1,9 +1,8 @@
 package app.calm.maps.core.driving
 
+import app.calm.maps.core.geo.AuState
+import app.calm.maps.core.geo.LatLng
 import java.time.Instant
-
-/** A position in WGS84 degrees. */
-data class LatLng(val lat: Double, val lng: Double)
 
 /**
  * Every kind of Alert (ADR 0008 point 1). Weather types are added later without changing the other fields.

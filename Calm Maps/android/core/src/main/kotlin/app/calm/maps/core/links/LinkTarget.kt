@@ -1,17 +1,11 @@
 package app.calm.maps.core.links
 
-/** A WGS 84 position. Latitude is within ±90 and longitude within ±180. */
-data class GeoPoint(val lat: Double, val lon: Double) {
-    init {
-        require(lat in -90.0..90.0) { "latitude out of range: $lat" }
-        require(lon in -180.0..180.0) { "longitude out of range: $lon" }
-    }
-}
+import app.calm.maps.core.geo.LatLng
 
 /** What a link or a piece of shared text points at (ADR 0006 decision 9). */
 sealed interface LinkTarget {
     /** A spot on the map, with the name the link gave it and the zoom it asked for, when known. */
-    data class Coordinate(val point: GeoPoint, val label: String? = null, val zoom: Double? = null) : LinkTarget
+    data class Coordinate(val point: LatLng, val label: String? = null, val zoom: Double? = null) : LinkTarget
 
     /** Text to run through the normal search. */
     data class Query(val text: String) : LinkTarget

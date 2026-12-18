@@ -1,20 +1,20 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Address
-import app.calm.maps.core.place.LatLon
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.place.PlaceSource
 import kotlin.math.cos
 
 /** Real Australian spots for tests. The user stands on King St, Newtown NSW 2042 unless a test says otherwise. */
 object Fixtures {
-    val newtownUser = LatLon(-33.8978, 151.1794)
-    val fitzroyUser = LatLon(-37.7990, 144.9780)
+    val newtownUser = LatLng(-33.8978, 151.1794)
+    val fitzroyUser = LatLng(-37.7990, 144.9780)
 
     /** A point [north] metres north and [east] metres east of [from] (flat-earth; fine for a few km). */
-    fun offset(from: LatLon, north: Double, east: Double): LatLon = LatLon(
+    fun offset(from: LatLng, north: Double, east: Double): LatLng = LatLng(
         from.lat + north / 111_320.0,
-        from.lon + east / (111_320.0 * cos(Math.toRadians(from.lat))),
+        from.lng + east / (111_320.0 * cos(Math.toRadians(from.lat))),
     )
 
     fun address(
@@ -23,12 +23,12 @@ object Fixtures {
         locality: String,
         state: String,
         postcode: String,
-        at: LatLon,
+        at: LatLng,
         unit: String? = null,
         source: PlaceSource = PlaceSource.GNAF,
         sourceId: String? = "GA${state}_${number}_${street}_$locality".replace(' ', '_'),
     ) = Place(
-        lat = at.lat, lon = at.lon, source = source, sourceId = sourceId,
+        point = at, source = source, sourceId = sourceId,
         address = Address(unit = unit, houseNumber = number, street = street, locality = locality, state = state, postcode = postcode),
     )
 
@@ -41,7 +41,7 @@ object Fixtures {
     val smithStFitzroy = address("12", "Smith St", "Fitzroy", "VIC", "3065", fitzroyUser)
 
     val marloweAndFinch = Place(
-        lat = offset(newtownUser, 0.0, -1100.0).lat, lon = offset(newtownUser, 0.0, -1100.0).lon,
+        point = offset(newtownUser, 0.0, -1100.0),
         name = "Marlowe & Finch", category = "cafe", openingHours = "Mo-Su 07:00-15:00",
         source = PlaceSource.OSM, sourceId = "node/1001",
         address = Address(houseNumber = "12", street = "Smith St", locality = "Newtown", state = "NSW", postcode = "2042"),

@@ -1,6 +1,6 @@
 package app.calm.maps.core.guidance
 
-import app.calm.maps.core.trip.LatLng
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.trip.Maneuver
 import app.calm.maps.core.trip.ManeuverModifier
 import app.calm.maps.core.trip.ManeuverType

@@ -1,8 +1,8 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.Geo
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Categories
-import app.calm.maps.core.place.Geo
-import app.calm.maps.core.place.LatLon
 import app.calm.maps.core.place.OpeningHours
 import app.calm.maps.core.place.Place
 import java.time.Instant
@@ -46,7 +46,7 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
     fun rank(
         query: ParsedQuery,
         candidates: List<Candidate>,
-        searchPoint: LatLon,
+        searchPoint: LatLng,
         now: Instant,
         zoneOf: (Place) -> ZoneId = TimeZones::forPlace,
     ): List<RankedResult> {
@@ -71,7 +71,7 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
         else -> 2
     }
 
-    private fun evaluate(q: ParsedQuery, c: Candidate, searchPoint: LatLon, now: Instant, zoneOf: (Place) -> ZoneId): RankedResult? {
+    private fun evaluate(q: ParsedQuery, c: Candidate, searchPoint: LatLng, now: Instant, zoneOf: (Place) -> ZoneId): RankedResult? {
         var place = c.place
         val a = place.address
         val closestHouseRow = c.nearestListed != null

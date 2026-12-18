@@ -1,7 +1,7 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.Geo
 import app.calm.maps.core.place.Categories
-import app.calm.maps.core.place.Geo
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.place.PlaceSource
 

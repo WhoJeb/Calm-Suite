@@ -32,7 +32,7 @@ class DuplicatesTest {
     @Test
     fun anAddressFixReplacesTheAddressItCorrects() {
         val fix = smithStNewtown.copy(
-            lat = smithStNewtown.lat + 0.0003, correctedByUser = true, source = PlaceSource.GNAF, sourceId = smithStNewtown.sourceId,
+            point = smithStNewtown.point.copy(lat = smithStNewtown.point.lat + 0.0003), correctedByUser = true, source = PlaceSource.GNAF, sourceId = smithStNewtown.sourceId,
         )
         val merged = Duplicates.merge(listOf(index(smithStNewtown), own(fix)))
         assertEquals(listOf(fix), merged.map { it.place })
@@ -40,7 +40,7 @@ class DuplicatesTest {
 
     @Test
     fun anAddressFixAlsoReplacesTheSameAddressFromAnotherSource() {
-        val fix = smithStNewtown.copy(correctedByUser = true, lat = smithStNewtown.lat + 0.001)
+        val fix = smithStNewtown.copy(correctedByUser = true, point = smithStNewtown.point.copy(lat = smithStNewtown.point.lat + 0.001))
         val fromOsm = smithStNewtown.copy(source = PlaceSource.OSM, sourceId = "node/77")
         assertEquals(listOf(fix), Duplicates.merge(listOf(online(fromOsm), own(fix))).map { it.place })
     }
@@ -57,12 +57,12 @@ class DuplicatesTest {
     fun theSameNumberAndStreetWithinThirtyMetresIsOneAddress() {
         val near = offset(smithStNewtown.point, 20.0, 0.0)
         val osm = smithStNewtown.copy(
-            lat = near.lat, lon = near.lon, source = PlaceSource.OSM, sourceId = "way/9",
+            point = near, source = PlaceSource.OSM, sourceId = "way/9",
             address = smithStNewtown.address.copy(postcode = null, street = "Smith Street"),
         )
         assertEquals(1, Duplicates.merge(listOf(index(smithStNewtown), online(osm))).size)
         val far = offset(smithStNewtown.point, 60.0, 0.0)
-        assertEquals(2, Duplicates.merge(listOf(index(smithStNewtown), online(osm.copy(lat = far.lat, lon = far.lon)))).size)
+        assertEquals(2, Duplicates.merge(listOf(index(smithStNewtown), online(osm.copy(point = far)))).size)
     }
 
     @Test
@@ -74,7 +74,7 @@ class DuplicatesTest {
     fun placesMergeWhenNamesAgreeWithinSeventyFiveMetresInTheSameGroup() {
         val near = offset(marloweAndFinch.point, 0.0, 40.0)
         val overture = marloweAndFinch.copy(
-            lat = near.lat, lon = near.lon, name = "Marlowe and Finch Cafe", source = PlaceSource.OVERTURE,
+            point = near, name = "Marlowe and Finch Cafe", source = PlaceSource.OVERTURE,
             sourceId = "08f2a", openingHours = null, phone = "02 9000 0000", website = "https://marlowe.example",
             category = "restaurant",
         )
@@ -92,14 +92,14 @@ class DuplicatesTest {
     fun placesSharingABrandMerge() {
         val near = offset(marloweAndFinch.point, 30.0, 0.0)
         val a = marloweAndFinch.copy(name = "McDonald's", brand = "McDonald's", category = "fast_food", sourceId = "node/1")
-        val b = a.copy(name = "Maccas King St", source = PlaceSource.OVERTURE, sourceId = "x", lat = near.lat, lon = near.lon)
+        val b = a.copy(name = "Maccas King St", source = PlaceSource.OVERTURE, sourceId = "x", point = near)
         assertEquals(1, Duplicates.merge(listOf(index(a), index(b))).size)
     }
 
     @Test
     fun placesTooFarApartOrInDifferentGroupsStaySeparate() {
         val far = offset(marloweAndFinch.point, 100.0, 0.0)
-        val twin = marloweAndFinch.copy(source = PlaceSource.OVERTURE, sourceId = "y", lat = far.lat, lon = far.lon)
+        val twin = marloweAndFinch.copy(source = PlaceSource.OVERTURE, sourceId = "y", point = far)
         assertEquals(2, Duplicates.merge(listOf(index(marloweAndFinch), index(twin))).size)
         val chemist = marloweAndFinch.copy(source = PlaceSource.OVERTURE, sourceId = "z", category = "pharmacy")
         assertEquals(2, Duplicates.merge(listOf(index(marloweAndFinch), index(chemist))).size)

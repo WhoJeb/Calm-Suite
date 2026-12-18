@@ -1,5 +1,6 @@
 package app.calm.maps.core.driving
 
+import app.calm.maps.core.geo.LatLng
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -135,6 +136,13 @@ class StateCameraReadersTest {
         val alerts = ActCameraReader.read(sample("act-traffic-speed-camera-locations.csv"), fetchedAt)
         val unmatched = alerts.filter { it.shape is AlertShape.StreetInSuburb }
         assertEquals(listOf(AlertShape.StreetInSuburb("Belconnen Way", emptyList())), unmatched.map { it.shape })
+    }
+
+    @Test
+    fun anActLatitudeThatLostItsDecimalPointIsReadWithItPutBack() {
+        val alerts = ActCameraReader.read(sample("act-traffic-speed-camera-locations.csv"), fetchedAt)
+        val northcott = alerts.first { it.label == "Northcott Drive, Campbell ACT" }
+        assertEquals(AlertShape.Point(LatLng(-35.292233, 149.162066)), northcott.shape)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.calm.maps.core.place
 
+import app.calm.maps.core.geo.LatLng
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,7 +31,7 @@ class PlaceTest {
 
     @Test
     fun aShownResultHasNoIdAndIsNotAnOwnPlace() {
-        val result = Place(lat = -33.8978, lon = 151.1794, address = newtown, source = PlaceSource.GNAF, sourceId = "GANSW123")
+        val result = Place(point = LatLng(-33.8978, 151.1794), address = newtown, source = PlaceSource.GNAF, sourceId = "GANSW123")
         assertNull(result.id)
         assertEquals(0, result.useCount)
         assertFalse(result.correctedByUser)
@@ -39,7 +40,7 @@ class PlaceTest {
 
     @Test
     fun savedLabelledNotedOrFixedPlacesAreOwnPlaces() {
-        val base = Place(lat = -33.8978, lon = 151.1794, address = newtown, source = PlaceSource.USER)
+        val base = Place(point = LatLng(-33.8978, 151.1794), address = newtown, source = PlaceSource.USER)
         assertTrue(base.copy(lists = setOf("favourites")).isOwn)
         assertTrue(base.copy(label = "Mum's").isOwn)
         assertTrue(base.copy(note = "Side gate").isOwn)
@@ -48,7 +49,7 @@ class PlaceTest {
 
     @Test
     fun aPlaceIsANamedOrCategorisedSpotAndAnAddressIsNeither() {
-        val address = Place(lat = -33.8978, lon = 151.1794, address = newtown, source = PlaceSource.GNAF)
+        val address = Place(point = LatLng(-33.8978, 151.1794), address = newtown, source = PlaceSource.GNAF)
         assertFalse(address.isNamedPlace)
         assertTrue(address.copy(name = "Marlowe & Finch").isNamedPlace)
         assertTrue(address.copy(category = "fuel").isNamedPlace)

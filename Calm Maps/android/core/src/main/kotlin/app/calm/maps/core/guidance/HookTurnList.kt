@@ -1,11 +1,10 @@
 package app.calm.maps.core.guidance
 
-import app.calm.maps.core.trip.LatLng
+import app.calm.maps.core.geo.Geo
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.trip.Maneuver
 import app.calm.maps.core.trip.ManeuverModifier
 import app.calm.maps.core.trip.ManeuverType
-import kotlin.math.cos
-import kotlin.math.sqrt
 
 /** One signed hook-turn intersection: where it is and the streets that meet there. */
 data class HookTurnSite(val location: LatLng, val streets: Set<String>)
@@ -27,20 +26,12 @@ class HookTurnList(val sites: List<HookTurnSite>) {
         if (maneuver.modifier != ManeuverModifier.RIGHT && maneuver.modifier != ManeuverModifier.SHARP_RIGHT) return false
         val street = maneuver.streetName?.let(::normalise)
         return sites.any { site ->
-            metresBetween(site.location, maneuver.location) <= MATCH_RADIUS_METRES &&
+            Geo.distanceMetres(site.location, maneuver.location) <= MATCH_RADIUS_METRES &&
                 (street == null || site.streets.any { normalise(it) == street })
         }
     }
 
     private fun normalise(street: String) = Speech.street(street).lowercase()
-
-    /** Flat-earth distance; plenty for tens of metres. */
-    private fun metresBetween(a: LatLng, b: LatLng): Double {
-        val metresPerDegree = 111_320.0
-        val dy = (a.lat - b.lat) * metresPerDegree
-        val dx = (a.lng - b.lng) * metresPerDegree * cos(Math.toRadians((a.lat + b.lat) / 2))
-        return sqrt(dx * dx + dy * dy)
-    }
 
     companion object {
         /** How close a turn must be to a listed intersection to match. Tune against real routes. */

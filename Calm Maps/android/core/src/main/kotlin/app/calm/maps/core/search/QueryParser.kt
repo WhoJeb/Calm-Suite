@@ -1,5 +1,6 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.AuState
 import java.text.Normalizer
 
 /**
@@ -63,15 +64,9 @@ class QueryParser(private val vocabulary: Vocabulary = Vocabulary()) {
     private val number = Regex("^\\d+[a-z]?(?:-\\d+[a-z]?)?$")
     private val postcodeForm = Regex("^\\d{4}$")
 
-    private val stateAbbreviations = mapOf(
-        "vic" to "VIC", "nsw" to "NSW", "qld" to "QLD", "sa" to "SA", "wa" to "WA", "tas" to "TAS",
-        "nt" to "NT", "act" to "ACT",
-    )
-    private val stateNames = mapOf(
-        listOf("victoria") to "VIC", listOf("new", "south", "wales") to "NSW", listOf("queensland") to "QLD",
-        listOf("south", "australia") to "SA", listOf("western", "australia") to "WA", listOf("tasmania") to "TAS",
-        listOf("northern", "territory") to "NT", listOf("australian", "capital", "territory") to "ACT",
-    )
+    /** `vic` → `VIC`, and `new south wales` (as words) → `NSW`: the short code an address's `state` holds. */
+    private val stateAbbreviations = AuState.entries.associate { it.code.lowercase() to it.code }
+    private val stateNames = AuState.entries.associate { it.fullName.lowercase().split(' ') to it.code }
 
     fun parse(text: String): ParsedQuery {
         val tokens = tokenize(text)

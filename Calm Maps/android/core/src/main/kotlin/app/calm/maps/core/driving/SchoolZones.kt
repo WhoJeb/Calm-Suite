@@ -1,5 +1,6 @@
 package app.calm.maps.core.driving
 
+import app.calm.maps.core.geo.AuState
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime

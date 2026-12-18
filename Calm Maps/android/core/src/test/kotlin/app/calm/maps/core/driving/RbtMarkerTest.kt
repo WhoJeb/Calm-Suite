@@ -1,5 +1,6 @@
 package app.calm.maps.core.driving
 
+import app.calm.maps.core.geo.LatLng
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test

@@ -1,5 +1,7 @@
 package app.calm.maps.core.links
 
+import app.calm.maps.core.geo.LatLng
+
 /**
  * Turns incoming text or a URL into a [LinkTarget]: the one way in for the search box, Android
  * share and view intents, and the Calm Calendar hand-off (ADR 0006 decision 9).
@@ -198,10 +200,10 @@ object LinkParser {
     /** `lat,lon` optionally followed by `(Label)`. */
     private val LABELLED_PAIR = Regex("""\s*([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)\s*(?:\((.*)\))?\s*""")
 
-    private fun point(lat: String, lon: String): GeoPoint? {
+    private fun point(lat: String, lon: String): LatLng? {
         val la = lat.trim().toDoubleOrNull() ?: return null
         val lo = lon.trim().toDoubleOrNull() ?: return null
-        return if (la in -90.0..90.0 && lo in -180.0..180.0) GeoPoint(la, lo) else null
+        return LatLng.orNull(la, lo)
     }
 
     /** Percent-decodes as UTF-8 with `+` as a space; a `%` not followed by two hex digits is kept as written. */

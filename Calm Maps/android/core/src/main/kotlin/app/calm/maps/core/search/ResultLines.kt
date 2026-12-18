@@ -1,9 +1,9 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.Geo
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Address
 import app.calm.maps.core.place.Categories
-import app.calm.maps.core.place.Geo
-import app.calm.maps.core.place.LatLon
 import app.calm.maps.core.place.OpeningHours
 import app.calm.maps.core.place.Place
 import java.time.Instant
@@ -38,7 +38,7 @@ object ResultLineFormatter {
      */
     fun format(
         place: Place,
-        from: LatLon?,
+        from: LatLng?,
         now: Instant?,
         userCountry: String = "AU",
         nearestListed: Place? = null,
@@ -88,12 +88,12 @@ object ResultLineFormatter {
     }
 
     /** The 8-point compass direction from [from] to [to], or null under 50 m. */
-    fun direction(from: LatLon, to: LatLon): String? {
+    fun direction(from: LatLng, to: LatLng): String? {
         if (Geo.distanceMetres(from, to) < NO_DIRECTION_UNDER_M) return null
         return Geo.compass8(Geo.bearingDegrees(from, to))
     }
 
-    fun distanceAndDirection(from: LatLon, to: LatLon): String {
+    fun distanceAndDirection(from: LatLng, to: LatLng): String {
         val d = distance(Geo.distanceMetres(from, to))
         return direction(from, to)?.let { "$d $it" } ?: d
     }
@@ -147,18 +147,7 @@ object ResultLineFormatter {
 
 /** The time zone a place keeps its opening hours in. */
 object TimeZones {
-    private val australia = mapOf(
-        "NSW" to "Australia/Sydney", "ACT" to "Australia/Sydney", "VIC" to "Australia/Melbourne",
-        "QLD" to "Australia/Brisbane", "SA" to "Australia/Adelaide", "WA" to "Australia/Perth",
-        "TAS" to "Australia/Hobart", "NT" to "Australia/Darwin",
-    )
-
     /** An Australian place's state zone; elsewhere the phone's own zone, since the user is usually there. */
-    fun forPlace(place: Place): ZoneId {
-        val state = place.address.state?.uppercase()
-        if (place.address.country.equals("AU", ignoreCase = true) && state != null) {
-            australia[state]?.let { return ZoneId.of(it) }
-        }
-        return ZoneId.systemDefault()
-    }
+    fun forPlace(place: Place): ZoneId =
+        place.address.auState?.let { ZoneId.of(it.zoneId) } ?: ZoneId.systemDefault()
 }

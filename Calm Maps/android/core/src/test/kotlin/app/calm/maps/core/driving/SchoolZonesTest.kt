@@ -3,6 +3,7 @@ package app.calm.maps.core.driving
 import app.calm.maps.core.driving.SchoolZoneStatus.ACTIVE
 import app.calm.maps.core.driving.SchoolZoneStatus.INACTIVE
 import app.calm.maps.core.driving.SchoolZoneStatus.UNSURE
+import app.calm.maps.core.geo.AuState
 import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,5 +1,6 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Place
 
 /**
@@ -40,24 +41,21 @@ object ClosestHouse {
         val below = sameSide.filter { it.number < n }.maxByOrNull { it.number }
         val above = sameSide.filter { it.number > n }.minByOrNull { it.number }
 
-        val (lat, lon, nearest) = when {
+        val (point, nearest) = when {
             below != null && above != null -> {
                 val f = (n - below.number).toDouble() / (above.number - below.number)
                 val nearest = if (n - below.number <= above.number - n) below else above
-                Triple(
-                    below.place.lat + f * (above.place.lat - below.place.lat),
-                    below.place.lon + f * (above.place.lon - below.place.lon),
-                    nearest,
-                )
+                val a = below.place.point
+                val b = above.place.point
+                LatLng(a.lat + f * (b.lat - a.lat), a.lng + f * (b.lng - a.lng)) to nearest
             }
-            below != null || above != null -> (below ?: above)!!.let { Triple(it.place.lat, it.place.lon, it) }
+            below != null || above != null -> (below ?: above)!!.let { it.place.point to it }
             else -> numbered.minWith(compareBy<Numbered> { kotlin.math.abs(it.number - n) }.thenBy { it.number })
-                .let { Triple(it.place.lat, it.place.lon, it) }
+                .let { it.place.point to it }
         }
         val listed = nearest.place
         val typedPlace = Place(
-            lat = lat,
-            lon = lon,
+            point = point,
             address = listed.address.copy(houseNumber = typed, unit = query.unit, unitType = query.unitType, level = null),
             source = listed.source,
             sourceId = null,

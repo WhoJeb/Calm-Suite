@@ -1,17 +1,23 @@
 package app.calm.maps.core.trip
 
+import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.place.Place
 import java.time.LocalDateTime
-
-/** A point on the map, in degrees (WGS 84). */
-data class LatLng(val lat: Double, val lng: Double)
 
 /**
  * One place in a [Trip], in order (GLOSSARY "Stop").
  *
- * Holds just what routing and guidance need. When the shared Place record lands in `:core`,
- * a stop should point at it rather than copy its fields.
+ * [position] is where the router goes: usually [place]'s own point, but a stop can be a bare spot with no
+ * record (a point tapped while planning). [place] is the search result, pin or saved place the stop came
+ * from, so the arrival line and the stop list can name it.
  */
-data class Stop(val position: LatLng, val name: String? = null)
+data class Stop(val position: LatLng, val place: Place? = null) {
+    /** A stop at [place]'s own point. */
+    constructor(place: Place) : this(place.point, place)
+
+    /** What to call the stop: the user's label ("Mum's"), else the place's name; null for a bare address or spot. */
+    val name: String? get() = place?.label ?: place?.name
+}
 
 enum class TravelMode { DRIVING, WALKING, CYCLING }
 

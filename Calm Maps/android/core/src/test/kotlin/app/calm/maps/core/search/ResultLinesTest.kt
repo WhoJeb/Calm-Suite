@@ -1,7 +1,7 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Address
-import app.calm.maps.core.place.LatLon
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.place.PlaceSource
 import app.calm.maps.core.search.Fixtures.newtownUser
@@ -18,7 +18,7 @@ class ResultLinesTest {
     /** Friday 18 Dec 2026, 6 pm in Sydney. */
     private val evening = Instant.parse("2026-12-18T07:00:00Z")
 
-    private fun lines(place: Place, from: LatLon? = newtownUser, now: Instant = morning, nearest: Place? = null, userCountry: String = "AU") =
+    private fun lines(place: Place, from: LatLng? = newtownUser, now: Instant = morning, nearest: Place? = null, userCountry: String = "AU") =
         ResultLineFormatter.format(place, from, now, userCountry = userCountry, nearestListed = nearest)
 
     // ---- Distance and direction ------------------------------------------------------------------------
@@ -91,9 +91,9 @@ class ResultLinesTest {
 
     @Test
     fun missingPartsAreSkippedWithTheirSeparators() {
-        val sparse = Place(lat = -33.9, lon = 151.18, source = PlaceSource.OSM, address = Address(street = "Smith St", locality = "Newtown"))
+        val sparse = Place(point = LatLng(-33.9, 151.18), source = PlaceSource.OSM, address = Address(street = "Smith St", locality = "Newtown"))
         assertEquals("Newtown", lines(sparse, from = null).line2Text)
-        val nothing = Place(lat = -33.9, lon = 151.18, source = PlaceSource.USER)
+        val nothing = Place(point = LatLng(-33.9, 151.18), source = PlaceSource.USER)
         assertEquals("", lines(nothing, from = null).line2Text)
     }
 
@@ -143,7 +143,7 @@ class ResultLinesTest {
     @Test
     fun aPlaceWithNoStreetAddressShowsItsSuburb() {
         val servo = Place(
-            lat = -33.9, lon = 151.18, name = "Ampol Foodary", category = "fuel", source = PlaceSource.OSM,
+            point = LatLng(-33.9, 151.18), name = "Ampol Foodary", category = "fuel", source = PlaceSource.OSM,
             address = Address(locality = "Newtown", state = "NSW", postcode = "2042"),
         )
         assertEquals("Newtown NSW 2042", lines(servo, from = null).line2Text)
@@ -155,7 +155,7 @@ class ResultLinesTest {
     @Test
     fun abroadTheCountryIsAddedWhenItIsNotTheUsersOwn() {
         val dallas = Place(
-            lat = 32.78, lon = -96.80, source = PlaceSource.OSM,
+            point = LatLng(32.78, -96.80), source = PlaceSource.OSM,
             address = Address(houseNumber = "1500", street = "Main St", locality = "Dallas", state = "TX", postcode = "75201", country = "US"),
         )
         assertEquals("Dallas, TX 75201, United States", lines(dallas, from = null).line2Text)

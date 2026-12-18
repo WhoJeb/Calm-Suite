@@ -1,18 +1,20 @@
 package app.calm.maps.core.links
 
+import app.calm.maps.core.geo.LatLng
+
 /**
  * Reads coordinates written as text: decimal (`-37.8136, 144.9631`, `37.8136 S 144.9631 E`) and
  * degrees-minutes(-seconds) (`37°48'49"S 144°57'47"E`, `37°48.817'S 144°57.783'E`).
  */
 internal object CoordinateText {
     /** The whole of [text] is a coordinate pair. */
-    fun exact(text: String): GeoPoint? {
+    fun exact(text: String): LatLng? {
         val match = PAIR.matchEntire(text.trim()) ?: return null
         return read(match, minDecimals = 1)
     }
 
     /** The first coordinate pair written somewhere inside [text]. */
-    fun find(text: String): GeoPoint? =
+    fun find(text: String): LatLng? =
         PAIR.findAll(text).firstNotNullOfOrNull { read(it, minDecimals = 3) }
 
     private const val HEMI = "[NSEW]"
@@ -43,7 +45,7 @@ internal object CoordinateText {
         return Axis(hemisphere, if (negative) -magnitude else magnitude, marked, degText.substringAfter('.', "").length)
     }
 
-    private fun read(m: MatchResult, minDecimals: Int): GeoPoint? {
+    private fun read(m: MatchResult, minDecimals: Int): LatLng? {
         val a = axis(m, 0) ?: return null
         val b = axis(m, GROUPS_PER_AXIS) ?: return null
         val aIsLat = a.hemisphere?.let { it == 'N' || it == 'S' }
@@ -61,6 +63,6 @@ internal object CoordinateText {
                 if (kotlin.math.abs(a.value) > 90 && kotlin.math.abs(b.value) <= 90) b.value to a.value else a.value to b.value
             }
         }
-        return if (lat in -90.0..90.0 && lon in -180.0..180.0) GeoPoint(lat, lon) else null
+        return LatLng.orNull(lat, lon)
     }
 }

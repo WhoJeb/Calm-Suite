@@ -1,7 +1,7 @@
 package app.calm.maps.core.search
 
-import app.calm.maps.core.place.Geo
-import app.calm.maps.core.place.LatLon
+import app.calm.maps.core.geo.Geo
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.search.Fixtures.address
 import app.calm.maps.core.search.Fixtures.offset
 import java.time.Instant
@@ -13,15 +13,15 @@ import kotlin.test.assertTrue
 
 class ClosestHouseTest {
     private val search = Search()
-    private val streetStart = LatLon(-33.8990, 151.1760)
+    private val streetStart = LatLng(-33.8990, 151.1760)
 
     /** House n of Smith St Newtown stands n × 10 m north of the street's start. */
-    private fun house(n: Int, locality: String = "Newtown", postcode: String = "2042", start: LatLon = streetStart) =
+    private fun house(n: Int, locality: String = "Newtown", postcode: String = "2042", start: LatLng = streetStart) =
         address("$n", "Smith St", locality, "NSW", postcode, offset(start, n * 10.0, 0.0))
 
     private fun street(vararg numbers: Int) = numbers.map { house(it) }
 
-    private fun assertNear(expected: LatLon, actual: LatLon) =
+    private fun assertNear(expected: LatLng, actual: LatLng) =
         assertTrue(Geo.distanceMetres(expected, actual) < 1.0, "expected $expected, got $actual")
 
     @Test

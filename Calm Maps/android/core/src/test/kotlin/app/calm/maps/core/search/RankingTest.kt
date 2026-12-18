@@ -1,7 +1,7 @@
 package app.calm.maps.core.search
 
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Address
-import app.calm.maps.core.place.LatLon
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.place.PlaceSource
 import app.calm.maps.core.search.Fixtures.address
@@ -30,13 +30,13 @@ class RankingTest {
 
     private fun index(vararg places: Place) = places.map { Candidate(it, SearchLayer.ON_PHONE_INDEX) }
 
-    private fun rank(text: String, candidates: List<Candidate>, from: LatLon = newtownUser, s: Search = search) =
+    private fun rank(text: String, candidates: List<Candidate>, from: LatLng = newtownUser, s: Search = search) =
         s.rank(s.parse(text), candidates, from, now)
 
-    private fun place(name: String, at: LatLon, category: String? = null, brand: String? = null, locality: String = "Newtown",
+    private fun place(name: String, at: LatLng, category: String? = null, brand: String? = null, locality: String = "Newtown",
                       state: String = "NSW", postcode: String = "2042", id: String = name, hours: String? = null,
                       attributes: Map<String, String> = emptyMap()) = Place(
-        lat = at.lat, lon = at.lon, name = name, category = category, brand = brand, source = PlaceSource.OSM, sourceId = id,
+        point = at, name = name, category = category, brand = brand, source = PlaceSource.OSM, sourceId = id,
         openingHours = hours, attributes = attributes,
         address = Address(locality = locality, state = state, postcode = postcode),
     )
@@ -156,7 +156,7 @@ class RankingTest {
 
     @Test
     fun anAddressFixIsTheTopExactResult() {
-        val fix = smithStNewtown.copy(correctedByUser = true, lat = smithStNewtown.lat + 0.0005)
+        val fix = smithStNewtown.copy(correctedByUser = true, point = smithStNewtown.point.copy(lat = smithStNewtown.point.lat + 0.0005))
         val results = rank("12 smith st newtown", index(smithStNewtown) + Candidate(fix, SearchLayer.OWN_PLACES))
         assertEquals(listOf(fix), results.map { it.place })
         assertTrue(results.single().exactAddress)
@@ -275,8 +275,8 @@ class RankingTest {
 
     @Test
     fun namesInOtherScriptsAreFound() {
-        val jiefangbei = place("解放碑", LatLon(29.557, 106.577), "restaurant", locality = "重庆", state = "Chongqing", postcode = "400010")
-        assertEquals(1, rank("解放碑", index(jiefangbei), from = LatLon(29.56, 106.58)).size)
+        val jiefangbei = place("解放碑", LatLng(29.557, 106.577), "restaurant", locality = "重庆", state = "Chongqing", postcode = "400010")
+        assertEquals(1, rank("解放碑", index(jiefangbei), from = LatLng(29.56, 106.58)).size)
     }
 
     @Test

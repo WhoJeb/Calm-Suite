@@ -1,12 +1,9 @@
-package app.calm.maps.core.driving
+package app.calm.maps.core.geo
 
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sqrt
-
-private const val EARTH_RADIUS_METRES = 6_371_008.8
-private const val METRES_PER_DEGREE = EARTH_RADIUS_METRES * PI / 180.0
 
 /** Where a point falls on a route: how far along it, and how far to the side. */
 internal data class RouteProjection(val alongMetres: Double, val sideMetres: Double)

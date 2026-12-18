@@ -1,5 +1,6 @@
 package app.calm.maps.core.links
 
+import app.calm.maps.core.geo.LatLng
 import java.util.Locale
 
 /**
@@ -18,9 +19,9 @@ data class ShareLink(
     companion object {
         private const val ZOOM = 17
 
-        fun build(point: GeoPoint, label: String? = null): ShareLink {
+        fun build(point: LatLng, label: String? = null): ShareLink {
             val lat = sixDecimals(point.lat)
-            val lon = sixDecimals(point.lon)
+            val lon = sixDecimals(point.lng)
             val name = label?.trim()?.ifEmpty { null }
             val url = "https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=$ZOOM/$lat/$lon"
             val geoUri = if (name == null) "geo:$lat,$lon" else "geo:$lat,$lon?q=$lat,$lon(${percentEncode(name)})"

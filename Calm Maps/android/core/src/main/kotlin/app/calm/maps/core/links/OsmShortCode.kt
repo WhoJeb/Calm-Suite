@@ -1,5 +1,7 @@
 package app.calm.maps.core.links
 
+import app.calm.maps.core.geo.LatLng
+
 /**
  * Decodes openstreetmap.org's short links (`osm.org/go/<code>`), the same way the site does
  * (openstreetmap-website `lib/short_link.rb`): each character holds 3 interleaved bits of x and y,
@@ -36,6 +38,6 @@ internal object OsmShortCode {
         val lat = y * 180.0 / 4294967296.0 - 90.0
         val zoom = z - 8 - Math.floorMod(zOffset, 3)
         if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
-        return LinkTarget.Coordinate(GeoPoint(lat, lon), zoom = zoom.toDouble())
+        return LinkTarget.Coordinate(LatLng(lat, lon), zoom = zoom.toDouble())
     }
 }

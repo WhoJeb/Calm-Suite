@@ -1,5 +1,6 @@
 package app.calm.maps.core.driving
 
+import app.calm.maps.core.geo.LatLng
 import java.time.Instant
 
 /*
@@ -20,10 +21,24 @@ private fun streetInSuburb(descriptor: String): AlertShape.StreetInSuburb {
     return AlertShape.StreetInSuburb(bareStreet(descriptor.substring(0, comma)), listOfNotNull(suburb.ifEmpty { null }))
 }
 
+/**
+ * A published coordinate pair, or null when either is missing or can't be a coordinate. A whole number that
+ * lost its decimal point (an ACT row gives `-35292233` for -35.292233) is read with the point put back after
+ * Australia's usual two latitude or three longitude digits.
+ */
 private fun coordinate(lat: String, lng: String): LatLng? {
-    val la = lat.toDoubleOrNull() ?: return null
-    val ln = lng.toDoubleOrNull() ?: return null
-    return LatLng(la, ln)
+    val la = axis(lat, integerDigits = 2, limit = 90.0) ?: return null
+    val ln = axis(lng, integerDigits = 3, limit = 180.0) ?: return null
+    return LatLng.orNull(la, ln)
+}
+
+private fun axis(text: String, integerDigits: Int, limit: Double): Double? {
+    val value = text.trim().toDoubleOrNull() ?: return null
+    if (kotlin.math.abs(value) <= limit) return value
+    val digits = text.trim().removePrefix("-")
+    if (!digits.all { it.isDigit() } || digits.length <= integerDigits) return null
+    val repaired = "${digits.substring(0, integerDigits)}.${digits.substring(integerDigits)}".toDouble()
+    return if (text.trim().startsWith("-")) -repaired else repaired
 }
 
 /**

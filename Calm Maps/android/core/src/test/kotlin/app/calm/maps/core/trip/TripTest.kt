@@ -1,14 +1,20 @@
 package app.calm.maps.core.trip
 
+import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.place.Place
+import app.calm.maps.core.place.PlaceSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class TripTest {
-    private val mums = Stop(LatLng(-37.8136, 144.9631), "Mum's")
-    private val servo = Stop(LatLng(-37.80, 144.95), "Servo")
-    private val work = Stop(LatLng(-37.82, 144.97), "Work")
+    private fun stop(lat: Double, lng: Double, label: String) =
+        Stop(Place(LatLng(lat, lng), label = label, source = PlaceSource.USER))
+
+    private val mums = stop(-37.8136, 144.9631, "Mum's")
+    private val servo = stop(-37.80, 144.95, "Servo")
+    private val work = stop(-37.82, 144.97, "Work")
 
     @Test
     fun theDestinationIsTheLastStop() {

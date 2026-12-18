@@ -1,12 +1,13 @@
 package app.calm.maps.core.links
 
+import app.calm.maps.core.geo.LatLng
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LinkParserTest {
     private fun spot(lat: Double, lon: Double, label: String? = null, zoom: Double? = null) =
-        LinkTarget.Coordinate(GeoPoint(lat, lon), label, zoom)
+        LinkTarget.Coordinate(LatLng(lat, lon), label, zoom)
 
     @Test
     fun geoUriWithCoordinatesOpensThatSpot() {
@@ -305,6 +306,6 @@ class LinkParserTest {
     private fun LinkTarget?.roundedTo(places: Int): LinkTarget? {
         if (this !is LinkTarget.Coordinate) return this
         val f = Math.pow(10.0, places.toDouble())
-        return copy(point = GeoPoint(Math.round(point.lat * f) / f, Math.round(point.lon * f) / f))
+        return copy(point = LatLng(Math.round(point.lat * f) / f, Math.round(point.lng * f) / f))
     }
 }

@@ -1,5 +1,6 @@
 package app.calm.maps.core.trip
 
+import app.calm.maps.core.geo.LatLng
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
