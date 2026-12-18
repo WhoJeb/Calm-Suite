@@ -1,40 +1,39 @@
-package app.calm.maps.ui
+package app.calm.maps.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.maplibre.android.MapLibre
-import org.maplibre.android.camera.CameraPosition
-import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapView
 
-/** Where the map opens until location exists: Newtown, Sydney (the suburb in the mockups). */
-private val START = LatLng(-33.8978, 151.1794)
+/** The shell's one controller; [initialCamera] is where the map opens (the last camera, after a recreate). */
+@Composable
+fun rememberMapLibreController(initialCamera: CameraState): MapLibreController {
+    val density = LocalDensity.current.density
+    return remember { MapLibreController(density, initialCamera) }
+}
 
 /**
- * A MapLibre [MapView] in Compose, driven by the screen's lifecycle. MapLibre's logo and
- * attribution button are off; the screen draws the attribution itself above its scrims.
+ * The one MapLibre [MapView], driven by the activity's lifecycle and attached to [controller]. The app shell
+ * draws it once, behind every screen; screens never create a map of their own. MapLibre's logo and attribution
+ * button are off; the screens draw the attribution themselves above their scrims.
  */
 @Composable
-fun CalmMap(styleUrl: String, modifier: Modifier = Modifier) {
+fun MapLibreMapView(controller: MapLibreController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
         MapLibre.getInstance(context)
         MapView(context).apply {
             onCreate(null)
-            getMapAsync { map ->
-                map.uiSettings.isLogoEnabled = false
-                map.uiSettings.isAttributionEnabled = false
-                map.cameraPosition = CameraPosition.Builder().target(START).zoom(14.0).build()
-                map.setStyle(styleUrl)
-            }
+            getMapAsync(controller::attach)
         }
     }
     DisposableEffect(lifecycle, mapView) {
@@ -43,6 +42,7 @@ fun CalmMap(styleUrl: String, modifier: Modifier = Modifier) {
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            controller.detach()
             driver.moveTo(Lifecycle.State.DESTROYED)
         }
     }

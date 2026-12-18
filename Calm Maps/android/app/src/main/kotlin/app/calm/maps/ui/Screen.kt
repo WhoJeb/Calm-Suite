@@ -1,0 +1,50 @@
+package app.calm.maps.ui
+
+import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.place.Place
+import app.calm.maps.core.trip.Trip
+
+/**
+ * Where the app is: one entry per screen, carrying what that screen shows. The shared map stays behind all of
+ * them; a screen only draws its sheet and controls (ADR 0004 decision 6, the nine mockup screens).
+ */
+sealed interface Screen {
+    /** Mockup 01 (and 09 in the light palette). */
+    data object Home : Screen
+
+    /** Mockup 02. [query] is the text in the box when the screen opens (a pasted link, a chip's word). */
+    data class Search(val query: String = "") : Screen
+
+    /** Mockup 03. */
+    data class PlaceCard(val place: Place) : Screen
+
+    /** Mockup 04. */
+    data class DroppedPin(val point: LatLng) : Screen
+
+    /** Mockup 05. */
+    data class RoutePreview(val trip: Trip) : Screen
+
+    /** Mockup 06. */
+    data class Navigation(val trip: Trip) : Screen
+
+    /** Mockup 07. */
+    data object Layers : Screen
+
+    /** Mockup 08. */
+    data object SavedLists : Screen
+}
+
+/** How screens move between each other, without knowing about [MapsViewModel]. */
+interface Navigator {
+    /** Puts [screen] on top; back returns to the one before. */
+    fun open(screen: Screen)
+
+    /** Swaps the top screen for [screen] (e.g. route preview → navigating), so back skips the old one. */
+    fun replace(screen: Screen)
+
+    /** Back one screen; false on Home (the system then leaves the app). */
+    fun back(): Boolean
+
+    /** Back to Home, dropping everything above it. */
+    fun home()
+}

@@ -1,0 +1,100 @@
+package app.calm.maps.ui.map
+
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import app.calm.maps.core.geo.LatLng
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * What a screen may ask of the one shared map, in `:core` types only. Screens never touch MapLibre: they get
+ * this from [LocalMapController] and say what to show; [MapLibreController] does the drawing.
+ *
+ * Everything here is state, not a command queue: setting pins, routes or a layer replaces what was there and
+ * survives a style reload (base map or light/dark switch).
+ */
+interface MapController {
+    /** Where the camera is, updated when it stops moving. */
+    val camera: StateFlow<CameraState>
+
+    /** Taps and long-presses on the map, for the screen on top to act on. */
+    val events: Flow<MapEvent>
+
+    /** Centres on [target], at [zoom] if given (else the current zoom). */
+    fun moveTo(target: LatLng, zoom: Double? = null, animate: Boolean = true)
+
+    /** Frames every point (a route, a list's pins), clear of the [setInsets] areas. One point just centres on it. */
+    fun fitBounds(points: List<LatLng>, animate: Boolean = true)
+
+    /**
+     * The parts of the screen covered by sheets and cards, in dp, so camera moves centre on the visible map.
+     * A screen sets this as its sheet moves; the bottom inset is usually the sheet's height.
+     */
+    fun setInsets(insets: MapInsets)
+
+    /** Replaces the pins in [group] (e.g. [PinGroups.SEARCH]); other groups are untouched. Empty clears it. */
+    fun setPins(group: String, pins: List<MapPin>)
+
+    /** Replaces the route lines on the map: the chosen route on top, alternates under it. Empty clears them. */
+    fun setRoutes(routes: List<RouteLine>)
+
+    /** Which base map is drawn under everything (GLOSSARY "Base map"). */
+    fun setBaseMap(baseMap: BaseMap)
+
+    /** Turns one layer on or off (GLOSSARY "Layer"). Saved lists are shown through [setPins], one group per list. */
+    fun setLayerVisible(layer: MapLayer, visible: Boolean)
+}
+
+/** The camera, in `:core` terms. */
+data class CameraState(
+    val target: LatLng,
+    val zoom: Double,
+    val bearing: Double = 0.0,
+    val tilt: Double = 0.0,
+)
+
+/** Covered edges of the map, in dp. */
+data class MapInsets(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f) {
+    companion object {
+        val NONE = MapInsets()
+    }
+}
+
+sealed interface MapEvent {
+    data class Tap(val point: LatLng) : MapEvent
+
+    /** Long-press drops a pin (mockup 04). */
+    data class LongPress(val point: LatLng) : MapEvent
+
+    /** A pin from [setPins][MapController.setPins] was tapped. */
+    data class PinTap(val group: String, val pinId: String) : MapEvent
+}
+
+/** One pin: [color] is the saved list's colour, or peach for a search result or dropped pin. */
+data class MapPin(
+    val id: String,
+    val point: LatLng,
+    val color: Color,
+    val label: String? = null,
+)
+
+/** Pin groups the screens share; a saved list uses `PinGroups.list(id)`. */
+object PinGroups {
+    const val SEARCH = "search"
+    const val SELECTED = "selected"
+    const val DROPPED = "dropped"
+    const val STOPS = "stops"
+    fun list(listId: String) = "list:$listId"
+}
+
+/** A route's full road shape and whether it is the chosen one (alternates draw muted, under it). */
+data class RouteLine(val id: String, val points: List<LatLng>, val selected: Boolean)
+
+/** GLOSSARY "Base map": exactly one at a time. */
+enum class BaseMap { SIMPLE, SATELLITE }
+
+/** GLOSSARY "Layer", except saved lists (pins) and the base map. */
+enum class MapLayer { SPEED_CAMERAS, MOBILE_CAMERA_HOTSPOTS, ROAD_HAZARDS, RBT_MARKERS, RAIN_RADAR }
+
+/** The shared map, provided once by the app shell. */
+val LocalMapController = staticCompositionLocalOf<MapController> { error("No MapController: use inside CalmMapsApp") }
