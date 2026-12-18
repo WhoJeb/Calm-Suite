@@ -1,115 +1,102 @@
 <!--
-  The whole app screen. Holds the app state (which view and date, data from
-  Rust, what's selected, which panels are open) and wires keyboard shortcuts.
-  Child components only draw and report clicks back up.
+  The whole window. Holds the app state (view, date, data from Rust, what is
+  selected, which sheet or dialog is open), does every save through $lib/api,
+  and owns the one window-level keyboard listener. Components draw and report.
 
-  Views: Month (MonthGrid), Week and Day (TimeGrid with 7 or 1 days), Agenda
-  (AgendaView). `cursor` is the date the Week/Day/Agenda views show and the
-  selected day; `year`/`month` are the month the Month view (and the sidebar's
-  mini-month) shows. Both are remembered across launches, with the view.
+  Layout: Header (title band, title, New event box, views, tools) over the
+  view (Month / Week / Day / Agenda) and the side panel (day list, up next,
+  or the selected event).
 
-  Keyboard: this file owns the ONE window-level keydown listener. Components
-  that want a key for themselves handle it on their own element and call
-  `preventDefault()`; the dispatcher skips any event that is already
-  default-prevented. Shortcuts are ignored while typing in a field
-  (input/textarea/select/contenteditable), except Esc and ⌘K.
+  Every change (create, edit, move, duplicate, delete) shows a toast with
+  Undo, which goes through the Rust undo log; ⌘Z / ⇧⌘Z do the same. A change
+  to a repeating event first asks This / This and following / All
+  (ScopeDialog); Rust works out what each means (series_edit.rs).
 
-    M W D A    Month / Week / Day / Agenda view
-    T          today
-    ← / K      previous period     → / J   next period (month, week, day; a week in Agenda)
-    N          new event (on the selected day, or today)
-    /  or ⌘F   search
-    ⌘K         quick add / command bar
-    ⌘Z         undo the last change (any edit, move, delete, import …)
-    ⇧⌘Z        redo
-    \          show / hide sidebar
-    Esc        cancel a pending drop, else close the "+ N more" list, else the editor
-
-  Moving and resizing (TimeGrid drag, or Alt+arrows on an event) all go through
-  `requestShift`: a repeating event first asks This / This and following / All;
-  the change is drawn at once (optimistic), saved with edit_occurrence (only
-  start/end), then everything is reloaded. Undo/redo is the Rust undo log
-  (`api.undo()` / `api.redo()`): every saved change is one step, including a
-  "this and following" move, whose series split is undone too.
-
-  Data reloads after every edit, and when the Rust side emits `data-changed`
-  (sync pulled something in). That listener only exists inside Tauri.
-
-  Rust emits `open-occurrence` when a reminder notification or a menu-bar line
-  is clicked (it has already shown the window): jump to that day and open the
-  editor for that occurrence (`openOccurrence`). Also Tauri-only.
+  Keyboard (ignored while typing in a field, except Esc and ⌘ shortcuts):
+    M W D A      Month / Week / Day / Agenda       T  today
+    ← → / K J    previous / next period            N  new event
+    ⌘K           New event box                     ⌘F or /  search
+    Return       edit the selected event           ⌫  delete it   ⌘D  duplicate it
+    ⌘Z  ⇧⌘Z      undo / redo                       ⌘,  settings
+    Esc          close what is open, else clear the selection
 -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import * as api from "$lib/api";
   import {
-    addDays, daysInMonth, formatDayHeading, formatRange, isoDate, monthName, monthWeeks, nowMinutes, pad, parts,
+    addDays, daysInMonth, formatTime, fromNaiveMinutes, isoDate, monthName, monthWeeks, naiveMinutes, nowMinutes, pad, parts,
     shiftMonth, today as getToday, viewerTimeZone,
   } from "$lib/dates";
   import { errorText } from "$lib/errorText";
+  import { applyAppearance, prefs } from "$lib/prefs.svelte";
   import type { QuickAddResult } from "$lib/quickAdd";
-  import { onWeekStartChange, weekStartsOn as readWeekStart } from "$lib/settings";
+  import { shiftChanges, shiftedOccurrence, weekDays, type TimeShift } from "$lib/timeGrid";
   import {
-    shiftChanges, shiftTimes, shiftedOccurrence, weekDays, type TimeShift,
-  } from "$lib/timeGrid";
-  import {
-    occurrenceKey, type Calendar, type EditorTarget, type EventInput, type Label, type Occurrence, type Scope,
-    type SearchResult,
+    occurrenceKey, type Calendar, type EditorTarget, type EventChanges, type EventInput, type Label, type Occurrence,
+    type OccurrenceDetail, type Scope, type SearchResult,
   } from "$lib/types";
   import { loadWindowState, saveWindowState, type ViewName } from "$lib/windowState";
-  import Header from "$lib/components/Header.svelte";
-  import Sidebar from "$lib/components/Sidebar.svelte";
-  import MonthGrid from "$lib/components/MonthGrid.svelte";
-  import TimeGrid from "$lib/components/TimeGrid.svelte";
-  import AgendaView from "$lib/components/AgendaView.svelte";
-  import EventEditor, { type EditorPrefill } from "$lib/components/EventEditor.svelte";
-  import QuickAdd from "$lib/components/QuickAdd.svelte";
-  import SearchPanel from "$lib/components/SearchPanel.svelte";
+  import AgendaView from "$lib/ui/AgendaView.svelte";
+  import CalendarsSheet from "$lib/ui/CalendarsSheet.svelte";
+  import EventEditor, { type EditorPrefill, type EditorResult } from "$lib/ui/EventEditor.svelte";
+  import Header from "$lib/ui/Header.svelte";
+  import MonthView from "$lib/ui/MonthView.svelte";
+  import QuickCreate, { type QuickDraftSlot } from "$lib/ui/QuickCreate.svelte";
+  import ScopeDialog from "$lib/ui/ScopeDialog.svelte";
+  import SearchDialog from "$lib/ui/SearchDialog.svelte";
+  import SettingsDialog from "$lib/ui/SettingsDialog.svelte";
+  import SidePanel from "$lib/ui/SidePanel.svelte";
+  import TimeView from "$lib/ui/TimeView.svelte";
+  import Toast from "$lib/ui/Toast.svelte";
+  import TrashDialog from "$lib/ui/TrashDialog.svelte";
+  import { isoWeek, shortDate } from "$lib/ui/look";
+  import { showToast } from "$lib/ui/toasts.svelte";
 
   const todayAtStart = getToday();
-  const initial = loadWindowState({ sidebarOpen: true, ...parts(todayAtStart), view: "month", date: todayAtStart });
+  const saved = loadWindowState({ sidebarOpen: true, ...parts(todayAtStart), view: "month", date: todayAtStart });
+  const startView: ViewName = prefs.openOn === "last" ? (saved.view ?? "month") : prefs.openOn;
 
   let tz = $state(viewerTimeZone());
   let today = $state(todayAtStart);
   let now = $state(nowMinutes());
-  let view = $state<ViewName>(initial.view ?? "month");
-  let cursor = $state(initial.date ?? todayAtStart);
-  let year = $state(initial.year);
-  let month = $state(initial.month);
-  /** First day of the week; a setting that can change while the app is open. */
-  let weekStartsOn = $state(readWeekStart());
+  let view = $state<ViewName>(startView);
+  /** The selected day: what Week/Day/Agenda show and the side panel lists. */
+  let cursor = $state(prefs.openOn === "last" ? (saved.date ?? todayAtStart) : todayAtStart);
+  let year = $state(prefs.openOn === "last" ? saved.year : parts(todayAtStart).year);
+  let month = $state(prefs.openOn === "last" ? saved.month : parts(todayAtStart).month);
 
   let calendars: Calendar[] = $state([]);
   let labels: Label[] = $state([]);
   let occurrences: Occurrence[] = $state([]);
-  /** A calm notice with a Retry action, shown above the grid. */
   let problem = $state<{ message: string; detail: string; retry: () => void } | null>(null);
+  /** Bumped after every change, so the side panel reloads what it shows. */
+  let version = $state(0);
 
-  let sidebarOpen = $state(initial.sidebarOpen);
-  let selectedKey = $state<string | null>(null);
-  let editor = $state<EditorTarget | null>(null);
-  let editorPrefill = $state<EditorPrefill | null>(null);
-  let editorKey = $state(0); // bumps to give each opening a fresh editor
-  let grid: ReturnType<typeof MonthGrid> | undefined = $state();
-  let quickOpen = $state(false);
+  let selected = $state<Occurrence | null>(null);
+  let selectedKey = $derived(selected ? occurrenceKey(selected) : null);
+
+  let editor = $state<{ target: EditorTarget; prefill: EditorPrefill | null; key: number } | null>(null);
+  let quick = $state<{ slot: QuickDraftSlot; anchor: DOMRect; calendarId: string } | null>(null);
+  let scopeAsk = $state<{ action: "move" | "edit" | "delete"; title: string; date: string; allowThis: boolean; run: (s: Scope) => void; cancel?: () => void } | null>(null);
   let searchOpen = $state(false);
+  let calendarsOpen = $state(false);
+  let settingsOpen = $state(false);
+  let trashOpen = $state(false);
+  let header: ReturnType<typeof Header> | undefined = $state();
 
-  // Agenda: how many days from `cursor` are loaded; grows as you scroll.
   const AGENDA_STEP = 60;
   const AGENDA_MAX = 3 * 365;
   let agendaDays = $state(AGENDA_STEP);
-  /** Bumped by T so the agenda scrolls back to the top even if it already starts today. */
   let agendaTop = $state(0);
 
-  // Remember the sidebar, the month, the view and its date across launches.
-  $effect(() => saveWindowState({ sidebarOpen, year, month, view, date: cursor }));
+  $effect(() => saveWindowState({ sidebarOpen: true, year, month, view, date: cursor }));
 
   // ---- what is visible ----
-  let week = $derived(weekDays(cursor, weekStartsOn));
+  let week = $derived(weekDays(cursor, prefs.weekStartsOn));
   let range = $derived.by((): [string, string] => {
     switch (view) {
       case "month": {
-        const weeks = monthWeeks(year, month, weekStartsOn);
+        const weeks = monthWeeks(year, month, prefs.weekStartsOn);
         return [weeks[0][0], addDays(weeks[weeks.length - 1][6], 1)];
       }
       case "week":
@@ -120,20 +107,30 @@
         return [cursor, addDays(cursor, agendaDays)];
     }
   });
-  let heading = $derived.by((): { title: string; year: string } => {
+  let titles = $derived.by((): { eyebrow: string; heading: string } => {
+    const p = parts(cursor);
     switch (view) {
       case "month":
-        return { title: monthName(month), year: String(year) };
+        return { eyebrow: String(year), heading: monthName(month) };
       case "week": {
-        const r = formatRange(week[0], week[6]);
-        return { title: r.main, year: r.year };
+        const a = parts(week[0]);
+        const b = parts(week[6]);
+        const heading = a.month === b.month ? monthName(a.month) : `${monthName(a.month, "short")} – ${monthName(b.month, "short")}`;
+        return { eyebrow: `${b.year} · Week ${isoWeek(week[prefs.weekStartsOn === 0 ? 1 : 0])}`, heading };
       }
-      case "day":
-        return { title: formatDayHeading(cursor), year: String(parts(cursor).year) };
+      case "day": {
+        const wd = new Intl.DateTimeFormat(undefined, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(p.year, p.month - 1, p.day)));
+        return { eyebrow: `${wd} ${p.day}${p.year !== parts(today).year ? ` · ${p.year}` : ""}`, heading: monthName(p.month) };
+      }
       case "agenda":
-        return { title: `From ${formatDayHeading(cursor)}`, year: String(parts(cursor).year) };
+        return { eyebrow: cursor === today ? String(p.year) : `From ${shortDate(cursor, true)}`, heading: "Upcoming" };
     }
   });
+  let visibleCalendars = $derived(calendars.filter((c) => !c.hidden));
+  let defaultCalendar = $derived(
+    calendars.find((c) => c.id === prefs.defaultCalendarId && !c.hidden) ?? visibleCalendars[0] ?? calendars[0],
+  );
+  let ghost = $derived(quick && !quick.slot.allDay ? { date: quick.slot.date, start: quick.slot.start, end: quick.slot.end } : null);
 
   // ---- loading ----
   async function loadCalendars() {
@@ -146,8 +143,6 @@
     }
   }
 
-  // Each request gets a number; only the newest one may write its result, so a
-  // slow response for a range you've already left can't overwrite the current one.
   let latestLoad = 0;
   async function loadOccurrences() {
     const seq = ++latestLoad;
@@ -157,6 +152,12 @@
       if (seq !== latestLoad) return;
       occurrences = result;
       if (problem?.retry === loadOccurrences) problem = null;
+      // Keep the selection pointing at fresh data.
+      if (selected) {
+        const key = occurrenceKey(selected);
+        const fresh = result.find((o) => occurrenceKey(o) === key);
+        if (fresh) selected = fresh;
+      }
     } catch (e) {
       if (seq !== latestLoad) return;
       problem = { message: "Couldn't load events.", detail: errorText(e), retry: loadOccurrences };
@@ -165,20 +166,31 @@
 
   async function reloadAll() {
     problem = null;
+    version++;
     if (await loadCalendars()) await loadOccurrences();
   }
 
-  /** Re-read the clock and the system time zone (they change while the app is open). */
+  /** After a change: reload, and drop the selection if what it pointed at is gone. */
+  async function afterChange() {
+    version++;
+    await loadOccurrences();
+    if (selected && !occurrences.some((o) => occurrenceKey(o) === occurrenceKey(selected!))) {
+      const first = range[0];
+      const sel = selected.start.slice(0, 10);
+      if (sel >= first && sel < range[1]) selected = null;
+    }
+  }
+
   function refreshClock() {
     today = getToday();
     now = nowMinutes();
     const zone = viewerTimeZone();
-    if (zone !== tz) tz = zone; // the effect below reloads occurrences
+    if (zone !== tz) tz = zone;
   }
 
   onMount(() => {
+    void applyAppearance();
     loadCalendars();
-    // The current-time line moves every minute: tick on the minute.
     let timer: ReturnType<typeof setTimeout>;
     const tickClock = () => {
       refreshClock();
@@ -188,23 +200,17 @@
     const onVisible = () => document.visibilityState === "visible" && refreshClock();
     window.addEventListener("focus", refreshClock);
     document.addEventListener("visibilitychange", onVisible);
-
-    // Data changed elsewhere (a sync pull, or calendars edited in the sidebar/settings): reload.
     const offData = api.onDataChanged(reloadAll);
-    const offWeek = onWeekStartChange((v) => (weekStartsOn = v));
-    // A reminder notification or a menu-bar line was clicked.
     const offOpen = api.onOpenOccurrence((t) => void openOccurrence(t));
     return () => {
       offData();
       offOpen();
-      offWeek();
       clearTimeout(timer);
       window.removeEventListener("focus", refreshClock);
       document.removeEventListener("visibilitychange", onVisible);
     };
   });
 
-  // Load occurrences at startup and whenever the visible range or time zone changes.
   $effect(() => {
     void range[0];
     void range[1];
@@ -238,12 +244,8 @@
     setCursor(today);
     agendaTop++;
   }
-  function goDate(date: string) {
-    setCursor(date);
-  }
   function setView(v: ViewName) {
     if (v === view) return;
-    // Entering a view shows the selected day (or, from Month, the month on screen).
     if (view === "month" && (parts(cursor).year !== year || parts(cursor).month !== month)) {
       cursor = parts(today).year === year && parts(today).month === month ? today : isoDate(year, month, 1);
     }
@@ -251,108 +253,209 @@
     view = v;
     ({ year, month } = parts(cursor));
   }
+  function pickDay(date: string) {
+    selected = null;
+    if (view === "month" && parts(date).month !== month) setCursor(date);
+    else cursor = date;
+  }
+  function select(occ: Occurrence) {
+    selected = occ;
+    cursor = occ.start.slice(0, 10) < range[0] ? cursor : occ.start.slice(0, 10);
+  }
 
-  // ---- editor ----
-  function openNew(date: string, prefill: EditorPrefill | null = null) {
+  // ---- creating ----
+  function startQuick(date: string, allDay: boolean, start: number, end: number, anchor: DOMRect) {
+    editor = null;
+    selected = null;
     cursor = date;
-    selectedKey = null;
-    editorPrefill = prefill;
-    editor = { kind: "new", date };
-    editorKey++;
+    quick = { slot: { date, allDay, start, end }, anchor, calendarId: defaultCalendar?.id ?? "" };
   }
-  function openNewAt(date: string, minutes: number) {
-    const start = `${date}T${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00`;
-    const end = shiftTimes({ start, end: start }, { startDelta: 0, endDelta: 60 }).end;
-    openNew(date, { start, end, allDay: false });
+  function slotTimes(s: QuickDraftSlot, allDay: boolean): { start: string; end: string } {
+    if (allDay) return { start: s.date, end: addDays(s.date, 1) };
+    const base = naiveMinutes(`${s.date}T00:00`);
+    return { start: fromNaiveMinutes(base + s.start), end: fromNaiveMinutes(base + s.end) };
   }
-  function openNewAllDay(date: string) {
-    openNew(date, { start: date, end: addDays(date, 1), allDay: true });
+  async function saveQuick(title: string, calendarId: string, allDay: boolean) {
+    if (!quick) return;
+    const cal = calendars.find((c) => c.id === calendarId) ?? defaultCalendar;
+    const { start, end } = slotTimes(quick.slot, allDay);
+    quick = null;
+    if (!cal) return;
+    await createEvent({
+      calendar_id: cal.id, title: title.trim() || "Untitled", description: "", location: "", all_day: allDay, start, end,
+      timezone: allDay ? null : tz, rrule: null, exdates: [], label_ids: [], attendees: [], reminders: [...cal.default_reminders],
+    });
+  }
+  function moreFromQuick(title: string, calendarId: string, allDay: boolean) {
+    if (!quick) return;
+    const { start, end } = slotTimes(quick.slot, allDay);
+    const date = quick.slot.date;
+    quick = null;
+    openNew(date, { title, calendarId, allDay, start, end });
+  }
+
+  function openNew(date: string, prefill: EditorPrefill | null = null) {
+    quick = null;
+    selected = null;
+    cursor = date;
+    editor = { target: { kind: "new", date }, prefill, key: (editor?.key ?? 0) + 1 };
+  }
+  function openNewHere() {
+    const date = view === "month" ? cursor : cursor;
+    const start = Math.min(23 * 60, Math.ceil((date === today ? now : 9 * 60) / 30) * 30);
+    const s = fromNaiveMinutes(naiveMinutes(`${date}T00:00`) + start);
+    const e = fromNaiveMinutes(naiveMinutes(s) + prefs.defaultLength);
+    openNew(date, { start: s, end: e, allDay: false });
   }
   function openEdit(occ: Occurrence) {
-    selectedKey = occurrenceKey(occ);
-    cursor = occ.start.slice(0, 10);
-    editorPrefill = null;
-    editor = { kind: "edit", occ };
-    editorKey++;
-  }
-  function closeEditor() {
-    editor = null;
-    selectedKey = null;
-  }
-  async function afterSave() {
-    closeEditor();
-    await loadOccurrences();
+    quick = null;
+    selected = occ;
+    editor = { target: { kind: "edit", occ }, prefill: null, key: (editor?.key ?? 0) + 1 };
   }
 
-  async function toggleCalendar(id: string) {
+  async function createEvent(input: EventInput, verb = "Added") {
     try {
-      await api.toggleCalendarHidden(id);
+      await api.createEvent(input);
+      problem = null;
+      showToast(`${verb} “${input.title}” · ${shortDate(input.start.slice(0, 10))}${input.all_day ? "" : ` ${formatTime(input.start)}`}`);
     } catch (e) {
-      const name = calendars.find((c) => c.id === id)?.name ?? "this calendar";
-      problem = { message: `Couldn't show or hide ${name}.`, detail: errorText(e), retry: () => toggleCalendar(id) };
-      await loadCalendars(); // put the checkbox back to the stored state
+      problem = { message: `Couldn't add “${input.title}”.`, detail: errorText(e), retry: () => createEvent(input, verb) };
+    }
+    await afterChange();
+  }
+
+  // ---- the editor's result ----
+  async function onEditorSave(r: EditorResult) {
+    if (r.kind === "create") {
+      editor = null;
+      setCursor(r.input.start.slice(0, 10));
+      await createEvent(r.input);
       return;
     }
-    problem = null;
-    if (await loadCalendars()) await loadOccurrences();
+    const { detail, changes, repeatChanged } = r;
+    if (detail.is_recurring && detail.recurrence_id) {
+      scopeAsk = {
+        action: "edit", title: detail.title, date: shortDate(detail.recurrence_id.slice(0, 10)), allowThis: !repeatChanged,
+        run: (scope) => void saveEdit(detail, changes, scope),
+      };
+      return;
+    }
+    await saveEdit(detail, changes, "all");
+  }
+  async function saveEdit(detail: OccurrenceDetail, changes: EventChanges, scope: Scope) {
+    scopeAsk = null;
+    editor = null;
+    const rid = detail.is_recurring ? detail.recurrence_id : null;
+    const title = changes.title ?? detail.title;
+    try {
+      await api.editOccurrence(detail.event_id, rid, scope, changes);
+      problem = null;
+      showToast(`Saved “${title}”`);
+    } catch (e) {
+      problem = { message: `Couldn't save “${title}”.`, detail: errorText(e), retry: () => saveEdit(detail, changes, scope) };
+    }
+    await afterChange();
+  }
+
+  // ---- delete, duplicate, share ----
+  function askDelete(occ: Pick<Occurrence, "event_id" | "recurrence_id" | "is_recurring" | "title" | "start">) {
+    if (occ.is_recurring && occ.recurrence_id) {
+      scopeAsk = {
+        action: "delete", title: occ.title, date: shortDate(occ.recurrence_id.slice(0, 10)), allowThis: true,
+        run: (scope) => void doDelete(occ, scope),
+      };
+      return;
+    }
+    void doDelete(occ, "all");
+  }
+  async function doDelete(occ: Pick<Occurrence, "event_id" | "recurrence_id" | "is_recurring" | "title">, scope: Scope) {
+    scopeAsk = null;
+    editor = null;
+    selected = null;
+    try {
+      await api.deleteOccurrence(occ.event_id, occ.is_recurring ? occ.recurrence_id : null, scope);
+      problem = null;
+      showToast(`Deleted “${occ.title}”${occ.is_recurring ? (scope === "this" ? " (this one)" : scope === "following" ? " (this and following)" : " (all)") : ""}`);
+    } catch (e) {
+      problem = { message: `Couldn't delete “${occ.title}”.`, detail: errorText(e), retry: () => doDelete(occ, scope) };
+    }
+    await afterChange();
+  }
+  async function duplicate(occ: Occurrence) {
+    let d: OccurrenceDetail;
+    try {
+      d = await api.getOccurrence(occ.event_id, occ.recurrence_id);
+    } catch (e) {
+      problem = { message: `Couldn't duplicate “${occ.title}”.`, detail: errorText(e), retry: () => duplicate(occ) };
+      return;
+    }
+    // A copy of this one occurrence, on the same day; it doesn't repeat.
+    await createEvent(
+      {
+        calendar_id: d.calendar_id, title: d.title, description: d.description, location: d.location, all_day: d.all_day,
+        start: d.start, end: d.end, timezone: d.timezone, rrule: null, exdates: [], label_ids: d.label_ids,
+        attendees: d.attendees, reminders: d.reminders,
+      },
+      "Duplicated",
+    );
+  }
+  async function share(occ: Occurrence, d: OccurrenceDetail | null) {
+    const day = shortDate(occ.start.slice(0, 10), true);
+    const when = occ.all_day ? `${day}, all day` : `${day}, ${formatTime(occ.start)}–${formatTime(occ.end)}`;
+    const text = [occ.title, when, occ.location, d?.description?.trim()].filter(Boolean).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied the event to the clipboard", false, 3000);
+    } catch {
+      showToast("Couldn't reach the clipboard", false, 3000);
+    }
   }
 
   // ---- moving and resizing ----
-  /** A drop on a repeating event waiting for its scope. */
-  let pendingShift = $state<{ occ: Occurrence; shift: TimeShift } | null>(null);
-  let scopeBar: HTMLDivElement | undefined = $state();
-
-  /** Draw the occurrence at its new place right away (the reload confirms it). */
-  function drawShifted(occ: Occurrence, shift: TimeShift) {
+  function requestShift(occ: Occurrence, shift: TimeShift) {
     const key = occurrenceKey(occ);
+    const before = occurrences;
     occurrences = occurrences.map((o) => (occurrenceKey(o) === key ? shiftedOccurrence(o, shift) : o));
-  }
-
-  async function requestShift(occ: Occurrence, shift: TimeShift) {
-    drawShifted(occ, shift);
     if (occ.is_recurring && occ.recurrence_id) {
-      pendingShift = { occ, shift };
-      await tick();
-      scopeBar?.querySelector<HTMLButtonElement>("button")?.focus();
+      scopeAsk = {
+        action: "move", title: occ.title, date: shortDate(occ.recurrence_id.slice(0, 10)), allowThis: true,
+        run: (scope) => void saveShift(occ, shift, scope),
+        cancel: () => (occurrences = before),
+      };
       return;
     }
-    await saveShift(occ, shift, "all");
+    void saveShift(occ, shift, "all");
   }
-
-  function cancelShift() {
-    pendingShift = null;
-    loadOccurrences(); // put it back where it was
-  }
-
   async function saveShift(occ: Occurrence, shift: TimeShift, scope: Scope) {
-    pendingShift = null;
-    const rid = occ.is_recurring ? occ.recurrence_id : null;
+    scopeAsk = null;
+    const moved = shiftedOccurrence(occ, shift);
     try {
-      await api.editOccurrence(occ.event_id, rid, scope, shiftChanges(occ, shift));
+      await api.editOccurrence(occ.event_id, occ.is_recurring ? occ.recurrence_id : null, scope, shiftChanges(occ, shift));
       problem = null;
+      const where = moved.all_day ? shortDate(moved.start.slice(0, 10)) : `${shortDate(moved.start.slice(0, 10))} ${formatTime(moved.start)}`;
+      showToast(`${shift.startDelta === 0 ? "Changed" : "Moved"} “${occ.title}” · ${where}`);
     } catch (e) {
       problem = { message: `Couldn't move “${occ.title}”.`, detail: errorText(e), retry: () => saveShift(occ, shift, scope) };
     }
-    await loadOccurrences();
+    await afterChange();
   }
 
-  /** ⌘Z / ⇧⌘Z: undo or redo the last change through the Rust undo log. */
   async function undoRedo(redo: boolean) {
     try {
       const r = redo ? await api.redo() : await api.undo();
-      if (r.done) problem = null;
+      if (r.done) {
+        problem = null;
+        showToast(`${redo ? "Redid" : "Undid"}: ${r.label ?? "last change"}`, false, 3000);
+      } else showToast(redo ? "Nothing to redo" : "Nothing to undo", false, 2000);
     } catch (e) {
       problem = { message: redo ? "Couldn't redo the change." : "Couldn't undo the change.", detail: errorText(e), retry: loadOccurrences };
     }
-    if (editor) closeEditor(); // what it shows may be gone or changed
+    editor = null;
     await reloadAll();
   }
 
-  // ---- quick add and search ----
-  let defaultCalendar = $derived(calendars.find((c) => !c.hidden) ?? calendars[0]);
-
+  // ---- quick add, search, notifications ----
   async function onQuick(result: QuickAddResult) {
-    quickOpen = false;
     switch (result.kind) {
       case "today":
         goToday();
@@ -361,12 +464,12 @@
         setView(result.view);
         return;
       case "goto":
-        goDate(result.date);
+        setCursor(result.date);
         return;
       case "event": {
         const d = result.draft;
         if (!d.dated) {
-          openNew(cursor ?? today, { title: d.title, location: d.location, calendarId: d.calendarId, labelIds: d.labelIds });
+          openNew(cursor, { title: d.title, location: d.location, calendarId: d.calendarId, labelIds: d.labelIds });
           return;
         }
         const cal = calendars.find((c) => c.id === d.calendarId) ?? defaultCalendar;
@@ -374,70 +477,46 @@
           problem = { message: "There is no calendar to add the event to.", detail: "", retry: reloadAll };
           return;
         }
-        const input: EventInput = {
-          calendar_id: cal.id,
-          title: d.title || "Untitled",
-          description: "",
-          location: d.location,
-          all_day: d.allDay,
-          start: d.start,
-          end: d.end,
-          timezone: d.allDay ? null : tz,
-          rrule: d.rrule,
-          exdates: [],
-          label_ids: d.labelIds,
-          attendees: [],
-          reminders: [...cal.default_reminders],
-        };
-        try {
-          await api.createEvent(input);
-          problem = null;
-          setCursor(d.start.slice(0, 10));
-        } catch (e) {
-          problem = { message: `Couldn't create “${input.title}”.`, detail: errorText(e), retry: () => onQuick(result) };
-        }
-        await loadOccurrences();
+        setCursor(d.start.slice(0, 10));
+        await createEvent({
+          calendar_id: cal.id, title: d.title || "Untitled", description: "", location: d.location, all_day: d.allDay,
+          start: d.start, end: d.end, timezone: d.allDay ? null : tz, rrule: d.rrule, exdates: [], label_ids: d.labelIds,
+          attendees: [], reminders: [...cal.default_reminders],
+        });
         return;
       }
     }
   }
 
+  function occFromIds(r: { event_id: string; recurrence_id: string | null; calendar_id: string; title: string; location: string; all_day: boolean; start: string; end: string; timezone: string | null }): Occurrence {
+    return {
+      event_id: r.event_id, calendar_id: r.calendar_id, recurrence_id: r.recurrence_id, title: r.title, description: "",
+      location: r.location, all_day: r.all_day, start: r.start, end: r.end, event_start: r.start, event_end: r.end,
+      timezone: r.timezone, is_recurring: r.recurrence_id !== null, overridden: false, label_ids: [],
+    };
+  }
   function openSearchResult(r: SearchResult) {
     searchOpen = false;
-    const date = r.start.slice(0, 10);
-    setCursor(date);
-    // The editor only needs the ids; the rest is filled from get_occurrence.
-    const occ: Occurrence = {
-      event_id: r.event_id, calendar_id: r.calendar_id, recurrence_id: r.recurrence_id, title: r.title,
-      description: "", location: r.location, all_day: r.all_day, start: r.start, end: r.end,
-      event_start: r.start, event_end: r.end, timezone: r.timezone, is_recurring: r.recurrence_id !== null,
-      overridden: false, label_ids: [],
-    };
-    openEdit(occ);
+    setCursor(r.start.slice(0, 10));
+    selected = occFromIds(r);
   }
-
-  /** Open one occurrence by its ids (from Rust): show its day, then the editor. */
   async function openOccurrence(t: api.OpenTarget) {
-    let d;
+    let d: OccurrenceDetail;
     try {
       d = await api.getOccurrence(t.event_id, t.recurrence_id);
     } catch (e) {
       problem = { message: "Couldn't open that event.", detail: errorText(e), retry: () => void openOccurrence(t) };
       return;
     }
-    problem = null;
-    quickOpen = false;
-    searchOpen = false;
+    closeOverlays();
     const date = t.date || d.start.slice(0, 10);
-    // The editor only needs the ids; it fills the rest from get_occurrence.
-    const occ: Occurrence = {
-      event_id: d.event_id, calendar_id: d.calendar_id, recurrence_id: d.recurrence_id, title: d.title,
-      description: d.description, location: d.location, all_day: d.all_day, start: date + d.start.slice(10),
-      end: d.end, event_start: d.start, event_end: d.end, timezone: d.timezone, is_recurring: d.is_recurring,
-      overridden: d.overridden, label_ids: d.label_ids,
-    };
-    openEdit(occ);
     setCursor(date);
+    selected = { ...occFromIds({ ...d, start: date + d.start.slice(10) }), description: d.description, is_recurring: d.is_recurring };
+  }
+
+  function closeOverlays() {
+    quick = null;
+    searchOpen = calendarsOpen = settingsOpen = trashOpen = false;
   }
 
   // ---- keyboard ----
@@ -445,86 +524,86 @@
     const el = t as HTMLElement | null;
     return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
   }
+  let modalOpen = $derived(!!(editor || scopeAsk || searchOpen || calendarsOpen || settingsOpen || trashOpen || quick));
 
-  /** The app's single window-level keyboard dispatcher. */
   function onKeydown(e: KeyboardEvent) {
     if (e.defaultPrevented) return;
     const mod = e.metaKey || e.ctrlKey;
-    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
-      searchOpen = false;
-      quickOpen = !quickOpen;
+    const key = e.key.toLowerCase();
+    if (mod && !e.altKey && !e.shiftKey && key === "k") {
+      if (modalOpen) return;
+      header?.focusQuickAdd();
       e.preventDefault();
       return;
     }
     if (e.key === "Escape") {
-      if (pendingShift) {
-        cancelShift();
-        e.preventDefault();
-      } else if (quickOpen || searchOpen) {
-        quickOpen = searchOpen = false;
-        e.preventDefault();
-      } else if (grid?.closePopover()) {
-        e.preventDefault();
-      } else if (editor) {
-        closeEditor();
-        e.preventDefault();
-      }
-      return;
-    }
-    if (isTyping(e.target)) return;
-    if (mod && !e.altKey && e.key.toLowerCase() === "z") {
-      if (!pendingShift) undoRedo(e.shiftKey);
+      if (editor) editor = null;
+      else if (selected) selected = null;
+      else return;
       e.preventDefault();
       return;
     }
-    if (mod && !e.altKey && e.key.toLowerCase() === "f") {
-      quickOpen = false;
+    if (mod && !e.altKey && key === "z" && !isTyping(e.target)) {
+      if (!scopeAsk) void undoRedo(e.shiftKey);
+      e.preventDefault();
+      return;
+    }
+    if (modalOpen) return;
+    if (mod && !e.altKey && key === "f") {
       searchOpen = true;
       e.preventDefault();
       return;
     }
-    if (mod || e.altKey) return;
-    switch (e.key) {
+    if (mod && !e.altKey && e.key === ",") {
+      settingsOpen = true;
+      e.preventDefault();
+      return;
+    }
+    if (mod && !e.altKey && key === "d" && selected) {
+      void duplicate(selected);
+      e.preventDefault();
+      return;
+    }
+    if (isTyping(e.target) || mod || e.altKey) return;
+    if (selected && (e.key === "Backspace" || e.key === "Delete")) {
+      askDelete(selected);
+      e.preventDefault();
+      return;
+    }
+    if (selected && e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+      openEdit(selected);
+      e.preventDefault();
+      return;
+    }
+    switch (key) {
       case "t":
-      case "T":
         goToday();
         break;
-      case "ArrowLeft":
+      case "arrowleft":
       case "k":
-      case "K":
         goPeriod(-1);
         break;
-      case "ArrowRight":
+      case "arrowright":
       case "j":
-      case "J":
         goPeriod(1);
         break;
       case "m":
-      case "M":
         setView("month");
         break;
       case "w":
-      case "W":
         setView("week");
         break;
       case "d":
-      case "D":
         setView("day");
         break;
       case "a":
-      case "A":
         setView("agenda");
         break;
       case "n":
-      case "N":
-        openNew(cursor ?? today);
+        openNewHere();
         break;
       case "/":
-        quickOpen = false;
         searchOpen = true;
-        break;
-      case "\\":
-        sidebarOpen = !sidebarOpen;
         break;
       default:
         return;
@@ -536,187 +615,198 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="app">
-  {#if sidebarOpen}
-    <Sidebar {year} {month} {today} {calendars} {labels} timeZone={tz} {now} onPickDate={goDate} onToggleCalendar={toggleCalendar} />
+  <Header
+    bind:this={header}
+    eyebrow={titles.eyebrow}
+    heading={titles.heading}
+    {view}
+    todayDay={parts(today).day}
+    {calendars}
+    {labels}
+    {today}
+    weekStartsOn={prefs.weekStartsOn}
+    {defaultCalendar}
+    {calendarsOpen}
+    onView={setView}
+    onPrev={() => goPeriod(-1)}
+    onNext={() => goPeriod(1)}
+    onToday={goToday}
+    onSearch={() => (searchOpen = true)}
+    onCalendars={() => (calendarsOpen = !calendarsOpen)}
+    onSettings={() => (settingsOpen = true)}
+    onQuick={(r) => void onQuick(r)}
+  />
+
+  {#if problem}
+    <div class="notice" role="alert">
+      <span><b>{problem.message}</b>{#if problem.detail} <span class="muted">{problem.detail}</span>{/if}</span>
+      <button class="btn outline" onclick={() => problem?.retry()}>Try again</button>
+      <button class="icon-btn small" onclick={() => (problem = null)} aria-label="Dismiss">×</button>
+    </div>
   {/if}
 
-  <main>
-    <Header
-      title={heading.title}
-      year={heading.year}
-      {view}
-      {sidebarOpen}
-      onPrev={() => goPeriod(-1)}
-      onNext={() => goPeriod(1)}
-      onToday={goToday}
-      onView={setView}
-      onSearch={() => ((quickOpen = false), (searchOpen = true))}
-      onToggleSidebar={() => (sidebarOpen = !sidebarOpen)}
-    />
-    {#if problem}
-      <div class="notice" role="alert">
-        <p class="message">{problem.message}</p>
-        {#if problem.detail}<p class="detail">{problem.detail}</p>{/if}
-        <button class="retry" onclick={() => problem?.retry()}>Retry</button>
-      </div>
-    {/if}
-
-    {#if view === "month"}
-      <MonthGrid
-        bind:this={grid}
-        {year}
-        {month}
-        {today}
-        {occurrences}
-        {calendars}
-        {selectedKey}
-        selectedDate={cursor}
-        onSelect={openEdit}
-        onCreate={openNew}
-        onNavigate={(d) => ({ year, month } = parts(d))}
-        onFocusDay={(d) => (cursor = d)}
-        onShift={requestShift}
-        {weekStartsOn}
-      />
-    {:else if view === "week" || view === "day"}
-      {#key view}
-        <TimeGrid
-          days={view === "week" ? week : [cursor]}
+  <div class="body">
+    <main>
+      {#if view === "month"}
+        <MonthView
+          {year}
+          {month}
+          {today}
+          {occurrences}
+          {calendars}
+          weekStartsOn={prefs.weekStartsOn}
+          weekNumbers={prefs.weekNumbers}
+          selectedDate={cursor}
+          {selectedKey}
+          onPickDay={pickDay}
+          onCreate={(date, anchor) => startQuick(date, true, 9 * 60, 9 * 60 + prefs.defaultLength, anchor)}
+          onSelect={select}
+          onShift={requestShift}
+        />
+      {:else if view === "week" || view === "day"}
+        {#key view}
+          <TimeView
+            days={view === "week" ? week : [cursor]}
+            {occurrences}
+            {calendars}
+            {today}
+            {now}
+            timeZone={tz}
+            secondZone={prefs.secondZone}
+            {selectedKey}
+            {ghost}
+            defaultLength={prefs.defaultLength}
+            onSelect={select}
+            onCreate={(date, start, end, anchor) => startQuick(date, false, start, end, anchor)}
+            onCreateAllDay={(date, anchor) => startQuick(date, true, 9 * 60, 10 * 60, anchor)}
+            onShift={requestShift}
+            onPickDay={(d) => {
+              setCursor(d);
+              setView("day");
+            }}
+          />
+        {/key}
+      {:else}
+        <AgendaView
+          from={cursor}
+          days={agendaDays}
+          scrollKey={agendaTop}
           {occurrences}
           {calendars}
           {today}
           {now}
           {selectedKey}
-          timeZone={tz}
-          detailed={view === "day"}
-          onSelect={openEdit}
-          onCreate={openNewAt}
-          onCreateAllDay={openNewAllDay}
-          onShift={requestShift}
-          onPickDay={(d) => {
-            setCursor(d);
-            setView("day");
+          onSelect={select}
+          exhausted={agendaDays >= AGENDA_MAX}
+          onLoadMore={() => {
+            if (agendaDays < AGENDA_MAX) agendaDays = Math.min(AGENDA_MAX, agendaDays + AGENDA_STEP);
           }}
         />
-      {/key}
-    {:else}
-      <AgendaView
-        from={cursor}
-        days={agendaDays}
-        scrollKey={agendaTop}
-        {occurrences}
-        {calendars}
-        {today}
-        {now}
-        {selectedKey}
-        onSelect={openEdit}
-        exhausted={agendaDays >= AGENDA_MAX}
-        onLoadMore={() => {
-          if (agendaDays < AGENDA_MAX) agendaDays = Math.min(AGENDA_MAX, agendaDays + AGENDA_STEP);
-        }}
-      />
-    {/if}
+      {/if}
+    </main>
 
-    {#if pendingShift}
-      <div class="scope" role="dialog" aria-label="Move a repeating event" bind:this={scopeBar}>
-        <span class="ask">Move “{pendingShift.occ.title}” —</span>
-        <button onclick={() => pendingShift && saveShift(pendingShift.occ, pendingShift.shift, "this")}>This event</button>
-        <button onclick={() => pendingShift && saveShift(pendingShift.occ, pendingShift.shift, "following")}>This and following</button>
-        <button onclick={() => pendingShift && saveShift(pendingShift.occ, pendingShift.shift, "all")}>All events</button>
-        <button class="cancel" onclick={cancelShift}>Cancel</button>
-      </div>
-    {/if}
-  </main>
-
-  {#if editor}
-    {#key editorKey}
-      <EventEditor target={editor} prefill={editorPrefill} {calendars} {labels} onClose={closeEditor} onSaved={afterSave} />
-    {/key}
-  {/if}
+    <SidePanel
+      selectedDate={cursor}
+      {today}
+      {now}
+      timeZone={tz}
+      weekStartsOn={prefs.weekStartsOn}
+      {occurrences}
+      {calendars}
+      {selected}
+      {version}
+      onPickDate={(d) => {
+        selected = null;
+        setCursor(d);
+      }}
+      onSelect={select}
+      onClose={() => (selected = null)}
+      onEdit={openEdit}
+      onDuplicate={(o) => void duplicate(o)}
+      onShare={(o, d) => void share(o, d)}
+      onDelete={askDelete}
+    />
+  </div>
 </div>
 
-{#if quickOpen}
-  <QuickAdd {calendars} {labels} {today} {weekStartsOn} onSubmit={onQuick} onClose={() => (quickOpen = false)} />
+{#if quick}
+  <QuickCreate slot={quick.slot} anchor={quick.anchor} calendars={calendars} calendarId={quick.calendarId}
+    onSave={(t, c, a) => void saveQuick(t, c, a)} onMore={moreFromQuick} onCancel={() => (quick = null)} />
+{/if}
+
+{#if editor}
+  {#key editor.key}
+    <EventEditor
+      target={editor.target}
+      prefill={editor.prefill}
+      {calendars}
+      defaultCalendarId={defaultCalendar?.id ?? null}
+      defaultLength={prefs.defaultLength}
+      onSave={(r) => void onEditorSave(r)}
+      onDelete={(d) => askDelete({ event_id: d.event_id, recurrence_id: d.recurrence_id, is_recurring: d.is_recurring, title: d.title, start: d.start })}
+      onClose={() => (editor = null)}
+    />
+  {/key}
+{/if}
+
+{#if calendarsOpen}
+  <CalendarsSheet
+    {calendars}
+    onClose={() => (calendarsOpen = false)}
+    onTrash={() => ((calendarsOpen = false), (trashOpen = true))}
+    onSettings={() => ((calendarsOpen = false), (settingsOpen = true))}
+  />
+{/if}
+{#if settingsOpen}
+  <SettingsDialog {calendars} timeZone={tz} onClose={() => (settingsOpen = false)} />
+{/if}
+{#if trashOpen}
+  <TrashDialog onClose={() => (trashOpen = false)} />
 {/if}
 {#if searchOpen}
-  <SearchPanel {calendars} onOpen={openSearchResult} onClose={() => (searchOpen = false)} />
+  <SearchDialog {calendars} {today} onOpen={openSearchResult} onClose={() => (searchOpen = false)} />
 {/if}
+{#if scopeAsk}
+  {@const ask = scopeAsk}
+  <ScopeDialog action={ask.action} title={ask.title} dateText={ask.date} allowThis={ask.allowThis} onPick={ask.run}
+    onCancel={() => {
+      ask.cancel?.();
+      scopeAsk = null;
+    }} />
+{/if}
+
+<Toast onUndo={() => void undoRedo(false)} />
 
 <style>
   .app {
     display: flex;
+    flex-direction: column;
     height: 100vh;
+  }
+  .body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
   }
   main {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    position: relative;
+    padding-top: 4px;
   }
-  /* Paper notice: hairline frame, ink text, no colour, no shadow. */
   .notice {
-    margin: 0 var(--space-5) var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-top: var(--size-rule) solid var(--color-ink);
-    border-bottom: var(--size-hairline) solid var(--color-hairline);
-    display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: var(--space-4);
-    align-items: baseline;
-  }
-  .message {
-    margin: 0;
-    font-family: var(--font-family-display);
-    font-size: var(--font-size-body);
-  }
-  .detail {
-    grid-column: 1;
-    margin: var(--space-1) 0 0;
-    font-size: var(--font-size-small);
-    color: var(--color-ink-secondary);
-    overflow-wrap: anywhere;
-  }
-  .retry {
-    grid-column: 2;
-    grid-row: 1;
-    font-size: var(--font-size-small);
-    padding-bottom: 1px;
-    border-bottom: var(--size-rule) solid var(--color-ink);
-  }
-  .retry:hover {
-    background: var(--color-ink);
-    color: var(--color-background);
-  }
-  /* The scope question after dropping a repeating event: a ruled bar. */
-  .scope {
-    position: absolute;
-    left: 50%;
-    bottom: var(--space-5);
-    transform: translateX(-50%);
-    z-index: 5;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-4);
-    background: var(--color-background);
-    border: var(--size-hairline) solid var(--color-ink);
-    font-size: var(--font-size-small);
-    white-space: nowrap;
+    gap: 12px;
+    margin: 8px 24px 0;
+    padding: 8px 10px 8px 14px;
+    border-radius: 12px;
+    background: color-mix(in srgb, #e5747a 18%, var(--color-surface));
+    font-size: 13px;
   }
-  .scope .ask {
-    color: var(--color-ink-secondary);
-  }
-  .scope button {
-    padding: var(--space-1) var(--space-3);
-    border: var(--size-hairline) solid var(--color-ink);
-  }
-  .scope button:hover,
-  .scope button:focus-visible {
-    background: var(--color-ink);
-    color: var(--color-background);
-  }
-  .scope .cancel {
-    border-color: transparent;
+  .notice > span {
+    flex: 1;
+    min-width: 0;
   }
 </style>

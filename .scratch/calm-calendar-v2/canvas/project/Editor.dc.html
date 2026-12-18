@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Full editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="week" eyebrow="2026 · WEEK 51" heading="December" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<dc-import name="WeekGrid" mode="week" focus="Farmers market" hint-size="960px,676px"></dc-import>
+<dc-import name="Panel" kind="next" hint-size="320px,676px"></dc-import>
+</div>
+<form aria-label="Edit event" onSubmit="{{ noSubmit }}" style="position: absolute; right: 0; top: 125px; width: 680px; height: 675px; box-sizing: border-box; padding: 0 28px 24px; background: #172435; border-left: 1px solid #293A4B; box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; height: 68px; flex: none">
+<button type="button" aria-label="Close" style="width: 44px; height: 44px; margin-left: -10px; border: 0; border-radius: 10px; background: none; color: #F3F0EC; display: grid; place-items: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+<span style="font-size: 18px; font-weight: 700; flex: 1">Edit event</span>
+<button type="submit" style="height: 44px; padding: 0 24px; border: 0; border-radius: 12px; background: #FFB99F; color: #2A1A14; font: 700 15px Inter, sans-serif; cursor: pointer">Save</button>
+</div>
+<input aria-label="Title" value="Farmers market" style="flex: none; background: none; border: 0; border-bottom: 1px solid #293A4B; outline: 0; padding: 4px 0 14px; font: 800 28px Inter, sans-serif; letter-spacing: -0.01em; color: #F3F0EC">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; padding-top: 10px">
+<div>
+<label style="display: flex; align-items: center; justify-content: space-between; height: 46px; font-size: 15px">All day<span style="width: 44px; height: 26px; border-radius: 999px; background: #293A4B; position: relative"><span style="position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #8B96A4"></span></span></label>
+<sc-for list="{{when}}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; height: 46px; gap: 8px; font-size: 15px">
+<span style="width: 56px; color: #8B96A4; font-size: 14px">{{w.k}}</span>
+<button type="button" style="flex: 1; height: 38px; border: 1px solid #293A4B; border-radius: 10px; background: #0B1420; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">{{w.d}}</button>
+<button type="button" style="width: 76px; height: 38px; border: 1px solid #293A4B; border-radius: 10px; background: #0B1420; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">{{w.t}}</button>
+</div>
+</sc-for>
+<sc-for list="{{picks}}" as="p" hint-placeholder-count="3">
+<button type="button" style="width: 100%; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0; border: 0; background: none; color: #F3F0EC; font: 15px Inter, sans-serif; text-align: left; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B96A4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{p.icon}}"></path></svg>
+<span style="display: {{p.dot}}; width: 10px; height: 10px; border-radius: 50%; background: #27916D"></span>
+<span style="flex: 1">{{p.v}}</span><span style="color: #8B96A4">›</span></button>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 0 32px">
+<span style="height: 28px; padding: 0 12px; border-radius: 999px; background: #FFB99F; color: #2A1A14; font-size: 13px; font-weight: 600; display: flex; align-items: center">Calendar colour</span>
+<sc-for list="{{swatches}}" as="s" hint-placeholder-count="12"><button type="button" aria-label="{{s.n}}" style="width: 28px; height: 28px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; background: {{s.c}}"></button></sc-for>
+</div>
+</div>
+<div>
+<label style="display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: 12px; background: #0B1420; border: 1px solid #293A4B">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B96A4" stroke-width="1.8" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+<input aria-label="Location" value="Gasworks Farm, Albert Park" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; font: 15px Inter, sans-serif; color: #F3F0EC"></label>
+<sc-for list="{{lists}}" as="l" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 14px; height: 44px; font-size: 15px; color: {{l.fg}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{l.stroke}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{l.icon}}"></path></svg>
+<span style="flex: 1">{{l.v}}</span>
+<button type="button" aria-label="Remove" style="display: {{l.x}}; width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: #8B96A4; font: 18px Inter, sans-serif; cursor: pointer">×</button>
+</div>
+</sc-for>
+<label style="display: block; margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: #0B1420; border: 1px solid #293A4B">
+<span style="display: block; font-size: 13px; color: #8B96A4; margin-bottom: 4px">Notes</span>
+<textarea aria-label="Notes" rows="3" style="width: 100%; box-sizing: border-box; resize: none; background: none; border: 0; outline: 0; padding: 0; font: 15px/1.5 Inter, sans-serif; color: #F3F0EC">Bring the big bags and cash for eggs.</textarea>
+</label>
+</div>
+</div>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const I = {
+globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18',
+rep: 'M4 9h13l-3-3M20 15H7l3 3',
+cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+plus: 'M12 5v14M5 12h14',
+people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6'
+};
+const noSubmit = (e) => e.preventDefault();
+const list = (icon, v, x, add) => ({ icon: I[icon], v, x: x ? 'block' : 'none', fg: add ? '#FFB99F' : '#F3F0EC', stroke: add ? '#FFB99F' : '#8B96A4' });
+return { noSubmit,
+when: [{ k: 'Starts', d: 'Sat, 19 Dec 2026', t: '09:30' }, { k: 'Ends', d: 'Sat, 19 Dec 2026', t: '11:00' }],
+picks: [{ icon: I.globe, v: 'Australia/Adelaide', dot: 'none' }, { icon: I.rep, v: 'Does not repeat', dot: 'none' }, { icon: I.cal, v: 'Life', dot: 'inline-block' }],
+swatches: [['Terracotta', '#CF6A50'], ['Blue', '#3D8BD8'], ['Green', '#27916D'], ['Violet', '#B36AD6'], ['Ochre', '#B87A22'], ['Rose', '#D9607F'], ['Teal', '#2A9199'], ['Periwinkle', '#7B7FE0'], ['Olive', '#7E8A2E'], ['Orange', '#C77443'], ['Leaf', '#5E9E48'], ['Grey', '#7C8591']].map(([n, c]) => ({ n, c })),
+lists: [list('bell', '30 minutes before', true), list('plus', 'Add reminder', false, true), list('people', 'Jules · jules@example.com', true), list('plus', 'Add guest', false, true)]
+};
+}
+}
+</script>
+</body>
+</html>

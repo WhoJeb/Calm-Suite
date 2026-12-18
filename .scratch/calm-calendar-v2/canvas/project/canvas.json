@@ -1,0 +1,36 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-18T15:55:00Z"},
+  "title": "Calm Calendar screens",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 800, "title": "Month with day panel"},
+    "Week.dc.html": {"x": 1360, "y": 0, "w": 1280, "h": 800, "title": "Week"},
+    "Day.dc.html": {"x": 2720, "y": 0, "w": 1280, "h": 800, "title": "Day, second time zone, event detail"},
+    "Agenda.dc.html": {"x": 4080, "y": 0, "w": 1280, "h": 800, "title": "Agenda"},
+    "Create.dc.html": {"x": 0, "y": 1160, "w": 1280, "h": 800, "title": "Quick create on a dragged slot"},
+    "QuickAdd.dc.html": {"x": 1360, "y": 1160, "w": 1280, "h": 800, "title": "Type to add (⌘K)"},
+    "Editor.dc.html": {"x": 2720, "y": 1160, "w": 1280, "h": 800, "title": "Full editor"},
+    "Repeat.dc.html": {"x": 4080, "y": 1160, "w": 1280, "h": 800, "title": "Custom repeat, series prompt, undo"},
+    "Calendars.dc.html": {"x": 0, "y": 2320, "w": 1280, "h": 800, "title": "Calendars and subscriptions"},
+    "Settings.dc.html": {"x": 1360, "y": 2320, "w": 1280, "h": 800, "title": "Settings"},
+    "Search.dc.html": {"x": 2720, "y": 2320, "w": 1280, "h": 800, "title": "Search"},
+    "MenuBar.dc.html": {"x": 4080, "y": 2320, "w": 1280, "h": 560, "title": "Menu bar and reminder"},
+    "MonthLight.dc.html": {"x": 0, "y": 3480, "w": 1280, "h": 800, "title": "Month, light"},
+    "WeekLight.dc.html": {"x": 1360, "y": 3480, "w": 1280, "h": 800, "title": "Week, light"},
+    "Header.dc.html": {"x": 0, "y": 4640, "w": 1280, "h": 124, "title": "Header (shared)"},
+    "MonthGrid.dc.html": {"x": 1360, "y": 4640, "w": 960, "h": 676, "title": "Month grid (shared)"},
+    "WeekGrid.dc.html": {"x": 2400, "y": 4640, "w": 960, "h": 676, "title": "Week and day grid (shared)"},
+    "Panel.dc.html": {"x": 3440, "y": 4640, "w": 320, "h": 676, "title": "Side panel (shared)"}
+  },
+  "order": ["Main.dc.html", "Week.dc.html", "Day.dc.html", "Agenda.dc.html", "Create.dc.html", "QuickAdd.dc.html", "Editor.dc.html", "Repeat.dc.html", "Calendars.dc.html", "Settings.dc.html", "Search.dc.html", "MenuBar.dc.html", "MonthLight.dc.html", "WeekLight.dc.html", "Header.dc.html", "MonthGrid.dc.html", "WeekGrid.dc.html", "Panel.dc.html"],
+  "notes": {
+    "t-views": {"x": 0, "y": -260, "text": "Views", "kind": "title1", "maxW": 5360},
+    "t-edit": {"x": 0, "y": 900, "text": "Adding and changing events", "kind": "title1", "maxW": 5360},
+    "t-cal": {"x": 0, "y": 2060, "text": "Calendars, settings and the Mac", "kind": "title1", "maxW": 5360},
+    "t-light": {"x": 0, "y": 3220, "text": "Light mode", "kind": "title1", "maxW": 5360},
+    "t-parts": {"x": 0, "y": 4380, "text": "Shared pieces", "kind": "title1", "maxW": 5360}
+  },
+  "designSystems": []
+}

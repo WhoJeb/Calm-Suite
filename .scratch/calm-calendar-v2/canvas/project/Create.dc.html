@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick create</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="week" eyebrow="2026 · WEEK 51" heading="December" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<dc-import name="WeekGrid" mode="week" ghost="{{ true }}" hint-size="960px,676px"></dc-import>
+<dc-import name="Panel" kind="next" hint-size="320px,676px"></dc-import>
+</div>
+<form aria-label="New event" onSubmit="{{ noSubmit }}" style="position: absolute; left: 586px; top: 430px; width: 360px; box-sizing: border-box; padding: 20px; border-radius: 18px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.22em; color: #8B96A4">NEW EVENT</div>
+<input aria-label="Title" placeholder="Add title" style="background: none; border: 0; outline: 0; padding: 0; font: 700 24px Inter, sans-serif; color: #F3F0EC; caret-color: #FFB99F">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; border: 1px solid #293A4B; background: #0B1420; color: #F3F0EC; font: 500 14px Inter, sans-serif; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFB99F" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Thu 17 Dec · 15:00 – 16:00</button>
+<button type="button" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 999px; border: 1px solid #293A4B; background: #0B1420; color: #F3F0EC; font: 500 14px Inter, sans-serif; cursor: pointer"><span style="width: 10px; height: 10px; border-radius: 50%; background: #D9607F"></span>Personal</button>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 2px">
+<button type="button" style="height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 15px Inter, sans-serif; cursor: pointer">More options</button>
+<button type="submit" style="height: 46px; padding: 0 24px; border-radius: 12px; border: 0; background: #FFB99F; color: #2A1A14; font: 700 15px Inter, sans-serif; cursor: pointer">Save</button>
+</div>
+<div style="font-size: 13px; color: #8B96A4">Return saves, Esc cancels. Drag the dashed block's edges to change the time.</div>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return { noSubmit: (e) => e.preventDefault() }; }
+}
+</script>
+</body>
+</html>

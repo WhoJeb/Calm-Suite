@@ -1,13 +1,27 @@
 /*
-  Base styles for every theme. Colours, fonts and shapes come from tokens.css
-  (generated from design/tokens.json; the theme is `data-theme` on <html>).
-  In Paper they give the original house rules: no shadows, no gradients, no
-  cards; hairlines for structure. Selection is inverted ink in every theme.
+  Base styles for the Meridian look. Colours, fonts and shapes come from
+  tokens.css (generated from design/tokens.json). Light and dark follow the
+  Mac, or the Appearance setting (which sets the window's theme).
+
+  House rules: Inter only; a heavy 900 page title under a letter-spaced
+  eyebrow; peach (--color-accent) for today, primary actions, the active view
+  and switches, always with dark ink on it; teal only for the now line.
+  Events are filled in their calendar colour with dark ink. Raised surfaces
+  (sheets, dialogs, chips) use --color-surface.
 */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+:root {
+  --ink-on-accent: #2a1a14;
+  --ink-on-event: #10161f;
+  --scrim: rgba(4, 9, 15, 0.55);
+  --radius-pill: 999px;
+  --header-height: 124px;
+  --panel-width: 320px;
 }
 
 html,
@@ -17,19 +31,21 @@ body {
   background: var(--color-background);
   color: var(--color-ink);
   font-family: var(--font-family-body);
-  font-size: var(--font-size-body);
+  font-size: 14px;
   line-height: 1.4;
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-family-display);
-  font-weight: var(--font-display-weight);
-  letter-spacing: var(--font-display-tracking);
   margin: 0;
+  font-weight: 800;
 }
 
 button,
@@ -40,7 +56,6 @@ textarea {
   color: inherit;
 }
 
-/* Buttons are plain text by default; components add rules where needed. */
 button {
   background: none;
   border: none;
@@ -50,39 +65,187 @@ button {
 }
 button:disabled {
   cursor: default;
+  opacity: 0.5;
 }
 
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Fields: a raised, rounded box. */
+.field,
 input[type="text"],
 input[type="email"],
+input[type="search"],
+input[type="url"],
 input[type="date"],
-input[type="time"],
+input[type="number"],
 select,
 textarea {
-  background: transparent;
-  border: none;
-  border-bottom: var(--size-hairline) solid var(--color-hairline);
-  border-radius: 0;
-  padding: var(--space-1) 0;
+  background: var(--color-background);
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  padding: 7px 10px;
   outline: none;
   width: 100%;
+  min-width: 0;
+}
+select {
+  appearance: none;
+  padding-right: 26px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 52%, calc(100% - 10px) 52%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
 }
 input:focus,
 select:focus,
 textarea:focus {
-  border-bottom-color: var(--color-ink);
+  border-color: var(--color-accent);
+  box-shadow: var(--shape-glow);
 }
-input[type="checkbox"] {
-  accent-color: var(--color-ink);
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-ink-secondary);
+}
+textarea {
+  resize: vertical;
 }
 
 :focus-visible {
-  outline: 1px solid var(--color-ink);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 ::selection {
-  background: var(--color-ink);
-  color: var(--color-background);
+  background: var(--color-accent);
+  color: var(--ink-on-accent);
+}
+
+/* ---- shared pieces ---- */
+
+/* Letter-spaced caps label: "UP NEXT", "SATURDAY 19". */
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-ink-secondary);
+}
+
+.btn {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.btn.primary {
+  background: var(--color-accent);
+  color: var(--ink-on-accent);
+}
+.btn.primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.btn.quiet {
+  color: var(--color-ink);
+}
+.btn.quiet:hover:not(:disabled),
+.btn.outline:hover:not(:disabled) {
+  background: var(--color-segment);
+}
+.btn.outline {
+  border: 1px solid var(--color-hairline);
+}
+.btn.danger {
+  color: #e5747a;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--color-ink);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--color-segment);
+}
+.icon-btn.small {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--color-ink-secondary);
+}
+
+/* A switch (a checkbox with role="switch"). */
+.switch {
+  appearance: none;
+  width: 36px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--color-track);
+  position: relative;
+  flex: none;
+  cursor: pointer;
+  margin: 0;
+  transition: background 120ms;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms;
+}
+.switch:checked {
+  background: var(--color-accent);
+}
+.switch:checked::after {
+  transform: translateX(14px);
+  background: var(--ink-on-accent);
+}
+
+/* Radio as a round mark. */
+input[type="radio"] {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-ink-secondary);
+  flex: none;
+  cursor: pointer;
+}
+input[type="radio"]:checked {
+  border: 5px solid var(--color-accent);
+}
+
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--c, currentColor);
 }
 
 .visually-hidden {
@@ -92,4 +255,39 @@ input[type="checkbox"] {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+.muted {
+  color: var(--color-ink-secondary);
+}
+
+/* Dialog frame used by every modal. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 50;
+}
+.dialog {
+  position: fixed;
+  z-index: 51;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--shape-radius-large);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  color: var(--color-ink);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: 5px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
 }

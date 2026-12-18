@@ -1,0 +1,564 @@
+AbiSpecificInteger is missing mapping for "
+About Meridian
+Access allowed. There are no calendars on this phone yet.
+Add a calendar first: every calendar here is read-only.
+Add default reminder
+Add guest
+Add location
+Add notes
+Add reminder
+Add subscription
+Add title
+Afghanistan Standard Time
+After 
+Alaskan Standard Time
+Aleutian Standard Time
+All colors are grayscale, no chroma.
+All day
+All day 
+All events
+Allow calendar access
+Allow notifications
+Almost identical to Fidelity.
+Already closed
+Already waiting for next.
+Altai Standard Time
+An async operation is currently pending
+An event
+AndroidSAFHandle(uri: 
+Anzac Day
+App lock
+Arab Standard Time
+Arabian Standard Time
+Arabic Standard Time
+Arena no longer in use, `releaseAll(reuse: false)` was called.
+Argentina Standard Time
+Astrakhan Standard Time
+At start time
+Atlantic Standard Time
+Aus Central W. Standard Time
+Australia Day
+Australia Day (observed)
+AuthOptions(biometricOnly: 
+AuthResult(code: 
+AuthStrings(reason: 
+Authenticate to access
+Authentication required
+Azerbaijan Standard Time
+Azores Standard Time
+Back up
+Background Compilation Failed
+Background refresh failed: 
+Backup & restore
+Backup not saved.
+Backup passphrase
+Backup restored
+Backup saved. Keep the passphrase somewhere safe.
+Bahia Standard Time
+Bangladesh Standard Time2
+Basic 
+Belarus Standard Time
+BottomSheet child
+Bougainville Standard Time
+Boxing Day
+Boxing Day (additional)
+Bring in the calendars on this phone
+BrowserOptions(showTitle: 
+Calendar colour
+Calendar name
+Calendar permission is not granted.
+Calendars and settings
+Can't change rows from a result set
+Can't finalize a finalized Request.
+Canada Central Standard Time
+Cape Verde Standard Time
+Caucasus Standard Time
+Cen. Australia Standard Time
+Central America Standard Time
+Central Asia Standard Time
+Central Brazilian Standard Time
+Central Europe Standard Time
+Central European Standard Time
+Central Pacific Standard Time
+Central Standard Time (Mexico)
+Central Standard Timen
+Change calendar
+Change recurring event
+Change time
+Changing events
+Chatham Islands Standard Time
+China Standard Time
+Choose a PIN
+Christmas Day
+Christmas Day (additional)
+Chunk size overflows the integer
+ClCC CC(CC CC Ch
+Close Bottom Sheet
+Coming from Proton?
+Computation ended without result
+Concurrent modification during iteration: 
+Connect phone calendars
+Connection attempt cancelled, host: 
+Connection closed before data was received
+Connection closed before full body was received
+Connection closed before full header was received
+Connection closed before response was received
+Connection closed while receiving data
+Connection failed
+Connection terminated during handshake
+Contains invalid character code, not 0 <= code <= 0x10FFFF
+Content line is not an RRULE but a 
+Control character in string
+Copy your events across once, or keep following a Proton calendar read-only.
+Could not allocate 
+Could not find the number of children in 
+Could not parse BigInt
+Couldn't import this file.
+Couldn't load the feed (HTTP 
+Couldn't reach the feed. Check the link and your connection.
+Couldn't save: 
+Create backup
+Creating events
+Creation failed
+Cuba Standard Time
+Custom repeat
+Cyclic error in JSON stringify
+Da % a0
+DaLa %
+Data on closed connection
+Data on failed connection
+Dateline Standard Time
+Day Grid>
+Default calendar
+Deferred library 
+Delete calendar
+Delete digit
+Delete recurring event
+Directory: '
+Dismiss menu
+Does not repeat
+Double release error
+Drag around the dial 
+DriftAny(raw: 
+Duplicate part while parsing RRULE: 
+During 
+Easter Island Standard Time
+Easter Monday
+Easter Saturday
+Easter Sunday
+Eastern Standard Time
+Eastern Standard Time (Mexico)
+Edit event
+Egypt Standard Time
+Ekaterinburg Standard Time
+Empty IP address
+Encoded surrogate
+Encrypted on this phone
+Enter Date
+Enter a valid email address
+Event 
+Event colour
+Event reminders
+Events for the next three months show here.,
+Every 
+Every 30 days
+Every occurrence in the series
+Exists failed
+Expecting '='
+Export as .ics
+Fiji Standard Time
+File closed
+File: '
+Fingerprint or screen lock
+First two args to contains must be strings
+FloatingLabelAlignment(x: 
+Follow a Proton share link0
+Follow a feed like a uni timetable or a shared Proton calendar link.
+For context: The transaction was rolled back because of 
+Found by dividing color wheel by 6, then finding the 2 colors adjacent to source.
+Found: 
+Frequency was not provided in RRULE
+Georgian Standard Time
+Get started
+Getting current working directory failed
+Go to date
+Good Friday
+Grand Final Friday
+Grand Final Friday (TBC)
+Greenland Standard Time
+Greenwich Standard Time
+Ha4a %4X$U
+Had an unexpected trailing statement.
+Haiti Standard Time
+Has trailing data after the first sql statement:
+Hash.addSlice() called after close().
+Hashing is unsupported for messages with more than 2^53 bits.
+Hawaiian Standard Time
+Header field
+Hg gg g
+If you forget the passphrase, the backup can't be opened.
+Illegal IPv4 address, 
+Illegal IPv6 address, address is too short
+Illegal IPv6 address, an IPv6 part can contain a maximum of 4 hex digits
+Illegal IPv6 address, an address must contain at most 8 parts
+Illegal IPv6 address, an address without a wildcard must contain exactly 8 parts
+Illegal IPv6 address, invalid character
+Illegal IPv6 address, invalid start colon
+Illegal IPv6 address, missing part
+Illegal IPv6 address, only one wildcard `::` is allowed
+Illegal character in path
+Illegal character in path: 
+Illegal drive letter $
+Illegal path character 
+Illegal percent encoding in URI
+Illegal scheme character
+Import .ics
+Import .ics file
+Import a Proton export
+Imported 
+In Agenda, swipe an event left to delete it (with Undo) or right to duplicate it.
+India Standard Time
+Internal error: unexpected format for ready message: '
+InternalError: '
+InternetAddressType: 
+Into calendar
+Invitation: 
+Iran Standard Time
+Israel Standard Time
+It's been over a month since your last backup.
+Its events are removed from Meridian. You can subscribe again later.
+Jordan Standard Time
+Kaliningrad Standard Time
+Key not in map.
+KeyboardInsertedContent 
+King's Birthday
+Korea Standard Time
+Labour Day
+Last backup: 
+Last refresh failed: 
+LateInitializationError: 
+Libya Standard Time
+Line Islands Standard Time
+Link: '
+LinkedListEntry is already in a LinkedList
+Local '
+Locale data has not been initialized, call 
+Location with the name "
+Lock Meridian?
+Lock after
+Long press and drag to move
+Look Up
+Lord Howe Standard Time
+Lunch 
+Magadan Standard Time
+Magallanes Standard Time
+Make it feel like yours
+Malformed tzdb: 
+Malformed tzdb: location chunk is 
+Marquesas Standard Time
+Match phone
+Mauritius Standard Time
+Melbourne Cup
+Meridian PIN
+Meridian is locked
+Meridian made a calendar for your own events. Name it anything you like.
+Message corrupted
+Microtasks are not supported
+Middle East Standard Time
+Missing end `]` to match `[` in host
+Missing expected digit
+Missing extension byte
+Missing padding character
+Montevideo Standard Time
+Monthly on 
+More options
+Morocco Standard Time
+Mountain Standard Time
+Mountain Standard Time (Mexico)
+Moving around
+Must be positive and <= 2^32
+Must contain an SQL statement.
+Must not exceed 255 bytes when utf-8 encoded
+Myanmar Standard Time
+Name (optional)
+Name, e.g. Work
+Namibia Standard Time
+NativeCallable is already closed.
+Navigator Scope
+Negative input exceeds the limit of integer
+Nepal Standard Time
+New Year's Day
+New Year's Day (additional)
+New Zealand Standard Time
+New calendar
+New event
+Newfoundland Standard Time
+Next month
+No Activity available.
+No Activity found to handle intent { 
+No JNI instance is available
+No account, no cloud
+No api calls are allowed while unwind is in progress
+No backup yet.
+No calendars on this phone yet.
+No characters remaining8
+No constructor '
+No debuggable code where breakpoint was requested
+No element
+No events after a done.
+No events found.
+No host specified in URI 
+No licenses.
+No lock
+No matches
+No problem. You can connect them later in Settings.
+No proxies given
+No static 
+No such element
+No top-level 
+No uniform named "
+No writable calendar
+Non-https connection "
+Norfolk Standard Time
+North Asia East Standard Time
+North Asia Standard Time
+North Korea Standard Time
+Not a valid jstring pointer.
+Not available
+Not closed
+Not enough space available: 
+Not going
+Not refreshed yet
+Nothing coming up
+Nothing planned
+Notifications are off. You can turn them on in Android settings later.
+Omsk Standard TimeB
+On a date
+On the day at 
+Only this occurrence
+Only web links (https:// or webcal://) can be subscribed to.
+Only you can read it
+Open Meridian
+Open navigation menu
+Open on
+Open straight away
+Open-source licences
+Organiser: 
+Out of Memory
+Out of memory
+Overlong encoding
+Pacific SA Standard Time
+Pacific Standard Time
+Pacific Standard Time (Mexico)
+Pakistan Standard Time
+Paraguay Standard Time
+Passphrase (8+ characters)
+Passphrases don't match
+Pastel tokens, low chroma palettes (32).
+Pattern matching error
+Pa|UXX UTXDX0~UTX8
+Pick end date
+PictureRecorder did not start recording.
+Pinch the Day or Week grid to make hours taller or shorter.
+Please call layout() before paint() to position the text before painting it.
+Please ensure that the file has the correct permissions.
+Pointer address must be aligned to a multiple of the element size (2).
+Pointer address must be aligned to a multiple of the element size (4).
+Popup menu
+Positive input exceeds the limit of integer
+Previous month
+Primary Container is source color, adjusted to ensure contrast with surfaces.
+Privacy & backup
+Private notifications
+Proxy failed to establish tunnel (
+Public holidays
+Public holidays 
+Public holidays (VIC)
+Qyzylorda Standard Time
+Radix 
+ReachabilityError: 
+Read failed
+Reading from a closed socket
+Reason phrase
+Received Data(
+Receiver: 
+Receiver: top-level
+Redirect limit exceeded
+Redirect loop detected
+Refresh every
+Refresh now
+Refreshed 
+Remind me about events in this calendar
+Remind me to back up
+Reminder scheduling failed: 
+Reminders for upcoming events
+Remove guest
+Remove reminder
+Repeat PIN
+Repeat passphrase
+Repeating events
+Request aborted by `abortTrigger`
+Request already sent
+Restore backup
+Restore from a file
+Romance Standard Time
+Root Focus Scope
+Run onboarding again
+Russia Time Zone 10
+Russia Time Zone 11
+Russia Time Zone 3
+Russian Standard Time
+Saint Pierre Standard Time
+Sakhalin Standard Time
+Samoa Standard Time
+Sao Tome Standard Time
+Saratov Standard Time
+Scaffold.of() called with a context that does not contain a Scaffold.
+Scan text
+Scheme not starting with alphabetic character
+Search Web
+Search events
+Search time zones
+Search your calendars
+Second time zone
+SecretBox has wrong message authentication code (MAC)
+Security update required: 
+Segment processing timeout
+Select All
+Select all
+Select date
+Select year
+Server response has no Location header for redirect
+Set each year once the AFL fixture is released.
+Set time
+Set up a fingerprint or screen lock on your phone first.
+ShareResult(raw: 
+Show and edit calendars already on this phone.
+Show holidays (VIC)
+Singapore Standard Time
+Sink is closed
+Sink is not closed
+SnapshotWriter Error
+Snooze 10 min
+Socket Event Handler(
+Socket closed before request was sent
+Socket has been closed
+Sorry, 
+South Africa Standard Time
+South Sudan Standard Time
+Sri Lanka Standard Time
+Stack Overflow
+Startup step "
+Subscribe to a link
+Subscription passed to TLS upgrade is paused
+Subscriptions follow a web feed and refresh in the background; they are read-only.
+Sudan Standard Time
+Super class of class '
+Switch to calendar
+Switch to input
+Syria Standard Time
+Table has no primary key, so a conflict target is needed.
+Taipei Standard Time
+Tap + to add an event.
+Tasmania Standard Time
+Tertiary palette is analogue of source color.
+Tertiary palette is complement of source color.
+TextPainter.paint called when text geometry was not yet calculated.
+That event could not be deleted. It is still in your calendar.
+That link is missing a web address.
+That link isn't a calendar feed.
+That passphrase does not open this backup.
+That passphrase doesn't open this backup.
+There was an attempt to access the "
+There's nothing to sign up for, and nothing is sent to a server.
+Time zone
+Time zone: 
+Timer interface not supported.
+Tip: long-press an empty time in Day or Week view to create an event there.
+Titles, places and notes, in every calendar you can see.
+Tocantins Standard Time
+Tokens and palettes match source color.
+Tokyo Standard Time
+Tomsk Standard Time
+Tonga Standard Time
+Too few elements
+Too many elements
+Too many tries. Wait 
+Transbaikal Standard Time
+Tried calling: 
+Tried to get location before initializing timezone database
+Tried to operate on a released prepared statement
+Truncated URI
+Trying to set 'Transfer-Encoding: Chunked' on HTTP 1.0 headers
+Turkey Standard Time
+Turks And Caicos Standard Time
+Turn off
+Turn on the app lock in Settings to require your fingerprint or a PIN.
+TweenSequence.evaluate() could not find an interval for 
+Ulaanbaatar Standard Time
+Unexpected character
+Unexpected end of input
+Unexpected extension byte
+Unexpected function data 
+Unexpected line break detected
+Unexpected pointer down event for trackpad
+Unexpected state: 
+Unfinished UTF-8 octet sequence
+Uniform `
+UnimplementedError: 
+Unknown calendar 
+Unknown color space: 
+Unknown entity type: 
+Unknown error
+Unknown frequency: 
+Unknown key event type: 
+Unknown keymap for key events: 
+Unknown mode 
+Unknown route 
+Unknown text cursor action: 
+Unknown text input action: 
+Unknown undo direction: 
+Unlock Meridian
+Unlock with your fingerprint or screen lock.
+Unrecognized message 
+Unrecognized string escape
+Unsupported 'strategy'
+Unsupported operation: 
+Unsupported scheme '
+Unsupported type
+Unterminated number literal
+Unterminated string
+Upcoming event
+Use 4 to 8 digits
+Use after release error
+Use at least 8 characters
+Use biometrics or device credentials
+Use phone setting
+Venezuela Standard Time>
+Verify identity
+Version 1.0.0
+Vladivostok Standard Time
+Volgograd Standard Time
+WebViewOptions(enableJavaScript: 
+Week numbers
+Week starts on
+WeekInfo(weekBasedYear = 
+West Asia Standard Time
+West Bank Standard Time
+West Pacific Standard Time
+Window toolkit not recognized: 
+Windows paths with \\?\ prefix must be absolute
+Windows paths with drive letter must be absolute
+Works offline
+Write failed
+Writing to a closed socket
+Wrong PIN
+Yakutsk Standard Time
+Yearly on 
+You're set
+Your calendar couldn't be opened
+Your calendars are stored in an encrypted database that only Meridian can open.
+Your email for invites
+Your time, kept to yourself.
+Yukon Standard Time
+ZoneID should not contain % anymore

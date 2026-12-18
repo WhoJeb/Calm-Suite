@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="month" eyebrow="2026" heading="December" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<dc-import name="MonthGrid" sel="{{ 19 }}" hint-size="960px,676px"></dc-import>
+<dc-import name="Panel" kind="day" hint-size="320px,676px"></dc-import>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(4, 9, 15, 0.62)"></div>
+<div role="dialog" aria-label="Settings" style="position: absolute; left: 200px; top: 96px; width: 880px; box-sizing: border-box; padding: 26px 32px 30px; border-radius: 20px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55)">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px">
+<div><div style="font-size: 28px; font-weight: 900; letter-spacing: -0.02em">Settings</div><div style="font-size: 14px; color: #8B96A4; margin-top: 2px">These follow you to every device through Tower.</div></div>
+<button aria-label="Close" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: #F3F0EC; display: grid; place-items: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px">
+<sc-for list="{{cols}}" as="col" hint-placeholder-count="2">
+<div>
+<sc-for list="{{col.sections}}" as="s" hint-placeholder-count="2">
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.22em; color: #8B96A4; padding: 16px 0 4px">{{s.label}}</div>
+<sc-for list="{{s.rows}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid #22344A">
+<span style="flex: 1; font-size: 15px">{{r.k}}<span style="display: {{r.subShow}}; font-size: 13px; color: #8B96A4">{{r.sub}}</span></span>
+<button style="display: {{r.valShow}}; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #293A4B; background: #0B1420; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer; white-space: nowrap">{{r.v}}</button>
+<span role="switch" aria-checked="{{r.on}}" aria-label="{{r.k}}" style="display: {{r.swShow}}; width: 48px; height: 28px; flex: none; border-radius: 999px; position: relative; background: {{r.track}}"><span style="position: absolute; top: 3px; left: {{r.knobX}}; width: 22px; height: 22px; border-radius: 50%; background: {{r.knob}}"></span></span>
+</div>
+</sc-for>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: #0B1420">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: #9DDCDE; flex: none"></span>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Tower · unraid-server.tailfc0f2a.ts.net</div><div style="font-size: 13px; color: #8B96A4">Synced 2 minutes ago · nothing waiting · live updates on</div></div>
+<button style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">Sync now</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: none; color: #FFB99F; font: 600 14px Inter, sans-serif; cursor: pointer">Unpair</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const v = (k, val, sub) => ({ k, v: val, sub: sub ? ' · ' + sub : '', subShow: sub ? 'inline' : 'none', valShow: 'block', swShow: 'none', on: 'false', track: '', knob: '', knobX: '' });
+const sw = (k, on, sub) => ({ k, v: '', sub: sub ? ' · ' + sub : '', subShow: sub ? 'inline' : 'none', valShow: 'none', swShow: 'block', on: on ? 'true' : 'false',
+track: on ? '#FFB99F' : '#293A4B', knob: on ? '#14202A' : '#8B96A4', knobX: on ? '23px' : '3px' });
+return { cols: [
+{ sections: [{ label: 'CALENDAR', rows: [v('Week starts on', 'Monday ▾'), v('24-hour time', 'Use macOS setting ▾'), v('Open on', 'Month ▾'), v('Default event length', '1 hour ▾'), v('Default calendar', 'Personal ▾'), v('Second time zone', 'London ▾'), sw('Week numbers', true), sw('Public holidays (VIC)', true)] }] },
+{ sections: [
+{ label: 'LOOK', rows: [v('Theme', 'Match macOS ▾')] },
+{ label: 'NOTIFICATIONS', rows: [sw('Private notifications', false, 'hide titles'), v('Snooze for', '10 minutes ▾'), sw('Menu-bar list', true)] },
+{ label: 'DATA', rows: [v('Trash', '3 events ›'), v('Export everything', 'Save .ics')] }
+] }
+] };
+}
+}
+</script>
+</body>
+</html>

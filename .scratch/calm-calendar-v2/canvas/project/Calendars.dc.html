@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendars and subscriptions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="month" eyebrow="2026" heading="December" cals-open="{{ true }}" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<dc-import name="MonthGrid" sel="{{ 19 }}" hint-size="960px,676px"></dc-import>
+<dc-import name="Panel" kind="day" hint-size="320px,676px"></dc-import>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(4, 9, 15, 0.62)"></div>
+
+<aside aria-label="Calendars" style="position: absolute; right: 0; top: 0; width: 420px; height: 800px; box-sizing: border-box; padding: 22px 26px; background: #172435; border-left: 1px solid #293A4B; box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45)">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px">
+<span style="font-size: 26px; font-weight: 800">Calendars</span>
+<button aria-label="Close" style="width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: #F3F0EC; display: grid; place-items: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 40px; margin-top: 8px">
+<span style="font-size: 12px; font-weight: 700; letter-spacing: 0.22em; color: #8B96A4">{{g.label}}</span>
+<button aria-label="{{g.add}}" style="display: {{g.addShow}}; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: #FFB99F; font: 600 14px Inter, sans-serif; cursor: pointer">+ {{g.addText}}</button>
+</div>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 14px; min-height: 50px">
+<span style="width: 12px; height: 12px; border-radius: 50%; flex: none; background: {{r.col}}"></span>
+<span style="flex: 1; font-size: 15px">{{r.name}}<span style="display: {{r.subShow}}; font-size: 12px; color: #8B96A4">{{r.sub}}</span></span>
+<button aria-label="Reminders for {{r.name}}" style="width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; display: grid; place-items: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{r.bell}}" stroke-width="1.8" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"></path><path d="{{r.slash}}"></path></svg></button>
+<span role="switch" aria-checked="{{r.on}}" aria-label="Show {{r.name}}" style="width: 48px; height: 28px; flex: none; border-radius: 999px; position: relative; background: {{r.track}}"><span style="position: absolute; top: 3px; left: {{r.knobX}}; width: 22px; height: 22px; border-radius: 50%; background: {{r.knob}}"></span></span>
+</div>
+</sc-for>
+</sc-for>
+<div style="font-size: 13px; color: #8B96A4; margin: 14px 0 18px; line-height: 1.5">The bell decides reminders, the switch decides what shows. They no longer depend on each other.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">Import .ics</button>
+<button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">Export .ics</button>
+<button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">Settings</button>
+</div>
+</aside>
+
+<form aria-label="Add subscription" onSubmit="{{ noSubmit }}" style="position: absolute; left: 190px; top: 150px; width: 460px; box-sizing: border-box; padding: 24px; border-radius: 18px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 14px">
+<div><div style="font-size: 22px; font-weight: 800">Add subscription</div><div style="font-size: 14px; color: #8B96A4; margin-top: 4px">Follow a feed like a uni timetable or a shared Proton calendar link.</div></div>
+<label style="font-size: 13px; color: #8B96A4">Link<input value="webcal://calendar.proton.me/api/calendar/v1/url/…" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #FFB99F; background: #0B1420; color: #F3F0EC; font: 15px Inter, sans-serif; outline: 0"></label>
+<label style="font-size: 13px; color: #8B96A4">Name<input value="Family (Proton)" style="display: block; width: 100%; box-sizing: border-box; margin-top: 6px; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #293A4B; background: #0B1420; color: #F3F0EC; font: 15px Inter, sans-serif; outline: 0"></label>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 15px">Refresh every</span>
+<button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #293A4B; background: #0B1420; color: #F3F0EC; font: 600 14px Inter, sans-serif; cursor: pointer">6 hours ▾</button>
+</div>
+<div style="padding: 12px 14px; border-radius: 12px; background: #0B1420; font-size: 14px; line-height: 1.5; color: #8B96A4">Tower fetches this feed, so it shows on your Mac, your phone and in Ada. It stays read-only.</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px">
+<button type="button" style="height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 15px Inter, sans-serif; cursor: pointer">Cancel</button>
+<button type="submit" style="height: 44px; padding: 0 24px; border-radius: 12px; border: 0; background: #FFB99F; color: #2A1A14; font: 700 15px Inter, sans-serif; cursor: pointer">Subscribe</button>
+</div>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const r = (name, col, on, bell, sub) => ({
+name, col, sub: sub ? ' · ' + sub : '', subShow: sub ? 'inline' : 'none', on: on ? 'true' : 'false',
+track: on ? '#FFB99F' : '#293A4B', knob: on ? '#14202A' : '#8B96A4', knobX: on ? '23px' : '3px',
+bell: bell ? '#F3F0EC' : '#556171', slash: bell ? '' : 'M4 4l16 16'
+});
+return { noSubmit: (e) => e.preventDefault(), groups: [
+{ label: 'YOURS', add: 'New calendar', addText: 'New', addShow: 'block', rows: [r('Personal', '#D9607F', true, true), r('Work', '#3D8BD8', true, true), r('Life', '#27916D', true, true), r('Hobbies', '#B36AD6', false, false)] },
+{ label: 'SUBSCRIPTIONS', add: 'Add subscription', addText: 'Subscribe', addShow: 'block', rows: [r('Uni timetable', '#2A9199', true, false, '2 h ago')] },
+{ label: 'HOLIDAYS', add: '', addText: '', addShow: 'none', rows: [r('Public holidays · VIC', '#CF6A50', true, false)] }
+] };
+}
+}
+</script>
+</body>
+</html>

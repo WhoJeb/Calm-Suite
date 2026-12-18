@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Custom repeat and series prompt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="week" eyebrow="2026 · WEEK 51" heading="December" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<dc-import name="WeekGrid" mode="week" hint-size="960px,676px"></dc-import>
+<dc-import name="Panel" kind="next" hint-size="320px,676px"></dc-import>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(4, 9, 15, 0.62)"></div>
+
+<div role="dialog" aria-label="Custom repeat" style="position: absolute; left: 216px; top: 120px; width: 430px; box-sizing: border-box; padding: 24px; border-radius: 18px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5)">
+<div style="font-size: 22px; font-weight: 800; margin-bottom: 18px">Custom repeat</div>
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: #8B96A4; margin-bottom: 8px">REPEATS EVERY</div>
+<div style="display: flex; gap: 10px; margin-bottom: 20px">
+<div style="display: flex; align-items: center; height: 44px; border: 1px solid #293A4B; border-radius: 12px; background: #0B1420">
+<button aria-label="Fewer" style="width: 44px; height: 42px; border: 0; background: none; color: #8B96A4; font: 20px Inter, sans-serif; cursor: pointer">−</button>
+<span style="width: 28px; text-align: center; font-size: 16px; font-weight: 700">2</span>
+<button aria-label="More" style="width: 44px; height: 42px; border: 0; background: none; color: #FFB99F; font: 20px Inter, sans-serif; cursor: pointer">+</button>
+</div>
+<button style="flex: 1; height: 44px; border: 1px solid #293A4B; border-radius: 12px; background: #0B1420; color: #F3F0EC; font: 600 15px Inter, sans-serif; text-align: left; padding: 0 14px; cursor: pointer">weeks ▾</button>
+</div>
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: #8B96A4; margin-bottom: 8px">ON</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-bottom: 20px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7"><button aria-pressed="{{d.on}}" aria-label="{{d.full}}" style="height: 44px; border-radius: 12px; border: 1px solid {{d.border}}; background: {{d.bg}}; color: {{d.fg}}; font: 600 14px Inter, sans-serif; cursor: pointer">{{d.s}}</button></sc-for>
+</div>
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: #8B96A4; margin-bottom: 4px">ENDS</div>
+<sc-for list="{{ends}}" as="e" hint-placeholder-count="3">
+<label style="display: flex; align-items: center; gap: 12px; height: 44px; font-size: 15px">
+<span style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{e.ring}}; display: grid; place-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{e.dot}}"></span></span>
+<span style="flex: 1">{{e.label}}</span>
+<span style="display: {{e.box}}; height: 36px; line-height: 36px; padding: 0 12px; border: 1px solid #293A4B; border-radius: 10px; background: #0B1420; font-weight: 600">{{e.val}}</span>
+</label>
+</sc-for>
+<div style="margin: 16px 0 20px; padding: 12px 14px; border-radius: 12px; background: #0B1420; font-size: 15px">Every 2 weeks on Mon and Thu, 10 times<div style="font-size: 13px; color: #8B96A4; margin-top: 2px">Last one: Thu 18 Feb 2027</div></div>
+<div style="display: flex; justify-content: flex-end; gap: 10px">
+<button style="height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 15px Inter, sans-serif; cursor: pointer">Cancel</button>
+<button style="height: 44px; padding: 0 24px; border-radius: 12px; border: 0; background: #FFB99F; color: #2A1A14; font: 700 15px Inter, sans-serif; cursor: pointer">Done</button>
+</div>
+</div>
+
+<div role="dialog" aria-label="Change repeating event" style="position: absolute; left: 670px; top: 120px; width: 390px; box-sizing: border-box; padding: 24px; border-radius: 18px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5)">
+<div style="font-size: 22px; font-weight: 800; margin-bottom: 6px">Change repeating event</div>
+<div style="font-size: 15px; color: #8B96A4; margin-bottom: 14px">You moved Team sync to 10:00. Which events should change?</div>
+<sc-for list="{{scope}}" as="s" hint-placeholder-count="3">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px; margin: 0 -12px; border-radius: 12px; font-size: 15px; background: {{s.bg}}">
+<span style="width: 20px; height: 20px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid {{s.ring}}; display: grid; place-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{s.dot}}"></span></span>
+<span>{{s.label}}<span style="display: block; font-size: 13px; color: #8B96A4">{{s.hint}}</span></span>
+</label>
+</sc-for>
+<div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px">
+<button style="height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #293A4B; background: none; color: #F3F0EC; font: 600 15px Inter, sans-serif; cursor: pointer">Cancel</button>
+<button style="height: 44px; padding: 0 24px; border-radius: 12px; border: 0; background: #FFB99F; color: #2A1A14; font: 700 15px Inter, sans-serif; cursor: pointer">Save</button>
+</div>
+</div>
+
+<div role="status" style="position: absolute; left: 670px; top: 520px; width: 390px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 10px 0 18px; border-radius: 14px; background: #22344A; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); font-size: 15px">
+<span style="flex: 1">Moved “Run” to Friday</span>
+<span style="font-size: 12px; color: #8B96A4">⌘Z</span>
+<button style="height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: none; color: #FFB99F; font: 700 15px Inter, sans-serif; cursor: pointer">Undo</button>
+</div>
+<div style="position: absolute; left: 670px; top: 588px; width: 390px; font-size: 13px; color: #8B96A4">Every move, edit or delete shows Undo. ⌘Z goes back further.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = [0, 3];
+const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const radio = (sel) => ({ ring: sel ? '#FFB99F' : '#556171', dot: sel ? '#FFB99F' : 'transparent', bg: sel ? '#0B1420' : 'transparent' });
+return {
+days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((s, i) => ({ s, full: full[i], on: on.includes(i) ? 'true' : 'false',
+bg: on.includes(i) ? '#FFB99F' : '#0B1420', fg: on.includes(i) ? '#2A1A14' : '#F3F0EC', border: on.includes(i) ? '#FFB99F' : '#293A4B' })),
+ends: [{ label: 'Never', box: 'none', val: '', ...radio(false) }, { label: 'On a date', box: 'inline', val: 'Pick a date', ...radio(false) }, { label: 'After', box: 'inline', val: '10 times', ...radio(true) }],
+scope: [{ label: 'This event', hint: 'Mon 21 Dec only', ...radio(false) }, { label: 'This and following', hint: 'From Mon 21 Dec on', ...radio(true) }, { label: 'All events', hint: 'Every Team sync, past ones too', ...radio(false) }]
+};
+}
+}
+</script>
+</body>
+</html>

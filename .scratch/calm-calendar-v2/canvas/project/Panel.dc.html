@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Side panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<aside style="width: 320px; height: 676px; box-sizing: border-box; padding: 20px 22px; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: {{t.bg}}; color: {{t.ink}}; border-left: 1px solid {{t.line}}">
+
+<sc-if value="{{isNext}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+<span style="font-size: 15px; font-weight: 700">December 2026</span>
+<span style="display: flex; gap: 4px">
+<button aria-label="Previous month" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: {{t.ink2}}; font: 18px Inter, sans-serif; cursor: pointer">‹</button>
+<button aria-label="Next month" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: {{t.ink2}}; font: 18px Inter, sans-serif; cursor: pointer">›</button>
+</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; text-align: center; font-size: 12px">
+<sc-for list="{{mini}}" as="m" hint-placeholder-count="49">
+<span style="height: 30px; display: grid; place-items: center"><span style="width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: {{m.fw}}; background: {{m.bg}}; color: {{m.fg}}">{{m.n}}</span></span>
+</sc-for>
+</div>
+<div style="height: 1px; background: {{t.line}}; margin: 16px 0 18px"></div>
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: {{t.ink2}}; margin-bottom: 4px">UP NEXT</div>
+<sc-for list="{{next}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid {{r.grid}}">
+<span style="width: 4px; border-radius: 2px; flex: none; background: {{r.col}}"></span>
+<div><div style="font-size: 15px; font-weight: 600">{{r.title}}</div><div style="font-size: 13px; color: {{r.ink2}}">{{r.when}}</div></div>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{isDay}}" hint-placeholder-val="{{true}}">
+<div style="font-size: 13px; font-weight: 700; letter-spacing: 0.22em; color: {{t.ink2}}; margin-bottom: 6px">SAT 19 DEC</div>
+<sc-for list="{{today}}" as="r" hint-placeholder-count="3">
+<div style="display: flex; gap: 12px; padding: 11px 10px; margin: 0 -10px; border-radius: 10px; background: {{r.bg}}">
+<span style="width: 4px; border-radius: 2px; flex: none; background: {{r.col}}"></span>
+<div><div style="font-size: 15px; font-weight: 600">{{r.title}}</div><div style="font-size: 13px; color: {{r.ink2}}">{{r.when}}</div><div style="font-size: 13px; color: {{r.ink2}}">{{r.cal}}</div></div>
+</div>
+</sc-for>
+<div style="height: 1px; background: {{t.line}}; margin: 14px 0 18px"></div>
+</sc-if>
+
+<sc-if value="{{showDetail}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<span style="width: 14px; height: 14px; border-radius: 4px; background: #27916D; flex: none; margin-top: 7px"></span>
+<div>
+<div style="font-size: {{titleSize}}; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15">Farmers market</div>
+<div style="font-size: 14px; color: {{t.ink2}}; margin-top: 4px">{{whenLine}}</div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px -6px 8px">
+<sc-for list="{{actions}}" as="a" hint-placeholder-count="4">
+<button style="height: 60px; border: 0; border-radius: 10px; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 500 12px Inter, sans-serif; color: {{a.ink}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{a.acc}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg>{{a.label}}</button>
+</sc-for>
+</div>
+<div style="height: 1px; background: {{t.line}}; margin-bottom: 6px"></div>
+<sc-for list="{{details}}" as="d" hint-placeholder-count="4">
+<div style="display: flex; gap: 14px; align-items: center; padding: 9px 0; font-size: 14px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{d.ink2}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{d.icon}}"></path></svg>
+<span>{{d.text}}</span>
+</div>
+</sc-for>
+</sc-if>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["day","next","event"],"default":"day"},"light":{"editor":"boolean","default":false},"$preview":{"width":320,"height":676}}'>
+class Component extends DCLogic {
+renderVals() {
+const D = { bg: '#0B1420', up: '#172435', line: '#293A4B', grid: '#1A2737', ink: '#F3F0EC', ink2: '#8B96A4', acc: '#FFB99F', accText: '#FFB99F', accInk: '#2A1A14', out: '#4C5A6A' };
+const L = { bg: '#F6F3EE', up: '#FFFFFF', line: '#DCD5CA', grid: '#E8E2D8', ink: '#0B1420', ink2: '#556171', acc: '#FFB99F', accText: '#B4532F', accInk: '#2A1A14', out: '#A9A39A' };
+const t = this.props.light ? L : D;
+const kind = this.props.kind ?? 'day';
+const row = (title, when, col, cal, on) => ({ title, when, col, cal, bg: on ? t.up : 'transparent', ink2: t.ink2, grid: t.grid });
+const mini = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((n) => ({ n, fw: 600, bg: 'transparent', fg: t.ink2 }));
+for (let k = 0; k < 42; k++) {
+const out = k < 1 || k > 31, n = k < 1 ? 30 : k > 31 ? k - 31 : k;
+mini.push({ n, fw: k === 19 ? 700 : 500, bg: k === 19 ? t.acc : 'transparent', fg: k === 19 ? t.accInk : out ? t.out : t.ink });
+}
+const icon = {
+edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+dup: 'M9 9h11v11H9zM5 15H4V4h11v1',
+share: 'M12 3v12M7 8l5-5 5 5M5 13v7h14v-7',
+del: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+pin: 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18',
+rep: 'M4 9h13l-3-3M20 15H7l3 3',
+people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14c2 .8 3 3 3 6',
+notes: 'M5 6h14M5 11h14M5 16h9'
+};
+const det = [['cal', 'Life'], ['pin', 'Gasworks Farm, Albert Park'], ['bell', '30 minutes before']];
+if (kind === 'event') det.push(['globe', 'Australia/Adelaide'], ['rep', 'Does not repeat'], ['people', 'Jules (going)'], ['notes', 'Bring the big bags and cash for eggs']);
+return {
+t,
+isNext: kind === 'next', isDay: kind === 'day', showDetail: kind !== 'next',
+mini,
+next: [row('Call Mum', 'Today · 15:00 – 15:45', '#D9607F'), row('Dinner at Ana\u2019s', 'Today · 19:00 · Brunswick', '#D9607F'), row('Brunch', 'Tomorrow · 10:30', '#D9607F'), row('Team sync', 'Mon 21 Dec · 09:00', '#3D8BD8')],
+today: [row('Farmers market', '09:30 – 11:00 · Gasworks', '#27916D', 'Life', true), row('Call Mum', '15:00 – 15:45', '#D9607F', 'Personal'), row('Dinner at Ana\u2019s', '19:00 – 21:30 · Brunswick', '#D9607F', 'Personal')],
+titleSize: kind === 'event' ? '26px' : '20px',
+whenLine: kind === 'event' ? 'Saturday 19 December · 09:30 – 11:00' : 'Sat 19 Dec · 09:30 – 11:00',
+actions: [['Edit', icon.edit], ['Duplicate', icon.dup], ['Share', icon.share], ['Delete', icon.del]].map(([label, d]) => ({ label, d, ink: t.ink, acc: t.accText })),
+details: det.map(([k, text]) => ({ icon: icon[k], text, ink2: t.ink2 }))
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week and day grid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; z-index: 0; isolation: isolate; width: 960px; height: 676px; display: flex; flex-direction: column; overflow: hidden; font-family: Inter, system-ui, sans-serif; background: {{t.bg}}; color: {{t.ink}}">
+<div style="display: grid; grid-template-columns: {{tmpl}}; height: 62px; flex: none; align-items: center">
+<div style="font-size: 11px; color: {{t.ink2}}; text-align: right; padding-right: 10px; white-space: pre-line">{{zoneHead}}</div>
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="7">
+<div style="text-align: center; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: {{c.dowFg}}">{{c.dow}}<div style="width: 34px; height: 34px; line-height: 34px; margin: 3px auto 0; border-radius: 50%; font-size: 17px; font-weight: 700; letter-spacing: 0; background: {{c.numBg}}; color: {{c.numFg}}">{{c.num}}</div></div>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: {{tmpl}}; height: 34px; flex: none; border-bottom: 1px solid {{t.line}}">
+<div style="font-size: 11px; color: {{t.ink2}}; text-align: right; padding: 11px 10px 0 0">all day</div>
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="7">
+<div style="padding: 6px 3px 0; border-left: 1px solid {{c.line}}">
+<sc-for list="{{c.allday}}" as="a" hint-placeholder-count="0"><div style="border-radius: 6px; padding: 0 7px; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0B1420; background: {{a.bg}}">{{a.label}}</div></sc-for>
+</div>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: {{tmpl}}; flex: 1; overflow: hidden">
+<div>
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="13">
+<div style="height: 44px; box-sizing: border-box; display: flex; justify-content: flex-end; gap: 10px; padding: 3px 10px 0 0; font-size: 11px; color: {{h.ink2}}"><span>{{h.l}}</span><span style="display: {{h.show2}}; opacity: 0.75">{{h.l2}}</span></div>
+</sc-for>
+</div>
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="7">
+<div style="position: relative; overflow: hidden; border-left: 1px solid {{c.line}}; background-image: repeating-linear-gradient(to bottom, {{c.grid}} 0 1px, transparent 1px 44px)">
+<sc-for list="{{c.events}}" as="e" hint-placeholder-count="1">
+<div style="position: absolute; left: 3px; right: 3px; top: {{e.top}}; height: {{e.h}}; box-sizing: border-box; border-radius: 8px; padding: 4px 8px; overflow: hidden; font-size: 12px; line-height: 1.3; color: #0B1420; background: {{e.bg}}; box-shadow: {{e.ring}}"><div style="font-weight: 700">{{e.title}}</div><div style="display: {{e.showTime}}">{{e.time}}</div><div style="display: {{e.showLoc}}">{{e.loc}}</div></div>
+</sc-for>
+<div style="display: {{c.ghost}}; position: absolute; left: 3px; right: 3px; top: 352px; height: 42px; box-sizing: border-box; border-radius: 8px; border: 2px dashed #FFB99F; padding: 3px 7px; font-size: 12px; font-weight: 700; color: {{c.ink}}; background: {{c.ghostBg}}">New event<div style="font-weight: 500">15:00 – 16:00</div></div>
+<div style="display: {{c.now}}; position: absolute; left: 0; right: 0; top: {{c.nowTop}}; height: 2px; background: {{c.nowC}}"><span style="position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: {{c.nowC}}"></span></div>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"light":{"editor":"boolean","default":false},"mode":{"editor":"enum","options":["week","day"],"default":"week"},"tz2":{"editor":"boolean","default":false},"ghost":{"editor":"boolean","default":false},"focus":{"editor":null,"default":""},"$preview":{"width":960,"height":676}}'>
+class Component extends DCLogic {
+renderVals() {
+const D = { bg: '#0B1420', line: '#293A4B', grid: '#1A2737', ink: '#F3F0EC', ink2: '#8B96A4', acc: '#FFB99F', accText: '#FFB99F', accInk: '#2A1A14', now: '#9DDCDE', ghostBg: 'rgba(255, 185, 159, 0.14)' };
+const L = { bg: '#F6F3EE', line: '#DCD5CA', grid: '#E8E2D8', ink: '#0B1420', ink2: '#556171', acc: '#FFB99F', accText: '#B4532F', accInk: '#2A1A14', now: '#2A8F95', ghostBg: 'rgba(255, 185, 159, 0.30)' };
+const t = this.props.light ? L : D;
+const day = this.props.mode === 'day', tz2 = !!this.props.tz2, focus = this.props.focus ?? '';
+const C = { personal: '#D9607F', work: '#3D8BD8', life: '#27916D', hobbies: '#B36AD6' };
+const H0 = 7, H1 = 20, ph = 44;
+const E = [
+[14, 'Team sync', 'work', '09:00', '09:45', ''], [15, 'Run', 'life', '07:00', '07:45', ''],
+[16, 'Climbing', 'hobbies', '18:30', '20:00', 'Northside Boulders'], [17, 'Lunch with Sam', 'personal', '12:30', '13:30', 'Cafe Rosa'],
+[18, 'Run', 'life', '07:00', '07:45', ''], [19, 'Farmers market', 'life', '09:30', '11:00', 'Gasworks'],
+[19, 'Call Mum', 'personal', '15:00', '15:45', ''], [19, 'Dinner at Ana\u2019s', 'personal', '19:00', '21:30', 'Brunswick'],
+[20, 'Brunch', 'personal', '10:30', '12:00', '']
+];
+const AD = [[17, 'Sam\u2019s birthday', 'personal']];
+const m = (s) => { const [a, b] = s.split(':').map(Number); return a * 60 + b; };
+const DOW = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+const days = day ? [19] : [14, 15, 16, 17, 18, 19, 20];
+const cols = days.map((d) => ({
+dow: DOW[(d - 14) % 7], num: d,
+dowFg: d === 19 ? t.accText : t.ink2, numBg: d === 19 ? t.acc : 'transparent', numFg: d === 19 ? t.accInk : t.ink,
+line: t.line, grid: t.grid, ink: t.ink, ghostBg: t.ghostBg, nowC: t.now,
+allday: AD.filter((a) => a[0] === d).map((a) => ({ label: a[1], bg: C[a[2]] })),
+events: E.filter((e) => e[0] === d).map((e) => {
+const top = (m(e[3]) - H0 * 60) / 60 * ph, end = Math.min(m(e[4]), H1 * 60), h = Math.max(20, (end - m(e[3])) / 60 * ph - 3);
+return { title: e[1], time: e[3] + ' \u2013 ' + e[4], loc: e[5], top: top + 'px', h: h + 'px', bg: C[e[2]],
+showTime: h > 34 ? 'block' : 'none', showLoc: h > 58 && e[5] ? 'block' : 'none',
+ring: focus === e[1] ? '0 0 0 2px ' + t.bg + ', 0 0 0 4px ' + t.ink : 'none' };
+}),
+ghost: this.props.ghost && d === 17 ? 'block' : 'none',
+now: d === 19 ? 'block' : 'none', nowTop: ((10 * 60 + 40) - H0 * 60) / 60 * ph + 'px'
+}));
+const hours = [];
+for (let h = H0; h < H1; h++) {
+const x = (h * 60 - 630 + 1440) % 1440;
+hours.push({ l: String(h).padStart(2, '0') + ':00', l2: String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'), show2: tz2 ? 'inline' : 'none', ink2: t.ink2 });
+}
+const gw = tz2 ? 108 : 58;
+return { t, cols, hours, tmpl: gw + 'px repeat(' + days.length + ', minmax(0, 1fr))', zoneHead: tz2 ? 'Adelaide  London' : '' };
+}
+}
+</script>
+</body>
+</html>

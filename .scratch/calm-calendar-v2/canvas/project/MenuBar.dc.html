@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu bar and reminder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 560px; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #F3F0EC; background: linear-gradient(160deg, #1B2B40, #0A111B)">
+<div style="height: 30px; display: flex; align-items: center; gap: 18px; padding: 0 16px; background: rgba(8, 14, 22, 0.75); font-size: 13px">
+<b>Finder</b><span>File</span><span>Edit</span><span>View</span>
+<span style="margin-left: auto; display: flex; align-items: center; justify-content: center; width: 30px; height: 24px; border-radius: 6px; background: rgba(255, 255, 255, 0.18)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F3F0EC" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M8 3v4M16 3v4M3.5 9.5h17"></path></svg></span>
+<span>Wi-Fi</span><span>Sat 19 Dec 14:50</span>
+</div>
+
+<div role="menu" aria-label="Calm Calendar" style="position: absolute; left: 560px; top: 36px; width: 320px; box-sizing: border-box; padding: 10px; border-radius: 14px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55)">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="2">
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.22em; color: #8B96A4; padding: 8px 8px 4px">{{d.label}}</div>
+<sc-for list="{{d.rows}}" as="r" hint-placeholder-count="2">
+<div role="menuitem" style="display: flex; gap: 12px; align-items: center; height: 50px; padding: 0 8px; border-radius: 10px; background: {{r.bg}}">
+<span style="width: 4px; height: 32px; border-radius: 2px; background: {{r.col}}"></span>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 600">{{r.title}}</div><div style="font-size: 13px; color: #8B96A4">{{r.when}}</div></div>
+<span style="font-size: 12px; font-weight: 600; color: #FFB99F">{{r.soon}}</span>
+</div>
+</sc-for>
+</sc-for>
+<div style="height: 1px; background: #293A4B; margin: 8px 0"></div>
+<sc-for list="{{items}}" as="i" hint-placeholder-count="4">
+<div role="menuitem" style="display: flex; justify-content: space-between; height: 36px; align-items: center; padding: 0 8px; font-size: 14px"><span>{{i.l}}</span><span style="color: #8B96A4">{{i.r}}</span></div>
+</sc-for>
+</div>
+
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="2">
+<div role="alert" style="position: absolute; right: 16px; top: {{n.top}}; width: 340px; box-sizing: border-box; padding: 14px; border-radius: 16px; background: rgba(23, 36, 53, 0.96); border: 1px solid #293A4B; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); display: flex; gap: 12px">
+<span style="width: 38px; height: 38px; flex: none; border-radius: 10px; background: #0B1420; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB99F" stroke-width="2" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M8 3v4M16 3v4M3.5 9.5h17"></path></svg></span>
+<div style="flex: 1">
+<div style="font-size: 12px; color: #8B96A4">Calm Calendar · now</div>
+<div style="font-size: 15px; font-weight: 700; margin-top: 2px">{{n.title}}</div>
+<div style="font-size: 13px; color: #C9CFD6">{{n.body}}</div>
+<div style="display: flex; gap: 8px; margin-top: 10px">
+<button style="flex: 1; height: 36px; border-radius: 10px; border: 0; background: #22344A; color: #F3F0EC; font: 600 13px Inter, sans-serif; cursor: pointer">Snooze 10 min</button>
+<button style="flex: 1; height: 36px; border-radius: 10px; border: 0; background: #22344A; color: #F3F0EC; font: 600 13px Inter, sans-serif; cursor: pointer">Open</button>
+</div>
+</div>
+</div>
+</sc-for>
+<div style="position: absolute; right: 16px; top: 380px; width: 340px; font-size: 13px; line-height: 1.5; color: #8B96A4">The second banner is how it looks with Private notifications on.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+const r = (title, when, col, soon, on) => ({ title, when, col, soon: soon || '', bg: on ? '#0B1420' : 'transparent' });
+return {
+days: [
+{ label: 'TODAY', rows: [r('Call Mum', '15:00 – 15:45', '#D9607F', 'in 10 min', true), r('Dinner at Ana\u2019s', '19:00 – 21:30 · Brunswick', '#D9607F')] },
+{ label: 'TOMORROW', rows: [r('Brunch', '10:30 – 12:00', '#D9607F')] }
+],
+items: [{ l: 'New event…', r: '⌘N' }, { l: 'Open Calm Calendar', r: '' }, { l: 'Sync now', r: 'synced 2 min ago' }, { l: 'Quit', r: '⌘Q' }],
+notes: [
+{ top: '44px', title: 'Call Mum', body: 'In 10 minutes · 15:00 – 15:45' },
+{ top: '210px', title: 'Event in 10 minutes', body: '15:00 – 15:45 · Personal' }
+]
+};
+}
+}
+</script>
+</body>
+</html>

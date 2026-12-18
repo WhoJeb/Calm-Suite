@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 800px; overflow: hidden; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; background: #0B1420; color: #F3F0EC">
+<dc-import name="Header" view="week" eyebrow="2026 · WEEK 51" heading="December" hint-size="1280px,124px"></dc-import>
+<div style="display: flex; flex: 1; border-top: 1px solid #293A4B">
+<dc-import name="WeekGrid" mode="week" hint-size="960px,676px"></dc-import>
+<dc-import name="Panel" kind="next" hint-size="320px,676px"></dc-import>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(4, 9, 15, 0.62)"></div>
+<div role="dialog" aria-label="Search" style="position: absolute; left: 310px; top: 90px; width: 660px; box-sizing: border-box; border-radius: 20px; background: #172435; border: 1px solid #293A4B; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); overflow: hidden">
+<label style="display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 20px; border-bottom: 1px solid #293A4B">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFB99F" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>
+<input aria-label="Search your calendars" value="dinner" style="flex: 1; background: none; border: 0; outline: 0; font: 600 20px Inter, sans-serif; color: #F3F0EC">
+<span style="font-size: 13px; color: #8B96A4">4 found</span>
+</label>
+<div style="padding: 6px 12px 12px">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="font-size: 12px; font-weight: 700; letter-spacing: 0.22em; color: #8B96A4; padding: 14px 8px 6px">{{g.label}}</div>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 8px; border-radius: 12px; background: {{r.bg}}">
+<span style="width: 4px; height: 38px; border-radius: 2px; flex: none; background: {{r.col}}"></span>
+<div style="flex: 1; min-width: 0"><div style="font-size: 16px; font-weight: 600">{{r.title}}</div><div style="font-size: 13px; color: #8B96A4">{{r.when}}</div></div>
+<span style="display: {{r.whyShow}}; font-size: 12px; color: #FFB99F; background: #473D3F; border-radius: 6px; padding: 2px 8px">{{r.why}}</span>
+</div>
+</sc-for>
+</sc-for>
+</div>
+<div style="display: flex; gap: 18px; padding: 12px 20px; border-top: 1px solid #293A4B; font-size: 13px; color: #8B96A4">
+<span><b style="color: #F3F0EC">↑ ↓</b> move</span><span><b style="color: #F3F0EC">Return</b> open</span><span><b style="color: #F3F0EC">Esc</b> close</span><span style="margin-left: auto">Searches titles, places, notes and guests</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const r = (title, when, col, why, on) => ({ title, when, col, why, whyShow: why ? 'inline' : 'none', bg: on ? '#0B1420' : 'transparent' });
+return { groups: [
+{ label: 'UPCOMING', rows: [r('Dinner at Ana\u2019s', 'Today · 19:00 – 21:30 · Brunswick · Personal', '#D9607F', '', true), r('Christmas lunch', 'Fri 25 Dec · 12:00 · Mum\u2019s place · Personal', '#D9607F', 'in notes'), r('Team dinner', 'Thu 14 Jan · 18:30 · Work', '#3D8BD8')] },
+{ label: 'PAST', rows: [r('Dinner at Ana\u2019s', 'Sat 21 Nov · 19:00 · Personal', '#D9607F')] }
+] };
+}
+}
+</script>
+</body>
+</html>
