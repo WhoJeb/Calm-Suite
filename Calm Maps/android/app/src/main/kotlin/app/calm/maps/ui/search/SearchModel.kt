@@ -88,6 +88,8 @@ data class SearchUi(
     val offline: Boolean = false,
     /** The box is empty and [groups] are Home, Work and recents, not results. */
     val suggestions: Boolean = false,
+    /** The words to offer teaching for ("Didn't find it? Tell me what you meant", [TeachWords.offer]), if any. */
+    val teach: String? = null,
 ) {
     val rows: List<SearchRow> get() = groups.flatMap { it.rows }
 
@@ -103,6 +105,7 @@ data class SearchUi(
             filter: SearchFilter,
             fromMapCentre: Boolean,
             suggestions: List<RowGroup> = emptyList(),
+            teach: String? = null,
         ): SearchUi {
             if (outcome == null || outcome.text.isEmpty()) {
                 val shown = suggestions.filter { it.rows.isNotEmpty() }
@@ -124,6 +127,7 @@ data class SearchUi(
                 noMatch = rows.isEmpty() && !outcome.needsSignal,
                 needsSignal = outcome.needsSignal,
                 offline = outcome.online == OnlineStatus.UNAVAILABLE,
+                teach = teach,
             )
         }
     }
@@ -180,12 +184,21 @@ class SearchModel(
     var suggestions by mutableStateOf<List<RowGroup>>(emptyList())
     private var outcome by mutableStateOf<SearchOutcome?>(null)
     private var rows by mutableStateOf<List<SearchRow>>(emptyList())
+    /** Bumped by [refresh] to run the same text again (a word was just taught). */
+    private var generation by mutableStateOf(0)
+    /** Only reads addresses and links, to tell words worth teaching from addresses ([TeachWords.offer]). */
+    private val reader = Search()
 
-    val ui: SearchUi get() = SearchUi.of(outcome, rows, filter, fromMapCentre, suggestions)
+    val ui: SearchUi get() = SearchUi.of(outcome, rows, filter, fromMapCentre, suggestions, outcome?.let { TeachWords.offer(it, reader) })
+
+    /** Runs the box's text again with the current [engine] (after the user's words changed). */
+    fun refresh() {
+        generation++
+    }
 
     init {
         scope.launch {
-            snapshotFlow { field.text }.distinctUntilChanged().collectLatest { text ->
+            snapshotFlow { field.text to generation }.distinctUntilChanged().collectLatest { (text, _) ->
                 val engine = engine
                 val local = withContext(Dispatchers.Default) {
                     val t = now()

@@ -13,11 +13,14 @@ import app.calm.maps.data.offline.CityDownloadEntity
 import app.calm.maps.data.offline.CityDownloadsDao
 import app.calm.maps.data.offline.CityDownloadsSchema
 import app.calm.maps.data.offline.CityPartEntity
+import app.calm.maps.data.parking.ParkedCarDao
+import app.calm.maps.data.parking.ParkedCarEntity
+import app.calm.maps.data.parking.ParkedCarSchema
 
 /**
  * The app's one Room database (ADR 0004 decision 7). Places, lists, Home and Work, recents and the user's aliases
  * now; trips since version 2 ([TripTablesMigration]); the city download registry since version 3
- * ([CityDownloadsSchema]); camera lists and settings join it later as new tables (and a new version with a migration).
+ * ([CityDownloadsSchema]); the parked car since version 4 ([ParkedCarSchema]); camera lists and settings join it later as new tables (and a new version with a migration).
  */
 @Database(
     entities = [
@@ -25,8 +28,10 @@ import app.calm.maps.data.offline.CityPartEntity
         SavedTripEntity::class, ActiveTripEntity::class,
         // Version 3: the city download registry (ADR 0005), migration in CityDownloadsSchema.
         CityDownloadEntity::class, CityPartEntity::class,
+        // Version 4: the parked car (spec "Remember where I parked"), migration in ParkedCarSchema.
+        ParkedCarEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class CalmMapsDatabase : RoomDatabase() {
@@ -36,12 +41,14 @@ abstract class CalmMapsDatabase : RoomDatabase() {
 
     abstract fun cityDownloads(): CityDownloadsDao
 
+    abstract fun parkedCar(): ParkedCarDao
+
     companion object {
         private const val FILE = "calm-maps.db"
 
         fun open(context: Context): CalmMapsDatabase =
             Room.databaseBuilder(context.applicationContext, CalmMapsDatabase::class.java, FILE)
-                .addMigrations(TripTablesMigration(1, 2), CityDownloadsSchema.MIGRATION_2_3)
+                .addMigrations(TripTablesMigration(1, 2), CityDownloadsSchema.MIGRATION_2_3, ParkedCarSchema.MIGRATION_3_4)
                 .build()
     }
 }

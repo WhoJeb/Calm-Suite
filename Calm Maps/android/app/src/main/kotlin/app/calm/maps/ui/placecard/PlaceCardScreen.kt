@@ -42,6 +42,7 @@ import app.calm.maps.core.search.Emphasis
 import app.calm.maps.core.search.Segment
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.data.parking.ParkedCar
 import app.calm.maps.data.search.LocalLocationProvider
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
@@ -81,6 +82,11 @@ import kotlinx.coroutines.flow.flowOf
  */
 @Composable
 fun PlaceCardScreen(state: Screen.PlaceCard, navigator: Navigator) {
+    // The parked car has its own card (CarCard.kt); it is never stored as a place.
+    if (ParkedCar.isCar(state.place)) {
+        CarCardScreen(state.place, navigator)
+        return
+    }
     val map = LocalMapController.current
     val container = LocalAppContainer.current
     val repository = container.savedPlaces

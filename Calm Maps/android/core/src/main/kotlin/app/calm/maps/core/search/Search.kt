@@ -236,9 +236,13 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
         return best
     }
 
-    /** An alias matches by category, by brand (tag or name), or by its own words in the name, street or suburb. */
+    /**
+     * An alias matches by the particular place it was taught for, by category, by brand (tag or name), or by its own
+     * words in the name, street or suburb.
+     */
     private fun aliasHit(run: AliasRun, p: Place, fields: List<Field>): Hit? {
         val hits = mutableListOf<Hit>()
+        if (p.id != null && p.id.toString() in run.meaning.placeIds) hits += Hit(FieldKind.LABEL, WordHit.EXACT, 0)
         val categoryField = fields.indexOfFirst { it.kind == FieldKind.CATEGORY }
         if (p.category != null && p.category in run.meaning.categories) hits += Hit(FieldKind.CATEGORY, WordHit.EXACT, categoryField * 1000)
         for (brand in run.meaning.brands) {

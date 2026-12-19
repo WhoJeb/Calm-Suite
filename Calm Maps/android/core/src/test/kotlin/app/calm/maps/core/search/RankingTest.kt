@@ -319,6 +319,15 @@ class RankingTest {
         assertEquals(1, rank("dunny", index(dunny), s = taught).size)
     }
 
+    @Test
+    fun aWordTaughtForOnePlaceFindsOnlyThatPlace() {
+        val good = place("Ampol Foodary Newtown", offset(newtownUser, 0.0, 900.0), "fuel", brand = "Ampol")
+            .copy(id = java.util.UUID.fromString("5f0c6a52-7d0e-4c1c-9a57-1f1d1c1e2a3b"))
+        val other = place("United Petroleum", offset(newtownUser, 0.0, 200.0), "fuel")
+        val taught = Search(listOf(UserAlias("the good servo", AliasTarget.PLACE, good.id.toString(), now)))
+        assertEquals(listOf("Ampol Foodary Newtown"), rank("the good servo", index(good, other), s = taught).map { it.place.name })
+    }
+
     // ---- Closest house, empty queries, groups ----------------------------------------------------------
 
     @Test

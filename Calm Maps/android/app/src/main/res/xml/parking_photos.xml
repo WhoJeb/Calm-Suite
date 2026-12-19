@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider shares: only the parked car's photos, under files/parking/ (data/parking/Parking.kt). -->
+<paths>
+    <files-path name="parking" path="parking/" />
+</paths>

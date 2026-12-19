@@ -71,4 +71,10 @@ class InMemoryPlacesDao : PlacesDao {
     override suspend fun upsertAlias(alias: AliasEntity) = tables.update { it.copy(aliases = it.aliases + (alias.key to alias)) }
 
     override suspend fun deleteAlias(key: String) = tables.update { it.copy(aliases = it.aliases - key) }
+
+    override suspend fun aliases(): List<AliasEntity> = tables.value.aliases.values.sortedBy { it.createdAt }
+
+    override suspend fun deletePlaceAliases(placeIds: List<String>) = tables.update { t ->
+        t.copy(aliases = t.aliases.filterValues { !(it.targetKind == "PLACE" && it.target in placeIds) })
+    }
 }
