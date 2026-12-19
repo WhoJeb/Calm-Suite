@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window. The UI only needs the core set (invoke + events); the global shortcut, notifications, tray and HTTP sync all run on the Rust side.",
+  "description": "Capability for the main window. The UI needs the core set (invoke + events) and window dragging (the title band); the global shortcut, notifications, tray and HTTP sync all run on the Rust side.",
   "windows": [
     "main"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:window:allow-start-dragging"
   ]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakdown, dayBars, makeLookup, rankProjects, timesheet, toCsv, totals } from "./report";
+import { breakdown, dayBars, makeLookup, monthBars, rankProjects, timesheet, toCsv, totals } from "./report";
 import type { Client, EntryView, Project, Tag, Task } from "./types";
 
 const meta = { version: 1, created_at: "", updated_at: "", deleted_at: null };
@@ -42,6 +42,12 @@ describe("report sums", () => {
     expect(bars).toHaveLength(7);
     expect(bars[0]).toEqual({ day: "2026-12-07", total: 5400, segments: [{ project_id: "p1", seconds: 3600 }, { project_id: "p2", seconds: 1800 }] });
     expect(bars[6].total).toBe(0);
+  });
+  it("makes one bar per month for a year", () => {
+    const bars = monthBars(entries, "2026", rankProjects(entries));
+    expect(bars).toHaveLength(12);
+    expect(bars[11]).toEqual({ day: "2026-12-01", total: 13500, segments: [{ project_id: "p1", seconds: 10800 }, { project_id: "p2", seconds: 1800 }, { project_id: "", seconds: 900 }] });
+    expect(bars[0].total).toBe(0);
   });
   it("breaks down by project with tasks, by tag and by client", () => {
     const byProject = breakdown(entries, "project", lookup);

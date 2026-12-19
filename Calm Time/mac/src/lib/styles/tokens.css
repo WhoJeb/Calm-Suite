@@ -1,4 +1,4 @@
-/* GENERATED from design/tokens.json by scripts/build-tokens.mjs (themes: instrument, paper). Do not edit by hand. */
+/* GENERATED from design/tokens.json by scripts/build-tokens.mjs (themes: meridian). Do not edit by hand. */
 :root {
   --font-size-body: 17px;
   --font-size-line: 15px;
@@ -24,114 +24,75 @@
   color-scheme: light dark;
 }
 
-/* Instrument */
+/* Meridian */
 :root,
-:root[data-theme="instrument"] {
-  --color-background: #E6E7E3;
-  --color-band: #DEDFDA;
-  --color-surface: #F6F6F3;
-  --color-ink: #111315;
-  --color-ink-secondary: #5E6368;
-  --color-hairline: #D2D3CE;
-  --color-grid-line: rgba(17, 19, 21, 0.08);
-  --color-accent: #FF5A1F;
-  --color-accent-strong: #C93D08;
-  --color-today-fill: #111315;
-  --color-today-ink: #F6F6F3;
-  --color-event: #F6F6F3;
-  --color-segment: rgba(17, 19, 21, 0.05);
-  --color-segment-active: #F6F6F3;
-  --color-track: #DEDFDA;
+:root[data-theme="meridian"] {
+  --color-background: #F6F3EE;
+  --color-band: #EDE8E0;
+  --color-surface: #FFFFFF;
+  --color-ink: #0B1420;
+  --color-ink-secondary: #556171;
+  --color-hairline: #DCD5CA;
+  --color-grid-line: #E8E2D8;
+  --color-accent: #FFB99F;
+  --color-accent-strong: #B4532F;
+  --color-today-fill: #FFB99F;
+  --color-today-ink: #2A1A14;
+  --color-event: #FFFFFF;
+  --color-segment: #EDE8E0;
+  --color-segment-active: #FBE3D9;
+  --color-track: #DCD5CA;
   --color-glyph-mix: 100%;
+  --color-now: #2A8F95;
+  --color-on-event: #0B1420;
   --sky-night: transparent;
   --sky-dawn: transparent;
   --sky-day: transparent;
   --sky-golden: transparent;
   --sky-dusk: transparent;
   --shape-radius: 10px;
-  --shape-radius-large: 22px;
-  --shape-shadow: 0 1px 3px rgba(17, 19, 21, 0.08);
-  --shape-event-border: 1px solid rgba(17, 19, 21, 0.08);
-  --shape-event-rule: 1px solid rgba(17, 19, 21, 0.08);
+  --shape-radius-large: 18px;
+  --shape-shadow: 0 1px 3px rgba(11, 20, 32, 0.08);
+  --shape-event-border: 0 solid transparent;
+  --shape-event-rule: 4px solid;
   --shape-segment-rule: transparent;
-  --shape-glow: 0 0 0 4px rgba(255, 90, 31, 0.18);
-  --font-family-display: 'Geist Sans', system-ui, sans-serif;
-  --font-family-body: 'Geist Sans', system-ui, sans-serif;
-  --font-family-numeric: 'Geist Mono', ui-monospace, monospace;
-  --font-display-weight: 600;
-  --font-display-tracking: -0.02em;
+  --shape-glow: 0 0 0 3px rgba(255, 185, 159, 0.45);
+  --palette-rose: #D9607F;
+  --palette-blue: #3D8BD8;
+  --palette-green: #27916D;
+  --palette-violet: #B36AD6;
+  --palette-terracotta: #CF6A50;
+  --palette-ochre: #B87A22;
+  --palette-teal: #2A9199;
+  --palette-periwinkle: #7B7FE0;
+  --palette-olive: #7E8A2E;
+  --palette-orange: #C77443;
+  --palette-leaf: #5E9E48;
+  --palette-grey: #7C8591;
+  --font-family-display: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-family-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-family-numeric: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-display-weight: 900;
+  --font-display-tracking: -0.03em;
 }
 @media (prefers-color-scheme: dark) {
   :root,
-  :root[data-theme="instrument"] {
-    --color-background: #0D0E0F;
-    --color-band: #121314;
-    --color-surface: #16181A;
-    --color-ink: #ECEDEA;
-    --color-ink-secondary: #9A9EA3;
-    --color-hairline: #26292C;
-    --color-grid-line: rgba(236, 237, 234, 0.07);
-    --color-accent: #FF6A2E;
-    --color-accent-strong: #FF7A45;
-    --color-today-fill: #ECEDEA;
-    --color-today-ink: #0D0E0F;
-    --color-event: #16181A;
-    --color-segment: rgba(236, 237, 234, 0.06);
-    --color-segment-active: #232628;
-    --color-track: #232628;
-    --shape-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    --shape-event-border: 1px solid rgba(236, 237, 234, 0.07);
-    --shape-event-rule: 1px solid rgba(236, 237, 234, 0.07);
-  }
-}
-
-/* Paper (E-Ink) */
-:root[data-theme="paper"] {
-  --color-background: #EFE9DF;
-  --color-band: #E5DDD0;
-  --color-surface: #EFE9DF;
-  --color-ink: #1A1A1A;
-  --color-ink-secondary: #5E584D;
-  --color-hairline: #D3C9B6;
-  --color-grid-line: #D3C9B6;
-  --color-accent: #C2410C;
-  --color-accent-strong: #C2410C;
-  --color-today-fill: transparent;
-  --color-today-ink: inherit;
-  --color-event: var(--color-background);
-  --color-segment: transparent;
-  --color-segment-active: transparent;
-  --color-track: #D3C9B6;
-  --color-glyph-mix: 0%;
-  --sky-night: transparent;
-  --sky-dawn: transparent;
-  --sky-day: transparent;
-  --sky-golden: transparent;
-  --sky-dusk: transparent;
-  --shape-radius: 0;
-  --shape-radius-large: 0;
-  --shape-shadow: none;
-  --shape-event-border: 0 solid transparent;
-  --shape-event-rule: 2px solid var(--color-ink);
-  --shape-segment-rule: var(--color-ink);
-  --shape-glow: none;
-  --font-family-display: 'Literata', Georgia, serif;
-  --font-family-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
-  --font-family-numeric: 'Literata', Georgia, serif;
-  --font-display-weight: 400;
-  --font-display-tracking: normal;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="paper"] {
-    --color-background: #1B1916;
-    --color-band: #23201C;
-    --color-surface: #1B1916;
-    --color-ink: #E6DFD0;
-    --color-ink-secondary: #A39B8B;
-    --color-hairline: #3A362F;
-    --color-grid-line: #3A362F;
-    --color-accent: #E0A458;
-    --color-accent-strong: #E0A458;
-    --color-track: #3A362F;
+  :root[data-theme="meridian"] {
+    --color-background: #0B1420;
+    --color-band: #0E1826;
+    --color-surface: #172435;
+    --color-ink: #F3F0EC;
+    --color-ink-secondary: #8B96A4;
+    --color-hairline: #293A4B;
+    --color-grid-line: #1A2737;
+    --color-accent: #FFB99F;
+    --color-accent-strong: #FFB99F;
+    --color-event: #172435;
+    --color-segment: #172435;
+    --color-segment-active: #473D3F;
+    --color-track: #293A4B;
+    --color-now: #9DDCDE;
+    --shape-shadow: none;
+    --shape-glow: 0 0 0 3px rgba(255, 185, 159, 0.35);
   }
 }

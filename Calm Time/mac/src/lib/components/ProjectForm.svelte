@@ -1,17 +1,21 @@
 <!--
-  The form for one project (or a new one): name, glyph, colour, client
-  (pick or create inline), billable default, hourly/fixed, rate, fixed fee,
-  estimate, archive — then its tasks (name, estimate, done) below.
+  The form for one project (or a new one), on a raised card: name, colour
+  (the Meridian swatches), glyph, client (pick or create inline), billable
+  default, hourly/fixed, rate, fixed fee, estimate, archive — then its tasks
+  (name, estimate, done) below.
 
   Money is typed in dollars (A$) and stored as cents.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import Icon from "./Icon.svelte";
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { centsToDollars, dollarsToCents, hmm } from "$lib/format";
   import { errorText } from "$lib/errorText";
   import { GLYPHS, type Project } from "$lib/types";
+  import { SWATCHES } from "$lib/look";
+  import SwatchPicker from "./SwatchPicker.svelte";
 
   let { project, onDone }: { project: Project | null; onDone: (id: string | null) => void } = $props();
 
@@ -21,7 +25,7 @@
   const p = $derived(initial ? (app.project(initial.id) ?? initial) : null);
   let name = $state(initial?.name ?? "");
   let glyph = $state(initial?.glyph ?? "■");
-  let colour = $state(initial?.colour ?? "#5E6B7A");
+  let colour = $state(initial?.colour ?? SWATCHES[1].hex);
   let clientId = $state(initial?.client_id ?? "");
   let newClient = $state("");
   let billableDefault = $state(initial?.billable_default ?? true);
@@ -89,21 +93,28 @@
 </script>
 
 <div class="pf">
-<form class="form" onsubmit={(e) => { e.preventDefault(); save(); }}>
-  <h2>{p ? p.name : "New project"}</h2>
+<form class="card form" onsubmit={(e) => { e.preventDefault(); save(); }}>
+  <div class="eyebrow">{p ? (p.active ? "Project" : "Archived project") : "New project"}</div>
+  <h2>{p ? p.name : name.trim() || "Untitled"}</h2>
 
-  <label><span class="caption">Name</span><input type="text" bind:value={name} /></label>
+  <label class="field"><span>Name</span><input type="text" bind:value={name} placeholder="Project name" /></label>
 
-  <fieldset>
-    <legend class="caption">Glyph</legend>
-    {#each GLYPHS as g (g)}
-      <label class="glyphpick" class:selected={glyph === g}><input class="visually-hidden" type="radio" bind:group={glyph} value={g} />{g}</label>
-    {/each}
-    <label class="inline"><span class="caption">tint</span><input type="color" bind:value={colour} /></label>
-  </fieldset>
+  <div class="field">
+    <span>Colour</span>
+    <SwatchPicker value={colour} onPick={(hex) => (colour = hex)} />
+  </div>
 
-  <label>
-    <span class="caption">Client</span>
+  <div class="field">
+    <span>Glyph</span>
+    <div class="glyphs" role="radiogroup" aria-label="Glyph">
+      {#each GLYPHS as g (g)}
+        <label class="glyphpick" class:on={glyph === g}><input class="visually-hidden" type="radio" bind:group={glyph} value={g} />{g}</label>
+      {/each}
+    </div>
+  </div>
+
+  <label class="field">
+    <span>Client</span>
     <select bind:value={clientId}>
       <option value="">No client</option>
       {#each app.clients as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
@@ -111,53 +122,61 @@
     </select>
   </label>
   {#if clientId === "__new"}
-    <label><span class="caption">New client's name</span><input type="text" bind:value={newClient} /></label>
+    <label class="field"><span>New client's name</span><input type="text" bind:value={newClient} /></label>
   {/if}
 
-  <label class="check"><input type="checkbox" bind:checked={billableDefault} /> New entries are billable</label>
+  <label class="switchrow"><span>New entries are billable</span><input class="switch" type="checkbox" role="switch" bind:checked={billableDefault} /></label>
 
-  <fieldset>
-    <legend class="caption">Fee</legend>
-    <label class="check"><input type="radio" bind:group={feeType} value="hourly" /> Hourly</label>
-    <label class="check"><input type="radio" bind:group={feeType} value="fixed" /> Fixed fee</label>
-  </fieldset>
-  {#if feeType === "hourly"}
-    <label><span class="caption">Rate, A$ per hour (empty = client's or default)</span><input type="text" class="num" bind:value={rate} placeholder={centsToDollars(app.settings?.default_rate_cents ?? 10000)} /></label>
-  {:else}
-    <label><span class="caption">Fixed fee, A$</span><input type="text" class="num" bind:value={fixedFee} /></label>
-  {/if}
-  <label><span class="caption">Estimate, hours</span><input type="text" class="num" bind:value={estimate} /></label>
+  <div class="field">
+    <span>Fee</span>
+    <div class="seg sm" role="radiogroup" aria-label="Fee">
+      <button type="button" role="radio" aria-checked={feeType === "hourly"} class:on={feeType === "hourly"} onclick={() => (feeType = "hourly")}>Hourly</button>
+      <button type="button" role="radio" aria-checked={feeType === "fixed"} class:on={feeType === "fixed"} onclick={() => (feeType = "fixed")}>Fixed fee</button>
+    </div>
+  </div>
+  <div class="two">
+    {#if feeType === "hourly"}
+      <label class="field"><span>Rate, A$ / hour</span><input type="text" class="num" bind:value={rate} placeholder={centsToDollars(app.settings?.default_rate_cents ?? 10000)} /></label>
+    {:else}
+      <label class="field"><span>Fixed fee, A$</span><input type="text" class="num" bind:value={fixedFee} /></label>
+    {/if}
+    <label class="field"><span>Estimate, hours</span><input type="text" class="num" bind:value={estimate} /></label>
+  </div>
+  {#if feeType === "hourly"}<p class="muted small">Empty rate = the client's rate, or the default in Settings.</p>{/if}
 
-  {#if error}<p class="small" role="alert">{error}</p>{/if}
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="buttons">
-    <button class="button" type="submit">{p ? "Save" : "Create project"}</button>
-    {#if saved}<span class="caption">{saved}</span>{/if}
+    <button class="btn primary" type="submit">{p ? "Save" : "Create project"}</button>
+    {#if saved}<span class="muted small">{saved}</span>{/if}
     {#if p}
-      <button class="action" type="button" onclick={archive}>{p.active ? "Archive" : "Unarchive"}</button>
-      <button class="action quiet" type="button" onclick={remove}>Delete</button>
+      <span class="grow"></span>
+      <button class="btn ghost sm" type="button" onclick={archive}>{p.active ? "Archive" : "Unarchive"}</button>
+      <button class="btn danger sm" type="button" onclick={remove}>Delete</button>
     {/if}
   </div>
 </form>
 
 {#if p}
-  <section class="tasks">
-    <h3 class="label">Tasks</h3>
+  <section class="card tasks">
+    <div class="eyebrow">Tasks</div>
     <ul>
       {#each tasks as t (t.id)}
         <li>
-          <input type="checkbox" checked={t.done} title="Done" onchange={() => run(() => api.updateTask(t.id, { done: !t.done }))} />
+          <input type="checkbox" checked={t.done} title="Done" aria-label="Done" onchange={() => run(() => api.updateTask(t.id, { done: !t.done }))} />
           <input class="tname" class:done={t.done} type="text" value={t.name} aria-label="Task name"
             onchange={(e) => run(() => api.updateTask(t.id, { name: e.currentTarget.value.trim() || t.name }))} />
-          <span class="num small">{hmm(t.tracked_seconds)}</span>
-          <span class="small secondary">of</span>
-          <input class="est num small" type="text" value={t.estimate_minutes ? t.estimate_minutes / 60 : ""} placeholder="– h" aria-label="Estimate hours"
+          <span class="num small tracked">{hmm(t.tracked_seconds)}</span>
+          <span class="small muted">of</span>
+          <input class="est num" type="text" value={t.estimate_minutes ? t.estimate_minutes / 60 : ""} placeholder="– h" aria-label="Estimate hours"
             onchange={(e) => { const v = e.currentTarget.value.trim(); run(() => api.updateTask(t.id, { estimate_minutes: v ? Math.round(Number(v) * 60) || null : null })); }} />
-          <button class="action quiet" onclick={() => run(() => api.deleteTask(t.id))} aria-label="Delete task">×</button>
+          <button class="icon-btn small" onclick={() => run(() => api.deleteTask(t.id))} aria-label="Delete task" title="Delete task"><Icon name="close" size={15} /></button>
         </li>
+      {:else}
+        <li class="muted small none">No tasks yet.</li>
       {/each}
     </ul>
     <form class="add" onsubmit={(e) => { e.preventDefault(); addTask(); }}>
-      <input type="text" bind:value={newTask} placeholder="Add a task" />
+      <input type="text" bind:value={newTask} placeholder="Add a task, then Enter" />
     </form>
   </section>
 {/if}
@@ -165,82 +184,107 @@
 
 <style>
   .pf {
-    width: 380px;
-    flex: none;
-  }
-  .form {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 14px;
   }
+  .form,
   .tasks {
-    margin-top: var(--space-6);
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
   h2 {
-    font-size: var(--font-size-section);
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    margin-top: -8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  label {
+  .glyphs {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  label.check,
-  label.inline {
-    flex-direction: row;
-    gap: var(--space-2);
-    align-items: center;
-    font-size: var(--font-size-small);
-  }
-  fieldset {
-    border: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    gap: var(--space-2) var(--space-3);
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  legend {
-    padding: 0;
-    width: 100%;
+    gap: 6px;
   }
   .glyphpick {
-    width: 1.8em;
-    height: 1.8em;
+    width: 34px;
+    height: 34px;
     display: grid;
     place-items: center;
     cursor: pointer;
-    border: var(--size-hairline) solid var(--color-hairline);
+    border-radius: 9px;
+    border: 1px solid var(--color-hairline);
+    font-size: 14px;
+  }
+  .glyphpick:hover {
+    background: var(--color-segment);
+  }
+  .glyphpick.on {
+    background: var(--color-segment-active);
+    border-color: transparent;
+    color: var(--color-accent-strong);
+  }
+  .switchrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .seg {
+    align-self: flex-start;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
   }
   .buttons {
     display: flex;
-    gap: var(--space-4);
-    align-items: baseline;
+    gap: 8px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .grow {
+    flex: 1;
   }
   ul {
-    list-style: none;
-    padding: 0;
-    margin: var(--space-2) 0;
+    display: flex;
+    flex-direction: column;
   }
   li {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    border-bottom: var(--size-hairline) solid var(--color-hairline);
-    padding: 2px 0;
+    gap: 8px;
+    border-bottom: 1px solid var(--color-grid-line);
+    padding: 4px 0;
   }
   li input[type="text"] {
-    border-bottom-color: transparent;
+    border-color: transparent;
+    background: none;
+  }
+  li input[type="text"]:hover {
+    border-color: var(--color-hairline);
   }
   .tname {
     flex: 1;
+    font-weight: 500;
   }
   .done {
     text-decoration: line-through;
     color: var(--color-ink-secondary);
   }
+  .tracked {
+    font-weight: 600;
+  }
   .est {
-    width: 3.5em;
+    width: 4.2em;
     text-align: right;
+  }
+  .none {
+    padding: 8px 0;
   }
 </style>

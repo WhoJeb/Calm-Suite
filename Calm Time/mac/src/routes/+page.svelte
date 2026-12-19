@@ -1,6 +1,8 @@
 <!--
-  The whole app window: sidebar, the current screen, the entry editor on the
-  right, and the overlays (⌘K bar, idle panel, toast).
+  The whole app window: the current screen (each draws its own header: eyebrow
+  + big title, the screen switch, Search and the sliders menu), the entry
+  editor sheet on the right, and the overlays (⌘K bar, Away card, notices,
+  toast).
 
   Keyboard: this file owns the ONE window-level keydown listener. Components
   that want a key for themselves handle it on their own element and call
@@ -17,8 +19,8 @@
     ↑ ↓ J K   move the selection
     ⌫         delete the selected entry (Undo in the toast, or ⌘Z)
     T         today (Timer screen, top)
-    /         search entries
-    \         show / hide the sidebar
+    /         search entries (Week screen)
+    \         show / hide the Timer screen's right panel
     ⌘Z        undo the last delete
     Esc       close the editor / ⌘K bar
 -->
@@ -27,8 +29,8 @@
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
   import type { EditorTarget, Entry, EntryView, SyncStatus, Away } from "$lib/types";
-  import Sidebar from "$lib/components/Sidebar.svelte";
   import TimerView from "$lib/components/TimerView.svelte";
+  import WeekView from "$lib/components/WeekView.svelte";
   import EntryEditor from "$lib/components/EntryEditor.svelte";
   import ReportsView from "$lib/components/ReportsView.svelte";
   import ProjectsView from "$lib/components/ProjectsView.svelte";
@@ -43,7 +45,6 @@
   let editorKey = $state(0);
   let commandOpen = $state(false);
   let timerView: ReturnType<typeof TimerView> | undefined = $state();
-  let main: HTMLElement | undefined = $state();
 
   // Toast: a short message, optionally with Undo, that fades after 8 s.
   let toast = $state<{ text: string; undo?: () => void } | null>(null);
@@ -55,11 +56,16 @@
     toastTimer = setTimeout(() => (toast = null), 8000);
   }
 
-  const selected = $derived(app.entries.find((e) => e.id === selectedId) ?? null);
+  const selected = $derived(app.entries.find((e) => e.id === selectedId) ?? (app.running?.id === selectedId ? app.running : null));
 
   onMount(() => {
-    const saved = localStorage.getItem("calm-time.sidebar");
-    if (saved !== null) app.sidebarOpen = saved === "1";
+    const saved = localStorage.getItem("calm-time.panel");
+    if (saved !== null) app.panelOpen = saved === "1";
+    // Browser preview only (npm run dev, mock data): ?view=reports opens that screen.
+    if (!api.isTauri) {
+      const v = new URLSearchParams(location.search).get("view");
+      if (v && ["timer", "week", "reports", "projects", "tags", "settings"].includes(v)) app.view = v as typeof app.view;
+    }
     app.loadAll();
     const offs = [
       api.onEvent("data-changed", () => app.afterEntryChange()),
@@ -87,7 +93,7 @@
     void app.running?.id;
     app.startClock();
   });
-  $effect(() => localStorage.setItem("calm-time.sidebar", app.sidebarOpen ? "1" : "0"));
+  $effect(() => localStorage.setItem("calm-time.panel", app.panelOpen ? "1" : "0"));
 
   function openEditor(target: EditorTarget, split = false) {
     editor = target;
@@ -142,6 +148,11 @@
     }
   }
 
+  async function quickEntry() {
+    if (app.view === "timer" && timerView) timerView.focusQuick();
+    else commandOpen = true;
+  }
+
   async function continueSelected() {
     if (!selected) return;
     try {
@@ -152,14 +163,14 @@
     }
   }
 
+  /** Move through the entry rows on screen, in the order they're drawn. */
   function moveSelection(step: number) {
-    // Same order as on screen: days newest first, entries newest first.
-    const list = [...app.entries].sort((a, b) => b.day.localeCompare(a.day) || b.start_at.localeCompare(a.start_at));
-    if (!list.length) return;
-    const i = list.findIndex((e) => e.id === selectedId);
-    const next = list[Math.max(0, Math.min(list.length - 1, i < 0 ? 0 : i + step))];
-    selectedId = next.id;
-    document.querySelector(`[data-entry="${next.id}"]`)?.scrollIntoView({ block: "nearest" });
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-entry]")];
+    if (!rows.length) return;
+    const i = rows.findIndex((r) => r.dataset.entry === selectedId);
+    const next = rows[Math.max(0, Math.min(rows.length - 1, i < 0 ? 0 : i + step))];
+    selectedId = next.dataset.entry ?? null;
+    next.scrollIntoView({ block: "nearest" });
   }
 
   function isTyping(t: EventTarget | null) {
@@ -179,7 +190,7 @@
       return;
     }
     if (cmd && e.key.toLowerCase() === "k") {
-      commandOpen = true;
+      quickEntry();
       e.preventDefault();
       return;
     }
@@ -194,7 +205,7 @@
       return;
     }
     if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-    const onTimer = app.view === "timer";
+    const onList = app.view === "timer" || app.view === "week";
     switch (e.key) {
       case "s":
       case "S":
@@ -206,74 +217,61 @@
         break;
       case "c":
       case "C":
-        if (onTimer) continueSelected();
+        if (onList) continueSelected();
         break;
       case "e":
       case "E":
       case "Enter":
-        if (onTimer && selected) openEditor({ kind: "edit", entry: selected });
+        if (onList && selected) openEditor({ kind: "edit", entry: selected });
         else return;
         break;
       case "ArrowDown":
       case "j":
       case "J":
-        if (onTimer) moveSelection(1);
+        if (onList) moveSelection(1);
         break;
       case "ArrowUp":
       case "k":
       case "K":
-        if (onTimer) moveSelection(-1);
+        if (onList) moveSelection(-1);
         break;
       case "Backspace":
       case "Delete":
-        if (onTimer && selected) deleteSelected();
+        if (onList && selected) deleteSelected();
         break;
       case "t":
       case "T":
         app.view = "timer";
         selectedId = null;
-        main?.scrollTo({ top: 0 });
+        tick().then(() => timerView?.scrollTop());
         break;
       case "/":
-        app.view = "timer";
-        tick().then(() => timerView?.focusSearch());
+        app.search();
         break;
       case "\\":
-        app.sidebarOpen = !app.sidebarOpen;
+        app.panelOpen = !app.panelOpen;
         break;
       default:
         return;
     }
     e.preventDefault();
   }
+
+  const select = (e: EntryView) => (selectedId = e.id === selectedId ? null : e.id);
+  const open = (e: EntryView) => {
+    selectedId = e.id;
+    openEditor({ kind: "edit", entry: e });
+  };
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
 <div class="app">
-  {#if app.sidebarOpen}<Sidebar />{/if}
-
-  <main bind:this={main}>
-    <IdlePanel />
-    {#if app.problem}
-      <div class="problem small" role="alert">
-        <span>{app.problem.message} <span class="secondary">{app.problem.detail}</span></span>
-        {#if app.problem.retry}<button class="action" onclick={() => app.problem?.retry?.()}>Retry</button>{/if}
-        <button class="action quiet" onclick={() => (app.problem = null)}>Dismiss</button>
-      </div>
-    {/if}
-
+  <main>
     {#if app.view === "timer"}
-      <TimerView
-        bind:this={timerView}
-        {selectedId}
-        onSelect={(e: EntryView) => (selectedId = e.id === selectedId ? null : e.id)}
-        onOpen={(e: EntryView) => {
-          selectedId = e.id;
-          openEditor({ kind: "edit", entry: e });
-        }}
-        onToast={(t: string) => showToast(t)}
-      />
+      <TimerView bind:this={timerView} {selectedId} onSelect={select} onOpen={open} onNew={() => openEditor({ kind: "new" })} onToast={(t: string) => showToast(t)} />
+    {:else if app.view === "week"}
+      <WeekView {selectedId} onSelect={select} onOpen={open} onNew={() => openEditor({ kind: "new" })} />
     {:else if app.view === "reports"}
       <ReportsView />
     {:else if app.view === "projects"}
@@ -284,6 +282,18 @@
       <SettingsView />
     {/if}
   </main>
+
+  <div class="notices">
+    <IdlePanel />
+    {#if app.problem}
+      <div class="problem card" role="alert">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="msg"><b>{app.problem.message}</b> <span class="muted">{app.problem.detail}</span></span>
+        {#if app.problem.retry}<button class="btn primary sm" onclick={() => app.problem?.retry?.()}>Retry</button>{/if}
+        <button class="btn quiet sm" onclick={() => (app.problem = null)}>Dismiss</button>
+      </div>
+    {/if}
+  </div>
 
   {#if editor}
     {#key editorKey}
@@ -297,9 +307,9 @@
 {/if}
 
 {#if toast}
-  <div class="toast small" role="status">
+  <div class="toast" role="status">
     <span>{toast.text}</span>
-    {#if toast.undo}<button class="action" onclick={() => { toast?.undo?.(); toast = null; }}>Undo <kbd>⌘Z</kbd></button>{/if}
+    {#if toast.undo}<button class="undo" onclick={() => { toast?.undo?.(); toast = null; }}>Undo <kbd>⌘Z</kbd></button>{/if}
   </div>
 {/if}
 
@@ -307,35 +317,82 @@
   .app {
     display: flex;
     height: 100vh;
+    position: relative;
   }
   main {
     flex: 1;
     min-width: 0;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  /* Away card and problems float under the header, centred. */
+  .notices {
+    position: fixed;
+    top: 136px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(720px, calc(100vw - 48px));
+    pointer-events: none;
+  }
+  .notices > :global(*) {
+    pointer-events: auto;
   }
   .problem {
     display: flex;
-    gap: var(--space-4);
-    align-items: baseline;
-    padding: var(--space-2) var(--space-6);
-    border-bottom: var(--size-hairline) solid var(--color-ink);
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px 12px 18px;
+    border: 1px solid var(--color-hairline);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
   }
-  .problem > span {
-    margin-right: auto;
+  .problem .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-danger);
+    flex: none;
   }
-  /* A band along the bottom edge, ruled off with a hairline. */
+  .problem .msg {
+    flex: 1;
+    min-width: 0;
+  }
   .toast {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 60;
     display: flex;
-    gap: var(--space-4);
-    align-items: baseline;
-    padding: var(--space-2) var(--space-6);
+    align-items: center;
+    gap: 16px;
+    padding: 0 8px 0 18px;
+    height: 46px;
+    border-radius: 14px;
     background: var(--color-surface);
-    border-top: var(--size-hairline) solid var(--color-ink);
-    box-shadow: var(--shape-shadow);
-    z-index: 10;
+    border: 1px solid var(--color-hairline);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .toast:not(:has(.undo)) {
+    padding-right: 18px;
+  }
+  .undo {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-weight: 700;
+    color: var(--color-accent-strong);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .undo:hover {
+    background: var(--color-segment);
   }
 </style>
