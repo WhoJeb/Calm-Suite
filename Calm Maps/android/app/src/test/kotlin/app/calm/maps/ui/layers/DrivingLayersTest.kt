@@ -61,10 +61,23 @@ class DrivingLayersTest {
     }
 
     @Test
-    fun unmatchedSitesAreCountedInWords() {
-        assertEquals("412 mobile sites need a city download to show", unmatchedLine(412))
-        assertEquals("2,088 mobile sites need a city download to show", unmatchedLine(2_088))
-        assertEquals("1 mobile site needs a city download to show", unmatchedLine(1))
-        assertNull(unmatchedLine(0))
+    fun theHotspotLayerSaysHowManySitesAreShownAndHowManyWait() {
+        assertEquals("1,204 mobile sites shown · 884 need a city download", hotspotCountLine(shown = 1_204, needDownload = 884))
+        assertEquals("1 mobile site shown · 1 needs a city download", hotspotCountLine(shown = 1, needDownload = 1))
+        assertEquals("0 mobile sites shown · 2,088 need a city download", hotspotCountLine(shown = 0, needDownload = 2_088))
+        assertEquals("312 mobile sites shown", hotspotCountLine(shown = 312, needDownload = 0))
+        assertNull(hotspotCountLine(shown = 0, needDownload = 0))
+    }
+
+    @Test
+    fun theDrivingDataScreenSaysWhatIsOffTheMap() {
+        assertEquals("412 mobile sites need a city download to show", unmatchedLine(needDownload = 412, notFound = 0))
+        assertEquals("1 mobile site needs a city download to show", unmatchedLine(needDownload = 1, notFound = 0))
+        assertEquals(
+            "2,088 mobile sites need a city download to show · 37 aren't on the downloaded map",
+            unmatchedLine(needDownload = 2_088, notFound = 37),
+        )
+        assertEquals("1 mobile site isn't on the downloaded map", unmatchedLine(needDownload = 0, notFound = 1))
+        assertNull(unmatchedLine(needDownload = 0, notFound = 0))
     }
 }

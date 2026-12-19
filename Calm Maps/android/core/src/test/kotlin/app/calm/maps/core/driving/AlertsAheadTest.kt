@@ -109,6 +109,36 @@ class AlertsAheadTest {
         assertEquals("Point-to-point 500 m", chip.text)
     }
 
+    /** About [m] metres east of the route's start latitude, at [north] metres along it. */
+    private fun eastOf(north: Double, m: Double) = LatLng(startLat + north / 111_195.0, lng + m / (111_195.0 * kotlin.math.cos(Math.toRadians(startLat))))
+
+    @Test
+    fun aMatchedMobileSiteAlertsWhereTheRouteJoinsItsStreet() {
+        // The site's street runs north with the route from 700 m to 1,000 m, then turns off east; the route goes on.
+        val site = alert(
+            "vic-mobile:Smith Street|Fitzroy#1",
+            AlertShape.RoadSection(listOf(metresNorth(700.0), metresNorth(1_000.0), eastOf(1_000.0, 400.0))),
+            AlertType.MOBILE_APPROVED_SITE,
+        )
+        val chip = nextAlertAhead(route, progressMetres = 200.0, alerts = listOf(site), now = now)
+        assertEquals(500.0, chip!!.distanceMetres, 5.0)
+        assertEquals("Camera 500 m", chip.text)
+
+        // Once on the street, it is behind: nothing more to say.
+        assertNull(nextAlertAhead(route, progressMetres = 800.0, alerts = listOf(site), now = now))
+    }
+
+    @Test
+    fun aMobileSiteOnACrossStreetDoesNotAlert() {
+        // An east-west street the route only crosses at 600 m.
+        val crossing = alert(
+            "vic-mobile:Johnston Street|Fitzroy#1",
+            AlertShape.RoadSection(listOf(eastOf(600.0, -300.0), metresNorth(600.0), eastOf(600.0, 300.0))),
+            AlertType.MOBILE_APPROVED_SITE,
+        )
+        assertNull(nextAlertAhead(route, progressMetres = 0.0, alerts = listOf(crossing), now = now))
+    }
+
     @Test
     fun distancesRoundTo50mUnder1kmThenTenthsOfAKm() {
         assertEquals("350 m", formatAlertDistance(374.0))

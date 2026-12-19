@@ -2,6 +2,7 @@ package app.calm.maps.data.index.osm
 
 import app.calm.maps.core.search.Normalise
 import app.calm.maps.data.index.IndexPlace
+import app.calm.maps.data.index.IndexSchema
 import app.calm.maps.data.index.IndexWriter
 import app.calm.maps.data.index.SqlOpener
 import app.calm.maps.data.index.gnaf.Bbox
@@ -11,13 +12,22 @@ import java.io.InputStream
 import kotlin.math.cos
 
 /** How an OpenStreetMap build went. */
-data class OsmBuildStats(val places: Int, val localities: Int, val streets: Int, val addresses: Int, val bytes: Long, val timestamp: Long?)
+data class OsmBuildStats(
+    val places: Int,
+    val localities: Int,
+    val streets: Int,
+    val addresses: Int,
+    val bytes: Long,
+    val timestamp: Long?,
+    val streetLines: Int = 0,
+)
 
 /**
- * Builds a city's `search.sqlite` (ADR 0006 decision 8) from an OpenStreetMap extract, in two passes over the file so
+ * Builds a city's `search.sqlite` (ADR 0006 decision 8) from an OpenStreetMap extract, in three passes over the file so
  * a phone never holds the whole map:
  *
- * 1. **Ways:** shops, cafes and other places drawn as outlines (and, outside Australia, buildings with addresses) are
+ * 0. **Relations:** suburb boundaries, for the street lines ([StreetLines]).
+ * 1. **Ways:** named roads and the boundaries' ways are kept with their node ids, for the street lines. Also shops, cafes and other places drawn as outlines (and, outside Australia, buildings with addresses) are
  *    kept with their node ids; every other way is dropped as it is read.
  * 2. **Nodes:** tagged nodes become places, suburbs and addresses; the positions of the kept ways' nodes are caught
  *    on the way past, so each way becomes a place at the middle of its nodes.
@@ -32,6 +42,8 @@ class OsmIndexBuilder(
     private val bbox: Bbox?,
     private val country: String = "AU",
     private val osmAddresses: Boolean = !country.equals("AU", ignoreCase = true),
+    /** Home-state `gnaf.sqlite` files, whose street-locality points name suburbs where no boundary is mapped. */
+    private val gnafFiles: List<File> = emptyList(),
 ) {
     private class Locality(val name: String, val lat: Double, val lon: Double)
 
@@ -39,24 +51,41 @@ class OsmIndexBuilder(
 
     /** [open] opens the extract afresh for each pass; [fileBytes] is its size, for progress. */
     fun build(out: File, fileBytes: Long, meta: Map<String, String>, progress: (Float) -> Unit, open: () -> InputStream): OsmBuildStats {
+        val gnaf = gnafFiles.filter { it.isFile }.firstNotNullOfOrNull { f ->
+            runCatching { opener.read(f).use { GnafStreetPoints.read(it, bbox) } }.getOrNull()
+        } ?: GnafStreetPoints.NONE
+        val streetLines = StreetLines(bbox, gnaf)
+
+        // Pass 0: suburb boundaries.
+        open().use { input ->
+            PbfReader(wantNodes = false, wantWays = false, wantRelations = true).read(
+                input,
+                onRelation = streetLines::onRelation,
+                onBlock = { progress(0.15f * it / fileBytes.coerceAtLeast(1)) },
+            )
+        }
+
         // Pass 1: ways worth keeping, and the nodes they need.
         val ways = ArrayList<Pair<Kept, LongArray>>()
         var needed = LongArray(1 shl 16)
         var neededCount = 0
+        fun need(refs: LongArray) {
+            if (neededCount + refs.size > needed.size) needed = needed.copyOf(maxOf(needed.size * 2, neededCount + refs.size))
+            refs.copyInto(needed, neededCount)
+            neededCount += refs.size
+        }
         open().use { input ->
             PbfReader(wantNodes = false, wantWays = true).read(
                 input,
                 onWay = { w ->
+                    streetLines.onWay(w)?.let(::need)
                     if (wanted(w.tags) && w.refs.isNotEmpty()) {
                         val refs = if (w.refs.size > 1 && w.refs.first() == w.refs.last()) w.refs.copyOf(w.refs.size - 1) else w.refs
                         ways += Kept("way/${w.id}", slim(w.tags)) to refs
-                        for (r in refs) {
-                            if (neededCount == needed.size) needed = needed.copyOf(needed.size * 2)
-                            needed[neededCount++] = r
-                        }
+                        need(refs)
                     }
                 },
-                onBlock = { progress(0.4f * it / fileBytes.coerceAtLeast(1)) },
+                onBlock = { progress(0.15f + 0.3f * it / fileBytes.coerceAtLeast(1)) },
             )
         }
         val ids = needed.copyOf(neededCount).also { it.sort() }.distinctSorted()
@@ -84,7 +113,7 @@ class OsmIndexBuilder(
                         lons[i] = lon
                     }
                 },
-                onBlock = { progress(0.4f + 0.4f * it / fileBytes.coerceAtLeast(1)) },
+                onBlock = { progress(0.45f + 0.35f * it / fileBytes.coerceAtLeast(1)) },
             )
         }
         for ((kept, refs) in ways) {
@@ -108,6 +137,14 @@ class OsmIndexBuilder(
         progress(0.85f)
 
         val suburbs = SuburbFinder(localities)
+        val lineRows = streetLines.rows(
+            position = { id ->
+                val i = ids.binarySearch(id)
+                if (i >= 0 && !lats[i].isNaN()) app.calm.maps.core.geo.LatLng(lats[i], lons[i]) else null
+            },
+            nearestSuburb = suburbs::nearest,
+        )
+        progress(0.9f)
         val stats = IndexWriter.atomically(out, opener) { w ->
             var localityCount = 0
             val localityIds = HashMap<String, Long>()
@@ -162,8 +199,9 @@ class OsmIndexBuilder(
                     }
                 }
             }
-            w.finish(meta + ("source" to SOURCE) + ("country" to country) + (bbox?.let { mapOf("bbox" to "${it.south},${it.west},${it.north},${it.east}") } ?: emptyMap()))
-            OsmBuildStats(places, localityCount, streets.size, addresses, 0, timestamp)
+            StreetLines.write(w.db, lineRows)
+            w.finish(meta + ("source" to SOURCE) + (IndexSchema.STREET_LINES_META to lineRows.size.toString()) + ("country" to country) + (bbox?.let { mapOf("bbox" to "${it.south},${it.west},${it.north},${it.east}") } ?: emptyMap()))
+            OsmBuildStats(places, localityCount, streets.size, addresses, 0, timestamp, streetLines = lineRows.size)
         }
         progress(1f)
         return stats.copy(bytes = out.length())

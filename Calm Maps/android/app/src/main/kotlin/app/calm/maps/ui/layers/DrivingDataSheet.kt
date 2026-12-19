@@ -71,9 +71,34 @@ fun stateStatusLine(status: StateDrivingStatus, zone: ZoneId): String {
     }
 }
 
-/** "412 mobile sites need a city download to show", or null when every site is drawn. */
-fun unmatchedLine(count: Int): String? =
-    if (count <= 0) null else "${String.format(java.util.Locale.ENGLISH, "%,d", count)} mobile site${if (count == 1) "" else "s"} need${if (count == 1) "s" else ""} a city download to show"
+private fun count(n: Int) = String.format(java.util.Locale.ENGLISH, "%,d", n)
+private fun sites(n: Int) = "${count(n)} mobile site${if (n == 1) "" else "s"}"
+
+/**
+ * The Mobile camera hotspots row in Layers: "1,204 mobile sites shown · 884 need a city download", or null when the
+ * lists have no street-and-suburb sites (the row's own description shows instead).
+ */
+fun hotspotCountLine(shown: Int, needDownload: Int): String? = when {
+    shown <= 0 && needDownload <= 0 -> null
+    needDownload <= 0 -> "${sites(shown)} shown"
+    else -> "${sites(shown)} shown · ${count(needDownload)} need${if (needDownload == 1) "s" else ""} a city download"
+}
+
+/**
+ * What Driving data says is off the map: "412 mobile sites need a city download to show · 37 aren't on the
+ * downloaded map" (a suburb that is downloaded but has no street of that name, or a row with no suburb), or null
+ * when every site is drawn.
+ */
+fun unmatchedLine(needDownload: Int, notFound: Int): String? {
+    val parts = buildList {
+        if (needDownload > 0) add("${sites(needDownload)} need${if (needDownload == 1) "s" else ""} a city download to show")
+        if (notFound > 0) {
+            val verb = if (notFound == 1) "isn't" else "aren't"
+            add(if (isEmpty()) "${sites(notFound)} $verb on the downloaded map" else "${count(notFound)} $verb on the downloaded map")
+        }
+    }
+    return parts.joinToString(" · ").ifEmpty { null }
+}
 
 /**
  * "Driving data", reached from the Layers sheet: per state, whether its camera lists are downloaded and shown,
@@ -115,7 +140,7 @@ fun DrivingDataContent(
                 style = M.type.small.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 6.dp),
             )
-            unmatchedLine(snapshot.unmatchedCount)?.let {
+            unmatchedLine(snapshot.needDownloadCount, snapshot.notFoundCount)?.let {
                 Text(it, style = M.type.small.copy(fontSize = 13.sp, lineHeight = 18.sp, color = c.ink),
                     modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 6.dp))
             }
