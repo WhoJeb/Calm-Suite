@@ -1,9 +1,13 @@
 package app.calm.maps.ui.map
 
+import android.content.Context
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import app.calm.maps.core.MapStyles
+import app.calm.maps.core.driving.Alert
+import app.calm.maps.core.driving.AlertShape
+import app.calm.maps.core.driving.AlertType
+import app.calm.maps.core.driving.rbtMarkerOpacity
 import app.calm.maps.core.geo.LatLng
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,34 +19,28 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
-import org.maplibre.android.style.expressions.Expression.eq
-import org.maplibre.android.style.expressions.Expression.get
-import org.maplibre.android.style.expressions.Expression.toColor
-import org.maplibre.android.style.layers.CircleLayer
-import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
-import org.maplibre.android.style.layers.PropertyFactory.circleColor
-import org.maplibre.android.style.layers.PropertyFactory.circleRadius
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
-import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
-import org.maplibre.android.style.layers.PropertyFactory.lineCap
-import org.maplibre.android.style.layers.PropertyFactory.lineColor
-import org.maplibre.android.style.layers.PropertyFactory.lineJoin
-import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import java.time.Instant
 import org.maplibre.android.geometry.LatLng as MlLatLng
 
 /**
- * [MapController] over MapLibre. Holds the wanted state (pins, routes, layers, base map, insets) and applies it
- * whenever the map or a new style is ready, so screens can call it before the map has loaded.
+ * [MapController] over MapLibre. Holds the wanted state (pins, routes, layers, base map, theme, insets) and applies
+ * it whenever the map or a new style is ready, so screens can call it before the map has loaded.
  *
- * Created once by the app shell and attached to the one [org.maplibre.android.maps.MapView]; see [MapLibreMapView].
+ * The map is the Meridian style (`assets/styles/meridian-*.json`, from `tools/map-style/build_styles.py`): dark
+ * or light from the app's theme, or satellite. Those styles already hold this class's sources and layers
+ * (`calm-routes`, `calm-pins`, `calm-layer-*`), empty, in the right order; this class only fills them, switches
+ * Driving layers on and off, and draws the images they name ([MapIcons]) when the map first asks for them.
+ *
+ * Created once by the app shell and attached to the one [MapView]; see [MapLibreMapView].
  */
 class MapLibreController(
     /** Screen density, to turn dp insets into the pixels MapLibre wants. */
@@ -51,6 +49,9 @@ class MapLibreController(
 ) : MapController {
     private var map: MapLibreMap? = null
     private var style: Style? = null
+    private var meridian: MeridianStyle? = null
+    private var icons: MapIcons? = null
+    private var context: Context? = null
 
     private val cameraState = MutableStateFlow(initialCamera)
     override val camera: StateFlow<CameraState> = cameraState.asStateFlow()
@@ -61,12 +62,16 @@ class MapLibreController(
     private val pins = linkedMapOf<String, List<MapPin>>()
     private var routes: List<RouteLine> = emptyList()
     private var baseMap = BaseMap.SIMPLE
+    private var dark = true
     private val visibleLayers = mutableSetOf<MapLayer>()
+    private val layerAlerts = mutableMapOf<MapLayer, List<Alert>>()
     private var insets = MapInsets.NONE
 
     /** Called once the MapView's map is ready. */
-    internal fun attach(map: MapLibreMap) {
+    internal fun attach(view: MapView, map: MapLibreMap) {
         this.map = map
+        this.context = view.context
+        icons = MapIcons(view.context.assets, density)
         map.uiSettings.isLogoEnabled = false
         map.uiSettings.isAttributionEnabled = false
         map.cameraPosition = cameraState.value.toMapLibre()
@@ -78,12 +83,26 @@ class MapLibreController(
         }
         map.addOnMapClickListener { point -> eventFlow.tryEmit(pinAt(point) ?: MapEvent.Tap(point.toCore())); true }
         map.addOnMapLongClickListener { point -> eventFlow.tryEmit(MapEvent.LongPress(point.toCore())); true }
+        // Pins, markers and POI discs are drawn on first use, in the loaded style's colours.
+        view.addOnStyleImageMissingListener { id ->
+            val s = style ?: map.style ?: return@addOnStyleImageMissingListener
+            val m = meridian ?: return@addOnStyleImageMissingListener
+            icons?.draw(id, m)?.let { s.addImage(id, it) } ?: Log.w(TAG, "No map image called $id")
+        }
         loadStyle()
     }
 
     internal fun detach() {
         map = null
         style = null
+        context = null
+    }
+
+    /** Dark or light Meridian, from the app's theme. The satellite map is the same in both. */
+    internal fun setDark(dark: Boolean) {
+        if (dark == this.dark) return
+        this.dark = dark
+        if (baseMap == BaseMap.SIMPLE) loadStyle()
     }
 
     override fun moveTo(target: LatLng, zoom: Double?, animate: Boolean) {
@@ -139,54 +158,31 @@ class MapLibreController(
         applyLayers()
     }
 
+    override fun setLayerAlerts(layer: MapLayer, alerts: List<Alert>) {
+        if (layer == MapLayer.RAIN_RADAR) {
+            Log.w(TAG, "Rain radar has no alerts")
+            return
+        }
+        layerAlerts[layer] = alerts
+        applyAlerts(layer)
+    }
+
     // --- Applying state to the map ---
 
     private fun loadStyle() {
         val m = map ?: return
+        val ctx = context ?: return
         style = null
-        m.setStyle(Style.Builder().fromUri(styleUrl(baseMap))) { loaded ->
-            style = loaded
-            addOwnSourcesAndLayers(loaded)
+        val loaded = MeridianStyle.load(ctx.assets, baseMap, dark)
+        meridian = loaded
+        m.setStyle(Style.Builder().fromJson(loaded.json)) { s ->
+            style = s
             applyPins()
             applyRoutes()
+            MapLayer.entries.forEach(::applyAlerts)
             applyLayers()
         }
     }
-
-    /** TODO(base map): the Meridian style (ADR 0004 decision 2) and a satellite source; the placeholder until then. */
-    private fun styleUrl(baseMap: BaseMap): String = when (baseMap) {
-        BaseMap.SIMPLE -> MapStyles.PLACEHOLDER
-        BaseMap.SATELLITE -> {
-            Log.i(TAG, "Satellite base map not built yet; drawing the simple map")
-            MapStyles.PLACEHOLDER
-        }
-    }
-
-    private fun addOwnSourcesAndLayers(style: Style) {
-        style.addSource(GeoJsonSource(ROUTE_SOURCE, FeatureCollection.fromFeatures(emptyList())))
-        style.addSource(GeoJsonSource(PIN_SOURCE, FeatureCollection.fromFeatures(emptyList())))
-        // Alternates under the chosen route, each with a dark casing (mockup 05's routeLine()).
-        style.addLayer(routeLayer(ALT_CASING, selected = false, color = CASING, width = 10f))
-        style.addLayer(routeLayer(ALT_LINE, selected = false, color = ALT_COLOR, width = 7f))
-        style.addLayer(routeLayer(MAIN_CASING, selected = true, color = CASING, width = 13f))
-        style.addLayer(routeLayer(MAIN_LINE, selected = true, color = PEACH, width = 9f))
-        style.addLayer(
-            CircleLayer(PIN_LAYER, PIN_SOURCE).withProperties(
-                circleColor(toColor(get(PROP_COLOR))),
-                circleRadius(8f),
-                circleStrokeColor(INK),
-                circleStrokeWidth(2.5f),
-            ),
-        )
-    }
-
-    private fun routeLayer(id: String, selected: Boolean, color: String, width: Float) =
-        LineLayer(id, ROUTE_SOURCE).withFilter(eq(get(PROP_SELECTED), selected)).withProperties(
-            lineColor(color),
-            lineWidth(width),
-            lineCap(Property.LINE_CAP_ROUND),
-            lineJoin(Property.LINE_JOIN_ROUND),
-        )
 
     private fun applyInsets() {
         val m = map ?: return
@@ -199,10 +195,12 @@ class MapLibreController(
         val source = style?.getSourceAs<GeoJsonSource>(PIN_SOURCE) ?: return
         val features = pins.flatMap { (group, list) ->
             list.map { pin ->
-                Feature.fromGeometry(Point.fromLngLat(pin.point.lng, pin.point.lat)).apply {
+                Feature.fromGeometry(pin.point.toPoint()).apply {
                     addStringProperty(PROP_GROUP, group)
                     addStringProperty(PROP_ID, pin.id)
-                    addStringProperty(PROP_COLOR, hex(pin.color))
+                    addStringProperty(PROP_ICON, pinImage(group, pin))
+                    // Selected and dropped pins draw over the others.
+                    addNumberProperty(PROP_Z, if (group == PinGroups.SELECTED || group == PinGroups.DROPPED) 1 else 0)
                     pin.label?.let { addStringProperty(PROP_LABEL, it) }
                 }
             }
@@ -210,10 +208,14 @@ class MapLibreController(
         source.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
+    private fun pinImage(group: String, pin: MapPin): String =
+        if (group == PinGroups.DROPPED) MapIcons.DROPPED else MapIcons.pinImage(hex(pin.color), pin.icon)
+
     private fun applyRoutes() {
         val source = style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE) ?: return
-        val features = routes.filter { it.points.size >= 2 }.map { route ->
-            Feature.fromGeometry(LineString.fromLngLats(route.points.map { Point.fromLngLat(it.lng, it.lat) })).apply {
+        // Alternates first so the chosen route draws on top within each layer.
+        val features = routes.filter { it.points.size >= 2 }.sortedBy { it.selected }.map { route ->
+            Feature.fromGeometry(route.points.toLineString()).apply {
                 addStringProperty(PROP_ID, route.id)
                 addBooleanProperty(PROP_SELECTED, route.selected)
             }
@@ -221,11 +223,31 @@ class MapLibreController(
         source.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    /** Driving and weather layers have no data yet; their style layers will be named [layerId] when added. */
+    private fun applyAlerts(layer: MapLayer) {
+        if (layer == MapLayer.RAIN_RADAR) return
+        val source = style?.getSourceAs<GeoJsonSource>(layerId(layer)) ?: return
+        val now = Instant.now()
+        val features = layerAlerts[layer].orEmpty().filter { it.validity.isValidAt(now) }.mapNotNull { alert ->
+            val geometry = when (val shape = alert.shape) {
+                is AlertShape.Point -> shape.at.toPoint()
+                is AlertShape.RoadSection -> shape.points.takeIf { it.size >= 2 }?.toLineString()
+                is AlertShape.StreetInSuburb -> null
+            } ?: return@mapNotNull null
+            Feature.fromGeometry(geometry).apply {
+                addStringProperty(PROP_ID, alert.id)
+                addStringProperty(PROP_TYPE, alert.type.name)
+                if (alert.type == AlertType.RBT_MARKER) addNumberProperty(PROP_OPACITY, rbtMarkerOpacity(alert, now))
+            }
+        }
+        source.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    /** Shows or hides every style layer of each Driving layer: they all start with its [layerId]. */
     private fun applyLayers() {
         val s = style ?: return
-        for (layer in MapLayer.entries) {
-            s.getLayer(layerId(layer))?.setProperties(visibility(if (layer in visibleLayers) Property.VISIBLE else Property.NONE))
+        for (styleLayer in s.layers) {
+            val layer = MapLayer.entries.firstOrNull { styleLayer.id.startsWith(layerId(it)) } ?: continue
+            styleLayer.setProperties(visibility(if (layer in visibleLayers) Property.VISIBLE else Property.NONE))
         }
     }
 
@@ -244,27 +266,21 @@ class MapLibreController(
         private const val TAG = "CalmMap"
         private const val FIT_MARGIN_DP = 48f
 
+        // Sources and layers defined in the Meridian styles (tools/map-style/build_styles.py).
         private const val PIN_SOURCE = "calm-pins"
         private const val PIN_LAYER = "calm-pins"
         private const val ROUTE_SOURCE = "calm-routes"
-        private const val ALT_CASING = "calm-route-alt-casing"
-        private const val ALT_LINE = "calm-route-alt"
-        private const val MAIN_CASING = "calm-route-casing"
-        private const val MAIN_LINE = "calm-route"
 
         private const val PROP_GROUP = "group"
         private const val PROP_ID = "id"
-        private const val PROP_COLOR = "color"
+        private const val PROP_ICON = "icon"
         private const val PROP_LABEL = "label"
+        private const val PROP_Z = "z"
         private const val PROP_SELECTED = "selected"
+        private const val PROP_TYPE = "type"
+        private const val PROP_OPACITY = "opacity"
 
-        // Mockup colours for map overlays (they don't change with light/dark in the mockups).
-        private const val PEACH = "#FFB99F"
-        private const val CASING = "#0B1420"
-        private const val ALT_COLOR = "#5C6D82"
-        private const val INK = "#0B1420"
-
-        /** The style layer id a [MapLayer] uses once its data exists. */
+        /** The style layer id a [MapLayer] uses; its GeoJSON source has the same id, and its other layers start with it. */
         fun layerId(layer: MapLayer) = "calm-layer-" + layer.name.lowercase().replace('_', '-')
 
         private fun hex(color: Color) = String.format("#%06X", color.toArgb() and 0xFFFFFF)
@@ -272,6 +288,8 @@ class MapLibreController(
 }
 
 private fun LatLng.toMapLibre() = MlLatLng(lat, lng)
+private fun LatLng.toPoint(): Point = Point.fromLngLat(lng, lat)
+private fun List<LatLng>.toLineString(): LineString = LineString.fromLngLats(map { it.toPoint() })
 /** MapLibre can hand back longitudes past ±180 when the world wraps; `:core` points can't hold those. */
 private fun MlLatLng.toCore() = wrap().let { LatLng(it.latitude.coerceIn(-90.0, 90.0), it.longitude.coerceIn(-180.0, 180.0)) }
 private fun CameraState.toMapLibre(): CameraPosition =

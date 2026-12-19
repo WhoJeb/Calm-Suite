@@ -2,6 +2,7 @@ package app.calm.maps.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -10,7 +11,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.calm.maps.ui.theme.LocalMeridian
 import org.maplibre.android.MapLibre
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 
 /** The shell's one controller; [initialCamera] is where the map opens (the last camera, after a recreate). */
@@ -23,17 +26,22 @@ fun rememberMapLibreController(initialCamera: CameraState): MapLibreController {
 /**
  * The one MapLibre [MapView], driven by the activity's lifecycle and attached to [controller]. The app shell
  * draws it once, behind every screen; screens never create a map of their own. MapLibre's logo and attribution
- * button are off; the screens draw the attribution themselves above their scrims.
+ * button are off; the screens draw the attribution themselves above their scrims ([MapSources.attribution]).
+ * The map follows the app's theme: dark Meridian by default, light when the phone is in light mode.
+ * Chinese, Japanese and Korean labels are drawn with the phone's own font (the bundled glyphs are Inter only).
  */
 @Composable
 fun MapLibreMapView(controller: MapLibreController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val dark = LocalMeridian.current.dark
+    SideEffect { controller.setDark(dark) }
     val mapView = remember {
         MapLibre.getInstance(context)
-        MapView(context).apply {
+        val options = MapLibreMapOptions.createFromAttributes(context).localIdeographFontFamily("sans-serif")
+        MapView(context, options).apply {
             onCreate(null)
-            getMapAsync(controller::attach)
+            getMapAsync { map -> controller.attach(this, map) }
         }
     }
     DisposableEffect(lifecycle, mapView) {
