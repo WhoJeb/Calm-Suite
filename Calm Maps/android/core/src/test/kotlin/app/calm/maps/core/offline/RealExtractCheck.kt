@@ -15,7 +15,7 @@ import kotlin.test.assertNotNull
  *
  * It writes a small extract (a few inner-Melbourne suburbs to zoom 15) into that folder, checks it reads back, and
  * prints size estimates. Protomaps asks people not to hammer its builds: run it once or twice, not in CI.
- * `CALM_REAL_ESTIMATES=1` also plans the preset cities (directories only, no tiles).
+ * `CALM_REAL_ESTIMATES=1` also plans [KnownAreas] (directories only, no tiles) for their listed sizes.
  */
 class RealExtractCheck {
     private val folder = System.getenv("CALM_REAL_EXTRACT")
@@ -60,20 +60,21 @@ class RealExtractCheck {
     }
 
     @Test
-    fun estimatesThePresetCities() {
+    fun estimatesTheKnownAreas() {
         assumeTrue(folder != null && System.getenv("CALM_REAL_ESTIMATES") != null)
-        val presets = mapOf(
-            "Melbourne" to Bbox(144.50, -38.20, 145.50, -37.50),
-            "Sydney" to Bbox(150.50, -34.20, 151.35, -33.55),
-            "Chongqing" to Bbox(106.25, 29.30, 106.85, 29.85),
-            "Dallas" to Bbox(-97.10, 32.60, -96.50, 33.10),
-            "Tennessee" to Bbox(-90.31, 34.98, -81.65, 36.68),
-        )
-        for ((name, area) in presets) {
-            val source = Counting(HttpRangeSource(build))
-            val plan = PmtilesExtract.plan(source, area, maxZoom = 15)
-            println("REAL estimate $name z0-15: ${plan.addressedTiles} tiles, ${plan.totalBytes / 1_000_000} MB, " +
-                "${plan.fetches.size} tile requests; planning read ${source.requests} requests / ${source.bytes / 1000} kB")
+        // One source for all of them, remembering what it read: neighbouring areas share directories.
+        val source = Counting(Remembering(HttpRangeSource(build)))
+        for (known in KnownAreas.AUSTRALIA) {
+            val plan = PmtilesExtract.plan(source, known.area, maxZoom = 15)
+            println("REAL estimate ${known.name} z0-15: ${plan.addressedTiles} tiles, ${(plan.totalBytes + 500_000) / 1_000_000} MB " +
+                "(listed ${known.estimateMb})")
         }
+        println("REAL planning read ${source.requests} requests / ${source.bytes / 1000} kB in all")
+    }
+
+    /** Keeps every range it has read, so a directory read twice is fetched once. */
+    private class Remembering(private val inner: RangeSource) : RangeSource {
+        private val seen = HashMap<Pair<Long, Long>, ByteArray>()
+        override fun read(offset: Long, length: Long): ByteArray = seen.getOrPut(offset to length) { inner.read(offset, length) }
     }
 }

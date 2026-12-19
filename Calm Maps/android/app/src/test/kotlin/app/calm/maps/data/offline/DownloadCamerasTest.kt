@@ -1,0 +1,69 @@
+package app.calm.maps.data.offline
+
+import app.calm.maps.core.geo.AuState
+import app.calm.maps.core.offline.Bbox
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DownloadCamerasTest {
+    private val adelaide = Bbox(138.45, -35.20, 138.80, -34.65)
+    private val victorHarbor = Bbox(138.55, -35.60, 138.70, -35.50)
+    private val hobart = Bbox(147.10, -43.05, 147.50, -42.70)
+    private val albury = Bbox(146.80, -36.20, 147.05, -35.98)
+    private val dallas = Bbox(-97.10, 32.60, -96.50, 33.10)
+
+    @Test
+    fun downloadingAdelaideTurnsOnSouthAustraliasCameras() {
+        val change = DownloadCameras.change(mapOf("adelaide" to adelaide), followed = emptyMap(), autoOn = emptySet(), homeState = AuState.VIC)
+        assertEquals(setOf(AuState.SA), change.enable)
+        assertEquals(mapOf("adelaide" to setOf(AuState.SA)), change.followed)
+    }
+
+    @Test
+    fun aDownloadAcrossTheMurrayTurnsOnBothStates() {
+        val change = DownloadCameras.change(mapOf("albury" to albury), emptyMap(), emptySet(), AuState.VIC)
+        assertEquals(setOf(AuState.NSW, AuState.VIC), change.enable)
+    }
+
+    @Test
+    fun tasmaniaAndPlacesAbroadTurnNothingOn() {
+        val change = DownloadCameras.change(mapOf("hobart" to hobart, "dallas" to dallas), emptyMap(), emptySet(), AuState.VIC)
+        assertEquals(emptySet<AuState>(), change.enable)
+    }
+
+    @Test
+    fun aCityAlreadyFollowedChangesNothing() {
+        val change = DownloadCameras.change(mapOf("adelaide" to adelaide), mapOf("adelaide" to setOf(AuState.SA)), setOf(AuState.SA), AuState.VIC)
+        assertEquals(emptySet<AuState>(), change.enable)
+        assertEquals(emptySet<AuState>(), change.disable)
+    }
+
+    @Test
+    fun deletingTheLastCityInAStateTurnsOffWhatADownloadTurnedOn() {
+        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = setOf(AuState.SA), homeState = AuState.VIC)
+        assertEquals(setOf(AuState.SA), change.disable)
+        assertEquals(emptyMap<String, Set<AuState>>(), change.followed)
+    }
+
+    @Test
+    fun anotherCityInTheStateKeepsItOn() {
+        val change = DownloadCameras.change(
+            mapOf("victor" to victorHarbor),
+            mapOf("adelaide" to setOf(AuState.SA), "victor" to setOf(AuState.SA)),
+            autoOn = setOf(AuState.SA), homeState = AuState.VIC,
+        )
+        assertEquals(emptySet<AuState>(), change.disable)
+    }
+
+    @Test
+    fun aStateTheUserTurnedOnByHandStaysOn() {
+        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = emptySet(), homeState = AuState.VIC)
+        assertEquals(emptySet<AuState>(), change.disable)
+    }
+
+    @Test
+    fun homesStateStaysOn() {
+        val change = DownloadCameras.change(emptyMap(), mapOf("albury" to setOf(AuState.NSW, AuState.VIC)), setOf(AuState.NSW, AuState.VIC), homeState = AuState.VIC)
+        assertEquals(setOf(AuState.NSW), change.disable)
+    }
+}

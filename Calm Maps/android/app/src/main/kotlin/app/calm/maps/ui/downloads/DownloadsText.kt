@@ -1,9 +1,13 @@
 package app.calm.maps.ui.downloads
 
+import app.calm.maps.core.geo.AuState
+import app.calm.maps.core.offline.Bbox
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddressStatus
 import app.calm.maps.data.index.HomeAddresses
+import app.calm.maps.data.offline.AreaStates
 import app.calm.maps.data.offline.CityPart
+import app.calm.maps.data.offline.DownloadCameras
 import app.calm.maps.data.offline.CityWithParts
 import app.calm.maps.data.offline.PartState
 import java.time.Instant
@@ -57,6 +61,22 @@ object DownloadsText {
         if (failed.isNotEmpty()) bits += "${join(failed)} failed"
         if (later.isNotEmpty()) bits += "${join(later)} later"
         return bits.joinToString(" · ").replaceFirstChar(Char::uppercase)
+    }
+
+    /**
+     * The camera lists that came with a download ([DownloadCameras]): "Cameras · SA", a state the user has turned off
+     * since, or a state with no list the phone can read. Null outside Australia.
+     */
+    fun cameras(area: Bbox, enabled: Set<AuState>): String? {
+        val states = AreaStates.of(area).sortedBy { it.ordinal }
+        if (states.isEmpty()) return null
+        val (readable, unreadable) = states.partition(DownloadCameras::readable)
+        val (on, off) = readable.partition { it in enabled }
+        return buildList {
+            if (on.isNotEmpty()) add("Cameras · " + on.joinToString(", ") { it.code })
+            if (off.isNotEmpty()) add(off.joinToString(", ") { it.code } + " cameras off in Driving data")
+            if (unreadable.isNotEmpty()) add("No camera list the phone can read for " + unreadable.joinToString(" or ") { it.fullName })
+        }.joinToString(" · ")
     }
 
     /** The home state's addresses row's second line: what it is, its progress, why it waits or failed, or its age. */

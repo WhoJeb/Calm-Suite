@@ -25,7 +25,7 @@ data class CityCandidate(val name: String, val detail: String, val center: LatLn
  * Finds a city, region or state by name for "Add a city", on the same Photon service as online search
  * ([PhotonCandidateSource]'s host and User-Agent, the same fair use). Unlike search it asks only for areas (cities,
  * counties, states, districts) and keeps Photon's `extent`, the place's bounding box. A place without one gets a
- * box of a size that suits its kind.
+ * box of a size that suits its kind. [at] names the town a point is in the same way, for "Suggested".
  */
 class CityLookup(
     private val get: suspend (url: String) -> String = ::httpGet,
@@ -41,9 +41,25 @@ class CityLookup(
         return parse(get(url))
     }
 
+    /** The town or city [point] is in or nearest (within [REVERSE_RADIUS_KM]), with its box; null if there's none. */
+    suspend fun at(point: LatLng): CityCandidate? {
+        val url = buildString {
+            append(PhotonCandidateSource.BASE_URL).append("/reverse?lat=").append(coord(point.lat)).append("&lon=").append(coord(point.lng))
+            append("&lang=en&limit=1&radius=").append(REVERSE_RADIUS_KM)
+            for (layer in REVERSE_LAYERS) append("&layer=").append(layer)
+        }
+        return parse(get(url)).firstOrNull()
+    }
+
     companion object {
         private const val LIMIT = 8
         private val LAYERS = listOf("city", "county", "state", "district", "locality")
+
+        /** A reverse lookup asks for towns and cities (Photon files towns and villages as `city`), then counties. */
+        private val REVERSE_LAYERS = listOf("city", "county")
+        const val REVERSE_RADIUS_KM = 30
+
+        private fun coord(v: Double) = String.format(java.util.Locale.ROOT, "%.4f", v)
         private const val TIMEOUT_MS = 8_000
 
         /** Box sizes (metres each way) for places Photon gives no extent for. */
@@ -102,18 +118,4 @@ class CityLookup(
             }
         }
     }
-}
-
-/** The user's own list of places to keep (spec Q2), with areas worked out from the real Protomaps build sizes. */
-object CityPresets {
-    data class Preset(val name: String, val detail: String, val area: Bbox, val estimateMb: Int)
-
-    /** Sizes to zoom 15, planned against the 20260811 build on 2026-12-19 (`RealExtractCheck`). */
-    val ALL = listOf(
-        Preset("Melbourne", "Metro area, Victoria", Bbox(144.50, -38.20, 145.50, -37.50), estimateMb = 98),
-        Preset("Sydney", "Metro area, New South Wales", Bbox(150.50, -34.20, 151.35, -33.55), estimateMb = 61),
-        Preset("Chongqing", "Central city, China", Bbox(106.25, 29.30, 106.85, 29.85), estimateMb = 19),
-        Preset("Dallas", "City and inner suburbs, Texas", Bbox(-97.10, 32.60, -96.50, 33.10), estimateMb = 75),
-        Preset("Tennessee", "Whole state, USA", Bbox(-90.31, 34.98, -81.65, 36.68), estimateMb = 367),
-    )
 }

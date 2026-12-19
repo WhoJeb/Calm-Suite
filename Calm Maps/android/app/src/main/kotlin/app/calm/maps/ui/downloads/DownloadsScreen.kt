@@ -1,6 +1,8 @@
 package app.calm.maps.ui.downloads
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,7 +55,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.calm.maps.core.geo.AuState
 import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.offline.AreaSuggestions
+import app.calm.maps.core.offline.DownloadedArea
+import app.calm.maps.core.offline.PlaceAnchor
 import app.calm.maps.core.offline.Bbox
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddressStatus
@@ -64,10 +70,14 @@ import app.calm.maps.data.offline.CityDownloads
 import app.calm.maps.data.offline.CityLookup
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityPartEntity
-import app.calm.maps.data.offline.CityPresets
 import app.calm.maps.data.offline.CityWithParts
 import app.calm.maps.data.offline.DownloadEstimate
 import app.calm.maps.data.offline.PartState
+import app.calm.maps.data.offline.SuggestedPlace
+import app.calm.maps.data.offline.SuggestedPlaces
+import app.calm.maps.data.driving.DrivingData
+import app.calm.maps.data.location.PlatformLocationSource
+import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.components.CalmBottomSheet
 import app.calm.maps.ui.components.Chip
@@ -106,8 +116,9 @@ data class PendingDownload(val name: String, val detail: String, val area: Bbox,
 }
 
 /**
- * Offline maps: the city downloads on the phone (size, last updated, Update, Delete) and adding one (search a
- * place, take what's on screen, or one of the user's own list), with the size shown before anything downloads
+ * Offline maps: the city downloads on the phone (size, last updated, Update, Delete, the camera lists that came with
+ * them) and adding one (search a place, take what's on screen, or a suggestion from where the phone is and the places
+ * the user goes), with the size shown before anything downloads
  * (spec "Download screen", ADR 0005 decision 8). Not in the mockups; built from their parts in the layers sheet's
  * shape (mockup 07): the sheet, `.lrow` rows with tiles, chips, the toggle and the peach button.
  * Reached from Layers ("Offline maps"), Home's profile button and Home's addresses tip.
@@ -137,6 +148,52 @@ fun DownloadsScreen(navigator: Navigator) {
     val addresses by homeAddresses.status.collectAsState()
     var showCredits by remember { mutableStateOf(false) }
     BackHandler(enabled = showCredits) { showCredits = false }
+    // Camera lists follow downloads; the city rows say which states came with each.
+    val driving = remember { DrivingData.get(context) }
+    val cameraStates by driving.settings.enabledStates.collectAsState()
+
+    // Suggested: the area the phone is in, then the areas of Home, Work, saved and recent places (AreaSuggestions).
+    val container = LocalAppContainer.current
+    val location = container.location
+    val home by container.savedPlaces.home.collectAsState(initial = null)
+    val work by container.savedPlaces.work.collectAsState(initial = null)
+    val savedPlaces by container.savedPlaces.places.collectAsState(initial = emptyList())
+    val recents by container.savedPlaces.recents.collectAsState(initial = emptyList())
+    var locationAllowed by remember { mutableStateOf(location.hasPermission()) }
+    var here by remember { mutableStateOf<LatLng?>(null) }
+    var hereLooked by remember { mutableStateOf(false) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        locationAllowed = location.hasPermission()
+    }
+    LaunchedEffect(locationAllowed) {
+        if (locationAllowed) here = (location.lastKnown(SUGGEST_FIX_AGE_MILLIS) ?: location.current())?.position
+        hereLooked = true
+    }
+    var suggestions by remember { mutableStateOf<List<SuggestedPlace>>(emptyList()) }
+    var noAnchors by remember { mutableStateOf(false) }
+    val named = remember { mutableMapOf<LatLng, CityCandidate>() }
+    val downloadedAreas = cities.map { DownloadedArea(it.city.name, it.city.area) }
+    LaunchedEffect(here, home, work, savedPlaces, recents, downloadedAreas) {
+        val anchors = buildList {
+            here?.let { add(PlaceAnchor(it, PlaceAnchor.Kind.HERE)) }
+            home?.let { add(PlaceAnchor(it.point, PlaceAnchor.Kind.HOME)) }
+            work?.let { add(PlaceAnchor(it.point, PlaceAnchor.Kind.WORK)) }
+            savedPlaces.forEach { add(PlaceAnchor(it.point, PlaceAnchor.Kind.SAVED)) }
+            recents.take(SUGGEST_RECENTS).forEach { add(PlaceAnchor(it.point, PlaceAnchor.Kind.RECENT)) }
+        }
+        noAnchors = anchors.isEmpty()
+        val picked = AreaSuggestions.suggest(anchors, downloadedAreas)
+        suggestions = SuggestedPlaces.known(picked) // at once; places outside the list need a name from Photon
+        suggestions = SuggestedPlaces.resolve(picked, downloadedAreas) { point ->
+            named[point] ?: lookup.at(point)?.also { named[point] = it }
+        }
+    }
+    val suggestionsNote = when {
+        !noAnchors -> null
+        !locationAllowed -> "Allow location to see suggestions"
+        hereLooked -> "Suggestions show once the phone knows where you are"
+        else -> null
+    }
 
     // A file built by the debug trigger, or one that went missing; then whether a newer G-NAF release is out.
     LaunchedEffect(Unit) {
@@ -196,6 +253,9 @@ fun DownloadsScreen(navigator: Navigator) {
                 results = results,
                 searchNote = searchNote,
                 pending = pending,
+                suggestions = suggestions,
+                suggestionsNote = suggestionsNote,
+                cameraStates = cameraStates,
                 visibleHeight = visible,
                 onClose = { navigator.back() },
                 onQuery = { query = it },
@@ -203,7 +263,8 @@ fun DownloadsScreen(navigator: Navigator) {
                     pending = PendingDownload(c.name, c.detail, c.area, CityDownloads.KIND_LISTED)
                     query = ""
                 },
-                onPreset = { p -> pending = PendingDownload(p.name, p.detail, p.area, CityDownloads.KIND_LISTED) },
+                onSuggestion = { p -> pending = PendingDownload(p.name, p.detail, p.area, CityDownloads.KIND_LISTED) },
+                onSuggestionsNote = if (!locationAllowed) ({ askLocation.launch(PlatformLocationSource.PERMISSIONS) }) else null,
                 onOnScreen = {
                     val area = map.visibleArea()
                     pending = if (area != null) PendingDownload("Map area", "What's on screen now", area, CityDownloads.KIND_DRAWN)
@@ -242,11 +303,15 @@ fun DownloadsSheetContent(
     results: List<CityCandidate>,
     searchNote: String?,
     pending: PendingDownload?,
+    suggestions: List<SuggestedPlace>,
+    suggestionsNote: String?,
+    cameraStates: Set<AuState>,
     visibleHeight: Dp,
     onClose: () -> Unit,
     onQuery: (String) -> Unit,
     onPick: (CityCandidate) -> Unit,
-    onPreset: (CityPresets.Preset) -> Unit,
+    onSuggestion: (SuggestedPlace) -> Unit,
+    onSuggestionsNote: (() -> Unit)?,
     onOnScreen: () -> Unit,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
@@ -297,46 +362,56 @@ fun DownloadsSheetContent(
 
             if (cities.isNotEmpty()) {
                 SectionLabel("On this phone", top = 14.dp)
-                for (city in cities) CityRow(city, mobileData, today, zone, onUpdate, onDelete, onShow)
+                for (city in cities) CityRow(city, cameraStates, mobileData, today, zone, onUpdate, onDelete, onShow)
             }
 
             SectionLabel("Add a city", top = 14.dp)
-            SearchField(query, onQuery)
-            for (r in results) {
-                Row(
-                    Modifier.fillMaxWidth().clickable { onPick(r) }.padding(horizontal = 22.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Tile(CalmIcons.Pin, fill = c.surface2, tint = c.ink2)
-                    Column(Modifier.weight(1f)) {
-                        Text(r.name, style = rowTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (r.detail.isNotEmpty()) Text(r.detail, style = rowSub.copy(color = c.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The search has a box of its own, with its results inside it, so it doesn't run into the rows below.
+            Card(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), padding = 6.dp) {
+                SearchField(query, onQuery)
+                for (r in results) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onPick(r) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Tile(CalmIcons.Pin, fill = c.surface, tint = c.ink2)
+                        Column(Modifier.weight(1f)) {
+                            Text(r.name, style = rowTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (r.detail.isNotEmpty()) Text(r.detail, style = rowSub.copy(color = c.ink2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(CalmIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(20.dp))
                     }
+                }
+                if (searchNote != null) {
+                    Text(searchNote, style = rowSub.copy(color = c.ink2), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+            }
+            Card(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).clip(CARD_SHAPE).clickable(onClick = onOnScreen)) {
+                DownloadRow(
+                    icon = DownloadsIcons.Frame, tileFill = c.accent.copy(alpha = 0.16f), tileTint = c.accentIcon,
+                    title = "Download what's on screen", subtitle = "The map area you can see now",
+                    horizontalPadding = 14.dp,
+                ) {
                     Icon(CalmIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(20.dp))
                 }
             }
-            if (searchNote != null) {
-                Text(searchNote, style = rowSub.copy(color = c.ink2), modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp))
-            }
-            DownloadRow(
-                icon = DownloadsIcons.Frame, tileFill = c.accent.copy(alpha = 0.16f), tileTint = c.accentIcon,
-                title = "Download what's on screen", subtitle = "The map area you can see now",
-                modifier = Modifier.clickable(onClick = onOnScreen),
-            ) {
-                Icon(CalmIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(20.dp))
-            }
 
-            val have = cities.map { it.city.name }.toSet()
-            val presets = CityPresets.ALL.filter { it.name !in have }
-            if (presets.isNotEmpty()) {
-                SectionLabel("Your places", top = 12.dp)
+            if (suggestions.isNotEmpty() || suggestionsNote != null) SectionLabel("Suggested", top = 16.dp)
+            if (suggestions.isNotEmpty()) {
                 Row(
                     Modifier.padding(top = 8.dp).fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 22.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    for (p in presets) Chip("${p.name} · ${p.estimateMb} MB", style = ChipStyle.SOFT, onClick = { onPreset(p) })
+                    for (p in suggestions) Chip(p.chip, style = ChipStyle.SOFT, onClick = { onSuggestion(p) })
                 }
+            } else if (suggestionsNote != null) {
+                Text(
+                    suggestionsNote,
+                    style = rowSub.copy(color = if (onSuggestionsNote != null) c.accentIcon else c.ink2, fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp)
+                        .then(if (onSuggestionsNote != null) Modifier.clickable(onClick = onSuggestionsNote) else Modifier),
+                )
             }
 
             SectionLabel("Downloading", top = 14.dp)
@@ -515,6 +590,7 @@ private fun PendingCard(p: PendingDownload, freeBytes: Long, onConfirm: () -> Un
 @Composable
 private fun CityRow(
     city: CityWithParts,
+    cameraStates: Set<AuState>,
     mobileData: Boolean,
     today: LocalDate,
     zone: ZoneId,
@@ -553,6 +629,9 @@ private fun CityRow(
         }
         DownloadsText.progress(city)?.let { fraction -> ProgressBar(fraction, Modifier.padding(start = 56.dp, top = 8.dp)) }
         Text(DownloadsText.parts(city), style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(start = 56.dp, top = 4.dp))
+        DownloadsText.cameras(city.city.area, cameraStates)?.let {
+            Text(it, style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(start = 56.dp, top = 2.dp))
+        }
         if (confirmDelete) {
             Row(
                 Modifier.padding(start = 56.dp, top = 8.dp),
@@ -577,14 +656,14 @@ private fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** The mockups' search bar shape, inside the sheet: surface2, a peach search icon, Inter placeholder. */
+/** The mockups' search bar shape, set into its card: a peach search icon, Inter placeholder. */
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit) {
     val c = M.colors
     val shape = RoundedCornerShape(24.dp)
     Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).fillMaxWidth().height(48.dp)
-            .background(c.surface2, shape).border(1.dp, c.hairline, shape).padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().height(48.dp)
+            .background(c.surface, shape).border(1.dp, c.hairline, shape).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -607,6 +686,15 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
     }
 }
 
+/** A Meridian card in the sheet: surface2, a hairline edge, 22 dp corners (as the pending download's card). */
+@Composable
+private fun Card(modifier: Modifier = Modifier, padding: Dp = 0.dp, content: @Composable () -> Unit) {
+    val c = M.colors
+    Column(modifier.fillMaxWidth().background(c.surface2, CARD_SHAPE).border(1.dp, c.hairline, CARD_SHAPE).padding(padding)) {
+        content()
+    }
+}
+
 /** `.lrow` from the layers sheet: tile, title and muted line, something at the end. */
 @Composable
 private fun DownloadRow(
@@ -616,11 +704,12 @@ private fun DownloadRow(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 22.dp,
     end: @Composable () -> Unit,
 ) {
     val c = M.colors
     Row(
-        modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 7.dp),
+        modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -655,6 +744,13 @@ private val rowSub = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.
 /** The layers sheet's height (mockup 07): the two Map sheets open at the same place. */
 private const val HALF_FRACTION = (892f - 236f) / 892f
 private val HANDLE_HEIGHT = 15.dp
+private val CARD_SHAPE = RoundedCornerShape(22.dp)
+
+/** A last fix this recent is good enough to say which city the phone is in. */
+private const val SUGGEST_FIX_AGE_MILLIS = 6 * 60 * 60_000L
+
+/** How many recent places count towards suggestions. */
+private const val SUGGEST_RECENTS = 20
 private val FADE_HEIGHT = 70.dp
 
 // --- Previews ---------------------------------------------------------------------------------------------------
@@ -690,7 +786,12 @@ private fun DownloadsPreview(c: MeridianColors) {
                         "Chongqing", "Central city, China", Bbox(106.25, 29.30, 106.85, 29.85), CityDownloads.KIND_LISTED,
                         PendingDownload.Estimate.Ready(DownloadEstimate(Bbox(106.25, 29.30, 106.85, 29.85), 19_000_000, 4381, 41_200_000_000)),
                     ),
-                    visibleHeight = 846.dp, onClose = {}, onQuery = {}, onPick = {}, onPreset = {}, onOnScreen = {}, onConfirm = {},
+                    suggestions = listOf(
+                        SuggestedPlace("Adelaide", "Metro area, South Australia", Bbox(138.45, -35.20, 138.80, -34.65), 24),
+                        SuggestedPlace("Geelong", "City and Bellarine, Victoria", Bbox(144.20, -38.35, 144.70, -38.00), 15),
+                    ),
+                    suggestionsNote = null, cameraStates = setOf(AuState.VIC),
+                    visibleHeight = 846.dp, onClose = {}, onQuery = {}, onPick = {}, onSuggestion = {}, onSuggestionsNote = null, onOnScreen = {}, onConfirm = {},
                     onCancel = {}, onUpdate = {}, onDelete = {}, onShow = {}, onMobileData = {},
                     onGetAddresses = {}, onDeleteAddresses = {}, onCredits = {},
                 )

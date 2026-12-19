@@ -1,0 +1,34 @@
+package app.calm.maps.data.driving
+
+import app.calm.maps.core.geo.AuState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DrivingSettingsTest {
+    @Test
+    fun aDownloadTurnsAStateOnAndOffAgain() {
+        val settings = InMemoryDrivingSettings(setOf(AuState.VIC))
+        settings.enableForDownload(AuState.SA)
+        assertEquals(setOf(AuState.VIC, AuState.SA), settings.enabledStates.value)
+        settings.disableForDownload(AuState.SA)
+        assertEquals(setOf(AuState.VIC), settings.enabledStates.value)
+    }
+
+    @Test
+    fun aStateThatWasOnAlreadyIsNotTheDownloadsToTurnOff() {
+        val settings = InMemoryDrivingSettings(setOf(AuState.VIC))
+        settings.enableForDownload(AuState.VIC)
+        settings.disableForDownload(AuState.VIC)
+        assertEquals(setOf(AuState.VIC), settings.enabledStates.value)
+    }
+
+    @Test
+    fun switchingAStateByHandMakesItTheUsers() {
+        val settings = InMemoryDrivingSettings(setOf(AuState.VIC))
+        settings.enableForDownload(AuState.SA)
+        settings.setStateEnabled(AuState.SA, false)
+        settings.setStateEnabled(AuState.SA, true)
+        settings.disableForDownload(AuState.SA)
+        assertEquals(setOf(AuState.VIC, AuState.SA), settings.enabledStates.value)
+    }
+}

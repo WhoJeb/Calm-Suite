@@ -1,5 +1,6 @@
 package app.calm.maps.data.offline
 
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.offline.Bbox
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -48,6 +49,31 @@ class CityLookupTest {
         assertEquals("Melbourne", found.first().name)
         assertTrue(asked.startsWith("https://photon.komoot.io/api?q=melbourne"))
         assertTrue("layer=city" in asked && "layer=state" in asked && "layer=house" !in asked)
+    }
+
+    @Test
+    fun theTownAPointIsInIsAskedOfPhotonsReverseLookup() {
+        // Trimmed from Photon's answer for a point near Kyabram, Victoria.
+        val reverse = """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","geometry":{"type":"Point","coordinates":[145.0480905,-36.3131874]},
+               "properties":{"osm_value":"town","type":"city","name":"Kyabram","state":"Victoria","country":"Australia",
+                 "extent":[144.931889,-36.269357,145.132005,-36.384367]}}
+            ]}
+        """.trimIndent()
+        var asked = ""
+        val lookup = CityLookup(get = { url -> asked = url; reverse })
+        val found = runTestResult { lookup.at(LatLng(-36.3, 145.0)) }
+        assertEquals("Kyabram", found?.name)
+        assertEquals("Victoria, Australia", found?.detail)
+        assertTrue(asked.startsWith("https://photon.komoot.io/reverse?lat=-36.3"))
+        assertTrue("layer=city" in asked && "layer=county" in asked && "layer=house" !in asked)
+    }
+
+    @Test
+    fun aPointNearNoTownHasNoName() {
+        val lookup = CityLookup(get = { """{"type":"FeatureCollection","features":[]}""" })
+        assertEquals(null, runTestResult { lookup.at(LatLng(-25.0, 130.0)) })
     }
 
     private fun <T> runTestResult(block: suspend () -> T): T {
