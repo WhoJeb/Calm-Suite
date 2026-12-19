@@ -64,7 +64,9 @@ object RouteBuildPlan {
             put("motorway", week(RoadClass.MOTORWAY, AreaKind.OTHER))
             put("arterial", week(RoadClass.ARTERIAL, AreaKind.OTHER))
             put("local", week(RoadClass.LOCAL, AreaKind.OTHER))
-            put("cbd", week(RoadClass.LOCAL, AreaKind.CBD))
+            // One profile for every road in the box: the CBD main-road factor (the grid streets carry the traffic);
+            // `:core` slows CBD lanes a little less, which this single profile doesn't split out.
+            put("cbd", week(RoadClass.ARTERIAL, AreaKind.CBD))
         }
         putJsonArray("cbd") {
             for (b in cbd) add(JsonArray(listOf(b.west, b.south, b.east, b.north).map(::JsonPrimitive)))
