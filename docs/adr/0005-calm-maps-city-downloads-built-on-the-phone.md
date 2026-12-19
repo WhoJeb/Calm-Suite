@@ -135,3 +135,20 @@ Facts this rests on (checked 2026-12-19, see Sources):
 - [G-NAF on data.gov.au](https://www.data.gov.au/data/dataset/geocoded-national-address-file-g-naf), [Geoscape G-NAF](https://geoscape.com.au/?p=4593)
 - [Overture getting data](https://docs.overturemaps.org/getting-data/), [Overture addresses](https://docs.overturemaps.org/guides/addresses/)
 - [BRouter](https://github.com/abrensch/brouter), [c:geo issue on BRouter car routes](https://www.github.com/cgeo/cgeo/issues/15620)
+
+## Amendment 2026-12-19: the Melbourne experiment passed
+
+See `Calm Maps/spikes/melbourne-routing.md`.
+
+**The result:**
+- Valhalla 3.9.3, cross-compiled with the NDK, built Melbourne's route files on a Pixel 9a in 91 s, with 1.65 GB peak memory and 655 MB of temporary disk. The output, `routes.tar`, is 194.6 MB.
+- All 9 test routes matched a Mac build of the same files.
+- The time-of-week speeds step took 176 s.
+- Timed turn bans are honoured offline. For example, the right turn from Flinders St into Kings Way is banned on weekdays 06:00–10:00 and 15:00–19:00.
+
+**What changes:**
+- Route files are built on the phone. The GitHub Actions fallback is not needed, so Q11 is closed.
+- The map part is extracted in pure Kotlin (`:core` `offline/`), not with go-pmtiles.
+- The map file name is versioned (`map.v<N>.pmtiles`), because MapLibre caches PMTiles directories by URL.
+- The builder and the router must come from one pinned Valhalla version.
+- The route build runs in a separate process, and needs charging and Wi-Fi.

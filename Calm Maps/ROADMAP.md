@@ -92,7 +92,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - Map, search index, places and route files, built on the phone.
   - Victoria's official address list (G-NAF) on the phone for exact address search.
   - A downloads screen with sizes and updates.
-- **The Melbourne test:**
+- **The Melbourne test (PASSED 2026-12-19: 91 s on the Pixel; in-app offline routing now being built):**
   - Building route files on the Pixel. It decides whether routing works offline; the fallback is a free GitHub build.
   - Checks for time-limited turn bans (e.g. no right turn off Flinders St by day).
 - **Mobile camera sites:** matching the street-and-suburb sites to actual roads, so they draw on the map. Needs city downloads.
