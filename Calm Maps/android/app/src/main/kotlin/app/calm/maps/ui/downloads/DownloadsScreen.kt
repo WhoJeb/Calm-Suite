@@ -423,7 +423,7 @@ fun DownloadsSheetContent(
                 Toggle(on = mobileData, onChange = onMobileData)
             }
             Text(
-                "A downloaded city's map and search work with no signal; directions come in a later update. Maps come " +
+                "A downloaded city's map, search and directions work with no signal (its route files build on Wi-Fi while charging). Maps come " +
                     "from Protomaps (© OpenStreetMap contributors) and are cut on this phone.",
                 style = rowSub.copy(color = c.ink2),
                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp),
