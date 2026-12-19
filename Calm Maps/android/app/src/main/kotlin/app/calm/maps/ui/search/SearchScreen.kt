@@ -1,44 +1,368 @@
 package app.calm.maps.ui.search
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.calm.maps.core.place.Place
+import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.CalmBottomSheet
+import app.calm.maps.ui.components.Chip
+import app.calm.maps.ui.components.ChipStyle
+import app.calm.maps.ui.components.SheetDefaults
 import app.calm.maps.ui.components.SheetHeight
+import app.calm.maps.ui.components.SheetState
 import app.calm.maps.ui.components.rememberSheetState
 import app.calm.maps.ui.map.LocalMapController
+import app.calm.maps.ui.map.MapEvent
 import app.calm.maps.ui.map.MapInsets
+import app.calm.maps.ui.map.MapPin
+import app.calm.maps.ui.map.PinGroups
+import app.calm.maps.data.search.FakeCandidateSource
+import app.calm.maps.data.search.LocalCandidateSource
+import app.calm.maps.data.search.PlaceSearch
+import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
 
 /**
  * Mockup screen 02 ("02 · Search"): a full sheet of results with the search box right above the keyboard.
  *
- * TODO(mockup 02): the editable search box (focused, keyboard up) seeded with [Screen.Search.query]; results from
- * `:core`'s `Search.rank` drawn as `ResultLineFormatter` result lines (two lines for an address, three for a place);
- * the ↖ arrow that copies a result into the box; tapping a result opens [Screen.PlaceCard] and pins it
- * ([app.calm.maps.ui.map.PinGroups.SEARCH]); links and pasted coordinates go through `LinkParser.parse` first.
+ * Every keystroke runs `LinkParser` then `:core`'s `Search` (parse and rank) over the [LocalCandidateSource]; rows
+ * are drawn from `ResultLineFormatter`. Tapping a row opens its place card; ↖ copies it into the box; "Show all N
+ * results on the map" pins them all ([PinGroups.SEARCH]) and drops the sheet to half height.
+ *
+ * Distances are from the map centre until the app knows where the user is (TODO(location)). An empty box should
+ * list Home, Work and recents (TODO(storage)).
  */
 @Composable
 fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     val map = LocalMapController.current
+    val container = LocalAppContainer.current
+    val source = LocalCandidateSource.current
+    val scope = rememberCoroutineScope()
+    val model = remember {
+        val initial = state.query.ifEmpty { (source as? FakeCandidateSource)?.takeDemoQuery().orEmpty() }
+        SearchModel(
+            engine = PlaceSearch(container.search, source),
+            scope = scope,
+            initialText = initial,
+            origin = map.camera.value.target,
+            fromMapCentre = true,
+            now = { container.clock.instant() },
+        )
+    }
     val sheet = rememberSheetState(SheetHeight.FULL, setOf(SheetHeight.HALF, SheetHeight.FULL))
-    DisposableEffect(Unit) { onDispose { map.setInsets(MapInsets.NONE) } }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val peach = M.colors.accent
+    var pinned by remember { mutableStateOf<List<Place>>(emptyList()) }
 
-    CalmBottomSheet(sheet, onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) }) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    fun open(place: Place) {
+        // Back from the place card should find the same text in the box.
+        navigator.replace(Screen.Search(model.field.text))
+        navigator.open(Screen.PlaceCard(place))
+    }
+
+    LaunchedEffect(Unit) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
+    LaunchedEffect(sheet) { snapshotFlow { sheet.target }.collect { if (it != SheetHeight.FULL) focusManager.clearFocus() } }
+    LaunchedEffect(map) {
+        map.events.collect { e ->
+            if (e is MapEvent.PinTap && e.group == PinGroups.SEARCH) e.pinId.toIntOrNull()?.let(pinned::getOrNull)?.let(::open)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { map.setInsets(MapInsets.NONE); map.setPins(PinGroups.SEARCH, emptyList()) } }
+
+    SearchSheet(
+        ui = model.ui,
+        field = model.field,
+        onFieldChange = { model.field = it },
+        onFilter = { model.filter = it },
+        onOpen = { open(it.place) },
+        onFill = { model.fill(it); focus.requestFocus() },
+        onShowAll = {
+            pinned = model.ui.rows.map { it.place }
+            map.setPins(PinGroups.SEARCH, pinned.mapIndexed { i, p -> MapPin(i.toString(), p.point, peach) })
+            sheet.target = SheetHeight.HALF
+            map.fitBounds(pinned.map { it.point })
+        },
+        onBack = { navigator.back() },
+        onClear = { if (model.field.text.isEmpty()) navigator.back() else { model.clear(); focus.requestFocus() } },
+        onDropPin = { navigator.replace(Screen.DroppedPin(model.origin)) },
+        onSearchKey = { keyboard?.hide() },
+        sheet = sheet,
+        focusRequester = focus,
+        onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) },
+    )
+}
+
+/** Rows the list shows at most before "Show all N results on the map" (ADR 0006 decision 5: "about 8"). */
+private const val MAX_ROWS = 8
+
+/**
+ * The search sheet itself, stateless so previews can draw it. [keyboardPadding] keeps the box above the keyboard
+ * (previews pass the mockup's 262dp keyboard instead).
+ */
+@Composable
+internal fun SearchSheet(
+    ui: SearchUi,
+    field: TextFieldValue,
+    onFieldChange: (TextFieldValue) -> Unit,
+    onFilter: (SearchFilter) -> Unit,
+    onOpen: (SearchRow) -> Unit,
+    onFill: (SearchRow) -> Unit,
+    onShowAll: () -> Unit,
+    onBack: () -> Unit,
+    onClear: () -> Unit,
+    onDropPin: () -> Unit,
+    sheet: SheetState,
+    modifier: Modifier = Modifier,
+    onSearchKey: () -> Unit = {},
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    keyboardPadding: Modifier = Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+    onVisibleHeight: (Dp) -> Unit = {},
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val full = maxHeight - SheetDefaults.FullTopGap
+        // How much of the full-height sheet is below the screen; the box stays at the visible bottom.
+        var hiddenBelow by remember { mutableStateOf(0.dp) }
+        CalmBottomSheet(sheet, onVisibleHeight = { hiddenBelow = (full - it).coerceAtLeast(0.dp); onVisibleHeight(it) }) {
+            Column(Modifier.fillMaxSize().padding(bottom = hiddenBelow).then(keyboardPadding)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (f in SearchFilter.entries) {
+                        Chip(f.label, style = if (f == ui.filter) ChipStyle.ON else ChipStyle.OUTLINED, onClick = { onFilter(f) })
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    when {
+                        ui.groups.isNotEmpty() -> ResultList(ui, onOpen, onFill, onShowAll)
+                        ui.needsSignal -> Notice("This short link needs signal to open.")
+                        ui.noMatch -> Notice("No match for \u2018${ui.text}\u2019", linkIcon = ScreenIcons.Pin, link = "Drop a pin instead", onLink = onDropPin)
+                    }
+                }
+                SearchBox(
+                    field, onFieldChange, onBack, onClear, onSearchKey, focusRequester,
+                    // Typing again from the half sheet brings the list back up above the keyboard.
+                    onFocused = { if (sheet.target != SheetHeight.FULL) sheet.target = SheetHeight.FULL },
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The grouped rows that fit, then the "Show all" link (mockup 02). */
+@Composable
+private fun ResultList(ui: SearchUi, onOpen: (SearchRow) -> Unit, onFill: (SearchRow) -> Unit, onShowAll: () -> Unit) {
+    var budget = MAX_ROWS
+    val items = buildList {
+        for ((i, g) in ui.groups.withIndex()) {
+            if (budget == 0) break
+            add(ListItem.Header(g, first = i == 0))
+            g.rows.take(budget).forEach { add(ListItem.Result(it)) }
+            budget -= minOf(budget, g.rows.size)
+        }
+    }
+    FittingList(
+        items = items,
+        totalRows = ui.total,
+        item = { item ->
+            when (item) {
+                is ListItem.Header -> GroupHeader(item.group, item.first, ui.fromMapCentre)
+                is ListItem.Result -> ResultRow(item.row, onOpen = { onOpen(item.row) }, onFill = { onFill(item.row) })
+            }
+        },
+        footer = { ShowAllLink(ui.total, onShowAll) },
+    )
+}
+
+private sealed interface ListItem {
+    data class Header(val group: RowGroup, val first: Boolean) : ListItem
+    data class Result(val row: SearchRow) : ListItem
+}
+
+/**
+ * Places [items] top down while they fit above the [footer], then the footer straight after them: the list never
+ * scrolls, as in mockup 02, and "Show all" takes the rest to the map. A header with no row under it is dropped. When
+ * rows are left out, the last one shown is dimmed to 75% (the mockup's fading Balmain row).
+ */
+@Composable
+private fun FittingList(
+    items: List<ListItem>,
+    totalRows: Int,
+    item: @Composable (ListItem) -> Unit,
+    footer: @Composable () -> Unit,
+) {
+    Layout(content = { items.forEach { Box { item(it) } }; footer() }) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val loose = Constraints(minWidth = width, maxWidth = width)
+        val footerPlaceable = measurables.last().measure(loose)
+        val room = constraints.maxHeight - footerPlaceable.height
+        val placed = mutableListOf<Pair<ListItem, androidx.compose.ui.layout.Placeable>>()
+        var used = 0
+        for ((i, m) in measurables.dropLast(1).withIndex()) {
+            val p = m.measure(loose)
+            if (used + p.height > room) break
+            placed += items[i] to p
+            used += p.height
+        }
+        while (placed.isNotEmpty() && placed.last().first is ListItem.Header) used -= placed.removeAt(placed.lastIndex).second.height
+        val shown = placed.count { it.first is ListItem.Result }
+        val dimLast = shown < totalRows
+        layout(width, (used + footerPlaceable.height).coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            var y = 0
+            placed.forEachIndexed { i, (kind, p) ->
+                if (dimLast && i == placed.lastIndex && kind is ListItem.Result) p.placeWithLayer(0, y) { alpha = 0.75f } else p.place(0, y)
+                y += p.height
+            }
+            if (shown > 0) footerPlaceable.place(0, y)
+        }
+    }
+}
+
+/** `.label` group header ("PLACE", "ADDRESSES"), with mockup 02's "closest first" note on the right. */
+@Composable
+private fun GroupHeader(group: RowGroup, first: Boolean, fromMapCentre: Boolean) {
+    val label = M.type.eyebrow.copy(letterSpacing = 0.14.em)
+    val note = listOfNotNull(
+        "closest first".takeIf { group.closestFirst },
+        "from map centre".takeIf { first && fromMapCentre },
+    ).joinToString(" · ")
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (first) 10.dp else 8.dp, bottom = 4.dp)) {
+        Text(group.title.uppercase(), style = label, modifier = Modifier.weight(1f))
+        if (note.isNotEmpty()) Text(note, style = label.copy(letterSpacing = 0.06.em, fontWeight = FontWeight.SemiBold))
+    }
+}
+
+/** "Show all 14 results on the map": peach, 14sp bold, the map icon. */
+@Composable
+private fun ShowAllLink(total: Int, onClick: () -> Unit) {
+    PeachLink(if (total == 1) "Show it on the map" else "Show all $total results on the map", ScreenIcons.Map, onClick)
+}
+
+@Composable
+private fun PeachLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val c = M.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 20.dp, top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = c.accent, modifier = Modifier.size(18.dp))
+        Text(text, style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 17.sp, color = c.accent))
+    }
+}
+
+/** No rows: what happened, and a way on (ADR 0006 decision 7). */
+@Composable
+private fun Notice(text: String, linkIcon: androidx.compose.ui.graphics.vector.ImageVector? = null, link: String? = null, onLink: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Text(text, style = resultTitleStyle(), modifier = Modifier.padding(horizontal = 20.dp, vertical = 11.dp))
+        if (link != null && linkIcon != null) PeachLink(link, linkIcon, onLink)
+    }
+}
+
+/**
+ * The focused search box at the bottom of the sheet: mockup 02's `.searchbar` on the ground colour with a peach
+ * edge and no shadow, back arrow, the typed text with a peach caret, and a clear button.
+ */
+@Composable
+private fun SearchBox(
+    field: TextFieldValue,
+    onFieldChange: (TextFieldValue) -> Unit,
+    onBack: () -> Unit,
+    onClear: () -> Unit,
+    onSearchKey: () -> Unit,
+    focusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = M.colors
+    val shape = RoundedCornerShape(29.dp)
+    Row(
+        modifier.fillMaxWidth().height(58.dp).background(c.background, shape).border(1.dp, c.accent, shape)
+            .padding(start = 20.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(ScreenIcons.Back, "Back", tint = c.ink2, modifier = Modifier.size(22.dp).clip(CircleShape).clickable(onClick = onBack))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            BasicTextField(
+                value = field,
+                onValueChange = onFieldChange,
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 21.sp, color = c.ink),
+                cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+                keyboardActions = KeyboardActions(onSearch = { onSearchKey() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { if (it.isFocused) onFocused() },
+            )
+            if (field.text.isEmpty()) Text("Search places or addresses", style = M.type.search, maxLines = 1)
+        }
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClear),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(if (state.query.isEmpty()) "Search places or addresses" else state.query, style = M.type.body)
-            Text("TODO: mockup screen 02", style = M.type.fine)
+            Icon(ScreenIcons.Close, "Clear", tint = c.ink2, modifier = Modifier.size(22.dp))
         }
     }
 }

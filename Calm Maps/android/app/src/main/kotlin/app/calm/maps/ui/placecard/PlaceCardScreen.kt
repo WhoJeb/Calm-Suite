@@ -1,40 +1,84 @@
 package app.calm.maps.ui.placecard
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.calm.maps.core.links.ShareLink
+import app.calm.maps.core.place.Place
+import app.calm.maps.core.search.Emphasis
+import app.calm.maps.core.search.Segment
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.CalmBottomSheet
+import app.calm.maps.ui.components.Hairline
 import app.calm.maps.ui.components.PrimaryButton
 import app.calm.maps.ui.components.SheetHeight
+import app.calm.maps.ui.components.SheetState
+import app.calm.maps.ui.components.TopScrim
 import app.calm.maps.ui.components.rememberSheetState
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
 import app.calm.maps.ui.map.MapPin
 import app.calm.maps.ui.map.PinGroups
+import app.calm.maps.ui.search.ScreenIcons
+import app.calm.maps.ui.search.belowStatusBar
+import app.calm.maps.ui.theme.CalmIcons
+import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
+import app.calm.maps.ui.theme.MeridianColors
 
 /**
- * Mockup screen 03 ("03 · Place card"): a half-height sheet for one place.
+ * Mockup screen 03 ("03 · Place card"): a half-height sheet for one place, with the pin in view above it.
  *
- * TODO(mockup 03): full address and open-now line in teal (`ResultLineFormatter`, `OpeningHours`); the drive time
- * on the Directions button (typical time, no live traffic); Save, Share (`ShareLink`), Call and Web outlined
- * buttons; "Suggest a fix".
+ * Directions (the one peach button) opens the route preview for a trip to the place. Share sends `ShareLink`'s
+ * text; Call and Web hand off to the phone. Save waits for saved lists (TODO(storage)); the drive time on Directions
+ * waits for routing (TODO(routing): a typical time, never live traffic). "Wrong spot? Move the pin" (ADR 0006
+ * decision 7) is not drawn yet.
  */
 @Composable
 fun PlaceCardScreen(state: Screen.PlaceCard, navigator: Navigator) {
     val map = LocalMapController.current
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
     val peach = M.colors.accent
+    // Distances are from where the map was before it moved to the place (TODO(location): from the user).
+    val origin = remember { map.camera.value.target }
+    val ui = remember(state.place) { PlaceCardUi.of(state.place, origin, container.clock.instant()) }
     val sheet = rememberSheetState(SheetHeight.HALF, SheetHeight.entries.toSet())
     LaunchedEffect(state.place) {
         map.setPins(PinGroups.SELECTED, listOf(MapPin("selected", state.place.point, peach)))
@@ -42,14 +86,156 @@ fun PlaceCardScreen(state: Screen.PlaceCard, navigator: Navigator) {
     }
     DisposableEffect(Unit) { onDispose { map.setInsets(MapInsets.NONE); map.setPins(PinGroups.SELECTED, emptyList()) } }
 
-    CalmBottomSheet(sheet, onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) }) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(state.place.label ?: state.place.name ?: state.place.address.street ?: "Place", style = M.type.title)
-            PrimaryButton("Directions", onClick = { navigator.open(Screen.RoutePreview(Trip(listOf(Stop(state.place))))) })
-            Text("TODO: mockup screen 03", style = M.type.fine)
+    PlaceCard(
+        ui = ui,
+        sheet = sheet,
+        onBack = { navigator.back() },
+        onClose = { navigator.home() },
+        onDirections = { navigator.open(Screen.RoutePreview(Trip(listOf(Stop(state.place))))) },
+        onSave = { /* TODO(storage): pick a saved list */ },
+        onShare = { share(context, state.place, ui.title) },
+        onCall = { ui.phone?.let { context.launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + it.filter { c -> c.isDigit() || c == '+' }))) } },
+        onWeb = { ui.website?.let { context.launch(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } },
+        onSuggestFix = { context.launch(Intent(Intent.ACTION_VIEW, Uri.parse(osmNoteUrl(state.place)))) },
+        onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) },
+    )
+}
+
+/** The place card over the map: back button, top scrim and the sheet. Stateless, for previews. */
+@Composable
+internal fun PlaceCard(
+    ui: PlaceCardUi,
+    sheet: SheetState,
+    onBack: () -> Unit,
+    onClose: () -> Unit,
+    onDirections: () -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
+    onCall: () -> Unit,
+    onWeb: () -> Unit,
+    onSuggestFix: () -> Unit,
+    onVisibleHeight: (androidx.compose.ui.unit.Dp) -> Unit = {},
+) {
+    Box(Modifier.fillMaxSize()) {
+        TopScrim(Modifier.align(Alignment.TopCenter))
+        BackButton(onBack, Modifier.belowStatusBar(12.dp).padding(start = 16.dp))
+        CalmBottomSheet(sheet, onVisibleHeight = onVisibleHeight) {
+            PlaceCardContent(ui, onClose, onDirections, onSave, onShare, onCall, onWeb, onSuggestFix)
         }
+    }
+}
+
+@Composable
+private fun PlaceCardContent(
+    ui: PlaceCardUi,
+    onClose: () -> Unit,
+    onDirections: () -> Unit,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
+    onCall: () -> Unit,
+    onWeb: () -> Unit,
+    onSuggestFix: () -> Unit,
+) {
+    val c = M.colors
+    var hoursOpen by rememberSaveable { mutableStateOf(false) }
+    // No inner scrolling: it would take drags from the sheet (TODO(sheets) in BottomSheet.kt); the card fits at half.
+    Column(Modifier.fillMaxWidth()) {
+        // Name block: eyebrow, title, full address, open-now line; close button on the right.
+        Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(ui.eyebrow.uppercase(), style = M.type.eyebrow, maxLines = 1)
+                Text(ui.title, style = M.type.title, modifier = Modifier.padding(top = 5.dp))
+                ui.address?.let { Text(it, style = textStyle(14.5f, FontWeight.Normal, c.ink), modifier = Modifier.padding(top = 6.dp)) }
+                if (ui.status.isNotEmpty()) {
+                    Text(statusText(ui.status, c), style = textStyle(13.5f, FontWeight.Normal, c.ink2), modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            SheetCloseButton(onClose)
+        }
+        // Directions, then Save / Share / Call / Web.
+        PrimaryButton("Directions", onDirections, Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp), icon = ScreenIcons.Directions) {
+            ui.driveTime?.let { Text("\u00B7 $it", style = M.type.button.copy(fontWeight = FontWeight.SemiBold, color = c.accentInk.copy(alpha = 0.7f))) }
+        }
+        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedAction("Save", CalmIcons.Bookmark, onSave, Modifier.weight(1f))
+            OutlinedAction("Share", ScreenIcons.Share, onShare, Modifier.weight(1f))
+            if (ui.phone != null) OutlinedAction("Call", ScreenIcons.Phone, onCall, Modifier.weight(1f))
+            if (ui.website != null) OutlinedAction("Web", ScreenIcons.Globe, onWeb, Modifier.weight(1f))
+        }
+        Hairline(Modifier.padding(top = 18.dp, bottom = 4.dp))
+        // Details: hours, access, where the data is from.
+        Column(Modifier.padding(horizontal = 22.dp)) {
+            if (ui.hoursToday != null) {
+                DetailRow(ScreenIcons.Clock, Modifier.clickable { hoursOpen = !hoursOpen }) {
+                    Column(Modifier.weight(1f)) {
+                        Text(ui.hoursToday, style = textStyle(14.5f, FontWeight.SemiBold, c.ink))
+                        val more = if (hoursOpen) ui.hoursWeek else listOfNotNull(ui.hoursOther)
+                        for (line in more) Text(line, style = textStyle(12.5f, FontWeight.Normal, c.ink2))
+                    }
+                    Icon(ScreenIcons.ChevronDown, if (hoursOpen) "Fewer hours" else "All hours", tint = c.ink2,
+                        modifier = Modifier.size(18.dp).rotate(if (hoursOpen) 180f else 0f))
+                }
+            }
+            ui.access?.let { access ->
+                DetailRow(ScreenIcons.Access, top = if (ui.hoursToday != null) 4 else 12) {
+                    Text(access, style = textStyle(14.5f, FontWeight.SemiBold, c.ink))
+                }
+            }
+            DetailRow(ScreenIcons.Edit, top = if (ui.hoursToday != null || ui.access != null) 4 else 12) {
+                Text(
+                    buildAnnotatedString {
+                        append(ui.sourceLine)
+                        if (ui.canSuggestFix) {
+                            append(" \u00B7 ")
+                            withStyle(SpanStyle(color = c.accent, fontWeight = FontWeight.SemiBold)) { append("Suggest a fix") }
+                        }
+                    },
+                    style = textStyle(13f, FontWeight.Normal, c.ink2),
+                    modifier = if (ui.canSuggestFix) Modifier.clickable(onClick = onSuggestFix) else Modifier,
+                )
+            }
+        }
+    }
+}
+
+/** `.lrow`: a muted 22dp icon, then the row's text; 12dp above and below (4dp above after the first). */
+@Composable
+private fun DetailRow(icon: ImageVector, modifier: Modifier = Modifier, top: Int = 12, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        modifier.fillMaxWidth().padding(top = top.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, null, tint = M.colors.ink2, modifier = Modifier.size(22.dp))
+        content()
+    }
+}
+
+private fun textStyle(size: Float, weight: FontWeight, color: androidx.compose.ui.graphics.Color) =
+    TextStyle(fontFamily = Inter.text, fontWeight = weight, fontSize = size.sp, lineHeight = (size * 1.25f).sp, color = color)
+
+/** `Open now` in teal at 700 (mockup 03), the rest muted. */
+private fun statusText(segments: List<Segment>, c: MeridianColors) = buildAnnotatedString {
+    for (s in segments) {
+        if (s.emphasis == Emphasis.OPEN_NOW) withStyle(SpanStyle(color = c.teal, fontWeight = FontWeight.Bold)) { append(s.text) }
+        else append(s.text)
+    }
+}
+
+/** Shares the place as `ShareLink`'s text (name, then a link anyone can open). */
+private fun share(context: Context, place: Place, title: String) {
+    val link = ShareLink.build(place.point, title)
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link.text)
+    context.launch(Intent.createChooser(send, null))
+}
+
+/** OpenStreetMap's "add a note" page at the place, for "Suggest a fix". */
+private fun osmNoteUrl(place: Place) = "https://www.openstreetmap.org/note/new#map=19/${place.lat}/${place.lng}"
+
+internal fun Context.launch(intent: Intent) {
+    try {
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        // Nothing on the phone handles it (no dialler on a tablet, no browser); nothing to do.
     }
 }
