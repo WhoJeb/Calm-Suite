@@ -37,9 +37,15 @@ import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
+import org.maplibre.android.style.layers.PropertyFactory.rasterFadeDuration
+import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.visibility
+import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.layers.TransitionOptions
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
@@ -87,6 +93,7 @@ class MapLibreController(
     private var dark = true
     private val visibleLayers = mutableSetOf<MapLayer>()
     private val layerAlerts = mutableMapOf<MapLayer, List<Alert>>()
+    private var radar: RadarImages? = null
     private var insets = MapInsets.NONE
     private var userLocation: UserLocation? = null
     private var locationImages: LocationMarker? = null
@@ -239,6 +246,12 @@ class MapLibreController(
         applyAlerts(layer)
     }
 
+    override fun setRadar(radar: RadarImages?) {
+        if (radar == this.radar) return
+        this.radar = radar
+        applyRadar()
+    }
+
     // --- Applying state to the map ---
 
     /** The downloaded map the camera should draw from now, or null for the online build. */
@@ -288,6 +301,7 @@ class MapLibreController(
             applyPins()
             applyRoutes()
             MapLayer.entries.forEach(::applyAlerts)
+            applyRadar()
             applyLayers()
         }
     }
@@ -390,6 +404,53 @@ class MapLibreController(
         source.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
+    /**
+     * The rain radar: one raster source and layer per wanted frame, added at runtime (frames change every 10 minutes)
+     * under the style's `calm:rain-radar-below` layer, so it sits over the roads and under routes and labels. Each
+     * source stops at [RadarImages.maxZoom]; closer in MapLibre enlarges those tiles rather than asking for more.
+     *
+     * The shown frame is drawn at [RADAR_OPACITY]. Other frames kept for playback are drawn at [RADAR_PRELOAD_OPACITY]
+     * rather than 0, because MapLibre Native neither draws nor loads tiles for a raster layer at opacity 0; at that
+     * opacity they change no pixel on screen. Frames no longer wanted are removed with their sources.
+     */
+    private fun applyRadar() {
+        val s = style ?: return
+        val r = radar
+        val wanted: Map<String, Int> = r?.tileUrls?.indices
+            ?.filter { r.keepAll || it == r.shown }
+            ?.associateBy { radarLayerId(r.tileUrls[it]) }
+            .orEmpty()
+        for (layer in s.layers.toList()) {
+            if (!layer.id.startsWith(RADAR_LAYER_PREFIX) || layer.id in wanted) continue
+            val source = (layer as? RasterLayer)?.sourceId
+            s.removeLayer(layer)
+            source?.let(s::removeSource)
+        }
+        if (r == null) return
+        val below = meridian?.rainRadarBelow?.takeIf { s.getLayer(it) != null }
+        val shownVisibility = visibility(if (MapLayer.RAIN_RADAR in visibleLayers) Property.VISIBLE else Property.NONE)
+        for ((id, index) in wanted) {
+            val opacity = rasterOpacity(if (index == r.shown) RADAR_OPACITY else RADAR_PRELOAD_OPACITY)
+            val existing = s.getLayer(id)
+            if (existing != null) {
+                existing.setProperties(opacity)
+                continue
+            }
+            val sourceId = RADAR_SOURCE_PREFIX + id.removePrefix(RADAR_LAYER_PREFIX)
+            if (s.getSource(sourceId) == null) {
+                val tiles = TileSet("2.2.0", r.tileUrls[index]).apply {
+                    minZoom = 0f
+                    maxZoom = r.maxZoom.toFloat()
+                }
+                s.addSource(RasterSource(sourceId, tiles, r.tileSize))
+            }
+            val layer = RasterLayer(id, sourceId).withProperties(opacity, rasterFadeDuration(RADAR_FADE_MS), shownVisibility)
+            // Frames swap at once during playback, without cross-fading.
+            layer.rasterOpacityTransition = TransitionOptions(0, 0)
+            if (below != null) s.addLayerBelow(layer, below) else s.addLayer(layer)
+        }
+    }
+
     /** Shows or hides every style layer of each Driving layer: they all start with its [layerId]. */
     private fun applyLayers() {
         val s = style ?: return
@@ -448,6 +509,20 @@ class MapLibreController(
         private const val PROP_TYPE = "type"
         private const val PROP_OPACITY = "opacity"
         private const val PROP_LAYER = "layer"
+
+        /** The radar's frames: layers `calm-layer-rain-radar-<frame>` (so [applyLayers] switches them), sources `calm-rain-<frame>`. */
+        private val RADAR_LAYER_PREFIX = layerId(MapLayer.RAIN_RADAR) + "-"
+        private const val RADAR_SOURCE_PREFIX = "calm-rain-"
+
+        /** Soft enough for streets and labels to read through, in dark and light (mockup 07's "soft blue patches"). */
+        private const val RADAR_OPACITY = 0.6f
+
+        /** Below one 8-bit colour step even for 13 frames stacked, but above 0 so MapLibre loads the frame. */
+        private const val RADAR_PRELOAD_OPACITY = 0.001f
+        private const val RADAR_FADE_MS = 150f
+
+        /** A frame's id from its tile URL, which names it uniquely. */
+        private fun radarLayerId(tileUrl: String) = RADAR_LAYER_PREFIX + Integer.toHexString(tileUrl.hashCode())
 
         /** How far from a Driving marker a tap still counts as on it. */
         private const val TAP_SLOP_DP = 14f

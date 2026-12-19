@@ -67,6 +67,31 @@ interface MapController {
      * Street-in-suburb alerts are never drawn (ADR 0008 point 3). Rain radar takes no alerts.
      */
     fun setLayerAlerts(layer: MapLayer, alerts: List<Alert>)
+
+    /**
+     * What the rain radar layer draws (it shows only while [setLayerVisible] has [MapLayer.RAIN_RADAR] on). Null
+     * removes the radar's tiles from the map, so nothing more is fetched for it.
+     */
+    fun setRadar(radar: RadarImages?)
+}
+
+/**
+ * The rain radar's pictures: [tileUrls] are its frames' raster tiles with MapLibre's `{z}/{x}/{y}` left in, oldest
+ * first, and [shown] is the one drawn. With [keepAll] (playback) every frame's tiles load, so frames swap without a
+ * blank; otherwise only the shown frame's do. Tiles are never asked for above [maxZoom]: closer in, the map enlarges
+ * the [maxZoom] tiles (RainViewer's free radar stops at zoom 7).
+ */
+data class RadarImages(
+    val tileUrls: List<String>,
+    val shown: Int,
+    val maxZoom: Int,
+    /** The tiles' size in pixels (256 or 512). */
+    val tileSize: Int,
+    val keepAll: Boolean = false,
+) {
+    init {
+        require(shown in tileUrls.indices) { "Frame $shown of ${tileUrls.size}" }
+    }
 }
 
 /** The camera, in `:core` terms. */
