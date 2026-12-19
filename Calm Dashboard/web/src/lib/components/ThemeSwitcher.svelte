@@ -1,4 +1,4 @@
-<!-- The theme switcher in the top strip: Lantern, Logbook, Telemetry and Auto
+<!-- The theme switcher in the top strip: Meridian, Lantern, Logbook, Telemetry and Auto
      (Logbook between local sunrise and sunset, Lantern otherwise). Switching is
      instant, no reload; the choice is saved per browser in
      localStorage["calm-dashboard-theme"]. -->
