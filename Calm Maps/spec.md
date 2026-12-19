@@ -348,15 +348,20 @@ These features shape the data, the screens or the services, so they're designed 
 
 ### Driver mode (rally-style calls)
 
-For track days, motorkhana or khanacross, Driver mode reads the road ahead like a rally co-driver, so you can keep your eyes on the driving.
+Driver mode reads the road ahead like a rally co-driver, so you can keep your eyes on the driving: on a track, motorkhana or khanacross course, or along a route you're navigating.
 
 - **Calls like pace notes:** "10 left in 200", "6 right into 3 left", "long 8 right, don't cut". Each corner gets a number for how sharp it is, worked out from the road's shape. The scale is your choice (1–6 or 1–10).
 - **Paced to your speed:** calls come a set number of seconds ahead rather than a set distance, so they speed up as you do. Corners close together are chained ("into", "and").
 - **Short and sharp:** fixed short words, rounded distances, no filler. The screen shows the next two calls large.
 - **Tracks:** circuits mapped in OpenStreetMap work straight away. For others, drive a slow sighting lap and the app records the line to build notes from.
-- **Closed courses only:** it's built for tracks and events, and asks you to confirm you're on one before starting.
+- **On a course, it asks first:** for a track or a sighting lap, you confirm you're on a closed course before every start.
+- **On a navigation route (added 2026-12-19, the user's request):** "driver mode should be able to determine directions from either a sighting lap or from a route that I have set to navigate." Switch on pace notes from the route preview, the navigation screen or Driver mode's "Your route to …".
+  - The calls come from the route's road shape, plus its junctions in the same short words: "square left", "keep right", "roundabout, exit 2".
+  - Navigation carries on as usual: rerouting, the turn card with street names, the speed ring, camera alerts and arrival. After a reroute, the notes follow the new route without repeating a call.
+  - Turn prompts stay as early heads-ups. The pace call replaces the prompt at the turn, and the two never talk over each other.
+  - A one-time note says the calls describe the road's shape, not a safe speed, so keep to the limits.
 
-Built 2026-12-19: see ADR 0009 for how corners are graded, the call wording and the timing.
+Built 2026-12-19: see ADR 0009 and its amendment for how corners and junctions are graded, the call wording, the timing and how the voices share.
 
 ## What it won't do
 

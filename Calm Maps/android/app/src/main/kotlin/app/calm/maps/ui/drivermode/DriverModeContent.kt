@@ -49,6 +49,7 @@ import app.calm.maps.core.drivermode.GradeScale
 import app.calm.maps.core.drivermode.ShownCall
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.drivermode.DriverModeText
+import app.calm.maps.drivermode.RouteOption
 import app.calm.maps.ui.components.CalmBottomSheet
 import app.calm.maps.ui.components.Chip
 import app.calm.maps.ui.components.ChipStyle
@@ -76,6 +77,8 @@ internal fun PickerContent(
     onSaved: (Course) -> Unit,
     onRecord: () -> Unit,
     onClose: () -> Unit,
+    yourRoute: RouteOption? = null,
+    onYourRoute: (RouteOption) -> Unit = {},
 ) {
     val c = M.colors
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
@@ -99,6 +102,15 @@ internal fun PickerContent(
                         Chip(option.label, style = if (option == scale) ChipStyle.ON else ChipStyle.OUTLINED, onClick = { onScale(option) })
                     }
                     Text("1 is tightest", style = M.type.small.copy(fontSize = 12.sp), modifier = Modifier.padding(start = 4.dp))
+                }
+
+                // Pace notes alongside navigation, on the road (ADR 0009 amendment; mockup 13).
+                if (yourRoute != null) {
+                    SectionLabel("On the road")
+                    CourseRow(
+                        DriverModeIcons.Route, c.teal.copy(alpha = 0.18f), c.teal, yourRoute.title,
+                        if (yourRoute.driving) "Pace notes alongside navigation \u00B7 driving now" else "Starts navigation with pace notes on",
+                    ) { onYourRoute(yourRoute) }
                 }
 
                 SectionLabel("Tracks near you")

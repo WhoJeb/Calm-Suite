@@ -26,6 +26,10 @@ data class Corner(
     val tightens: Boolean = false,
     val opens: Boolean = false,
     val dontCut: Boolean = false,
+    /** On a road route, the junction this is (called by its own words, not graded by radius); null for a bend. */
+    val junction: Junction? = null,
+    /** For a roundabout, the exit to take, where the router gives one. */
+    val exit: Int? = null,
 ) {
     val endMetres: Double get() = startMetres + lengthMetres
 

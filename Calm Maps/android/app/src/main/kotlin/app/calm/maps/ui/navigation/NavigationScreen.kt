@@ -12,6 +12,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calm.maps.BuildConfig
 import app.calm.maps.data.location.PlatformLocationSource
 import app.calm.maps.service.ActiveDrive
+import app.calm.maps.core.drivermode.ShownCall
+import app.calm.maps.core.trip.TravelMode
+import app.calm.maps.drivermode.RoutePacing
+import app.calm.maps.ui.drivermode.PaceCallPill
+import app.calm.maps.ui.drivermode.PaceNotesButton
+import app.calm.maps.ui.drivermode.rememberPaceSwitch
 import app.calm.maps.service.NavFrame
 import app.calm.maps.service.NavigationService
 import app.calm.maps.ui.map.CameraState
@@ -112,6 +118,9 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
     val frame by ActiveDrive.frame.collectAsStateWithLifecycle()
     val route by ActiveDrive.route.collectAsStateWithLifecycle()
     val muted by ActiveDrive.muted.collectAsStateWithLifecycle()
+    // Pace notes on the road (ADR 0009 amendment): a switch beside mute, the next call under the turn card.
+    val pace = rememberPaceSwitch()
+    val paceNext by RoutePacing.next.collectAsStateWithLifecycle()
     var error by remember { mutableStateOf<String?>(null) }
     var following by remember { mutableStateOf(true) }
     var topInset by remember { mutableFloatStateOf(200f) }
@@ -271,7 +280,9 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         muted = muted,
         following = following,
         is24h = is24h,
+        pace = if (drive?.trip?.mode == TravelMode.DRIVING) PaceUi(pace.on, paceNext) else null,
         actions = NavigationActions(
+            onPace = pace.toggle,
             onEnd = ::end,
             onMute = { ActiveDrive.setMuted(!muted) },
             onSearch = { along = AlongRouteUi() },
@@ -327,7 +338,11 @@ internal data class NavigationActions(
     val onOverview: () -> Unit = {},
     /** Debug builds only: swaps GPS for the demo drive. */
     val onOverviewLongPress: (() -> Unit)? = null,
+    val onPace: () -> Unit = {},
 )
+
+/** The pace notes switch and, while on, the next calls; null where there are none (walking, cycling). */
+internal data class PaceUi(val on: Boolean, val next: List<ShownCall>)
 
 /** Mockup 06 drawn from one [NavFrame]; null while the route is still coming. */
 @Composable
@@ -339,6 +354,7 @@ internal fun NavigationContent(
     following: Boolean,
     is24h: Boolean,
     actions: NavigationActions,
+    pace: PaceUi? = null,
     onTopHeight: (Float) -> Unit = {},
     onBottomHeight: (Float) -> Unit = {},
 ) {
@@ -357,9 +373,12 @@ internal fun NavigationContent(
             Modifier.fillMaxWidth().onSizeChanged { onTopHeight(with(density) { it.height.toDp().value }) }
                 .statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp),
         ) {
-            when {
-                frame != null -> TurnCards(frame.cards, text)
-                else -> WaitingCard(error ?: "Finding the route")
+            Column {
+                when {
+                    frame != null -> TurnCards(frame.cards, text)
+                    else -> WaitingCard(error ?: "Finding the route")
+                }
+                if (pace?.on == true) PaceCallPill(pace.next, Modifier.padding(top = 10.dp))
             }
         }
 
@@ -382,6 +401,7 @@ internal fun NavigationContent(
                 Box(Modifier.weight(1f))
                 // Mute and search (`.float` right 14, bottom 136).
                 Column(Modifier.padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (pace != null) PaceNotesButton(pace.on, actions.onPace)
                     FloatSquare(if (muted) NavigationIcons.Muted else NavigationIcons.Volume, if (muted) "Unmute" else "Mute", actions.onMute)
                     FloatSquare(NavigationIcons.Search, "Search along the way", actions.onSearch)
                 }

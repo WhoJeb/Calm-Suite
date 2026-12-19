@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import app.calm.maps.BuildConfig
 import app.calm.maps.data.location.PlatformLocationSource
 import app.calm.maps.service.ActiveDrive
+import app.calm.maps.ui.drivermode.rememberPaceSwitch
 import app.calm.maps.ui.map.UserLocation
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
@@ -88,6 +89,7 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     val planner = remember { TripPlanner.get(context) }
     val trips = remember { TripRepository.get(context) }
     val scope = rememberCoroutineScope()
+    val pace = rememberPaceSwitch()
 
     // The start: the phone's last known position, else the map's centre until a fix comes.
     val known = remember { container.location.lastKnown()?.position }
@@ -211,7 +213,9 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         sheet = sheet,
         save = if (multiStop) SaveState(savedAs) else null,
         offline = routes.getOrNull(selected)?.let(provider::isOffline) == true,
+        paceNotes = if (plan.mode == TravelMode.DRIVING) pace.on else null,
         actions = RoutePreviewActions(
+            onPaceNotes = pace.toggle,
             onBack = { navigator.back() },
             onReverse = { planner.edit { it.reverse() } },
             onAddStop = { navigator.open(Screen.Search(pickStop = true)) },
@@ -336,4 +340,6 @@ internal data class RoutePreviewActions(
     val onStartDemo: (() -> Unit)? = null,
     /** Ask for the routes again after an error. */
     val onRetry: () -> Unit = {},
+    /** Pace notes on the drive, on or off (ADR 0009 amendment). */
+    val onPaceNotes: () -> Unit = {},
 )

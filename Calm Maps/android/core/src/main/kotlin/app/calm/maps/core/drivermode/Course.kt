@@ -3,7 +3,10 @@ package app.calm.maps.core.drivermode
 import app.calm.maps.core.geo.Geo
 import app.calm.maps.core.geo.LatLng
 
-/** Where a course came from (ADR 0009 decision 5). There is no public-road source on purpose. */
+/**
+ * Where a course came from (ADR 0009 decision 5). A navigation route isn't a course: pace notes on the road ride along
+ * with the drive instead ([RoutePace], ADR 0009 amendment).
+ */
 enum class CourseSource { OSM, SIGHTING_LAP }
 
 /**

@@ -85,15 +85,23 @@ object PaceNotes {
                 append(main(corner, scale))
                 if (i == 0) append(distance)
                 if (corner.dontCut) append(", don't cut")
+                corner.exit?.let { append(", exit ").append(it) }
             }
         }
     }
 
-    private fun main(corner: Corner, scale: GradeScale) = buildString {
-        if (corner.long) append("long ")
-        append(scale.grade(corner.radiusMetres)).append(' ')
-        append(if (corner.turn == Turn.LEFT) "left" else "right")
-        if (corner.tightens) append(" tightens") else if (corner.opens) append(" opens")
+    private fun main(corner: Corner, scale: GradeScale): String {
+        val side = if (corner.turn == Turn.LEFT) "left" else "right"
+        return when (corner.junction) {
+            Junction.ROUNDABOUT, Junction.UTURN -> corner.junction.word
+            null -> buildString {
+                if (corner.long) append("long ")
+                append(scale.grade(corner.radiusMetres)).append(' ')
+                append(side)
+                if (corner.tightens) append(" tightens") else if (corner.opens) append(" opens")
+            }
+            else -> corner.junction.word + " " + side
+        }
     }
 
     /** A distance as it's said: not at all under 100 m, to the nearest 50 up to 250 m, to the nearest 100 beyond. */
