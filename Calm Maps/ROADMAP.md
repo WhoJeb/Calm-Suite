@@ -81,43 +81,43 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Breath-test markers:** one tap to drop "RBT here"; fades over 4 hours and never leaves the phone.
 - **Driving data settings:** each state on/off, last updated, Update now, and the source and licence.
 
-## Known gaps found on the phone
-- **Address search is thin online:** "12 smith st fitzroy" found only "8-12 Little Smith St". OpenStreetMap is missing many house numbers. Victoria's official address list (G-NAF) in the next update is the fix.
-- **"Servo" and other categories find few results online:** after a fix they stay local, but only places named like the category match. The on-phone search index from city downloads is the fix.
-- **The map opens on Newtown, Sydney** until location is allowed.
-- **Road hazards:** waiting on a free API key, which only the user can register for.
-
-## Next updates
-- **Offline city downloads:** Melbourne, Sydney, Chongqing, Dallas and Tennessee (or any area).
-  - Map, search index, places and route files, built on the phone.
-  - Victoria's official address list (G-NAF) on the phone for exact address search.
-  - A downloads screen with sizes and updates.
-- **The Melbourne test (PASSED 2026-12-19: 91 s on the Pixel; in-app offline routing now being built):**
-  - Building route files on the Pixel. It decides whether routing works offline; the fallback is a free GitHub build.
-  - Checks for time-limited turn bans (e.g. no right turn off Flinders St by day).
-- **Mobile camera sites:** matching the street-and-suburb sites to actual roads, so they draw on the map. Needs city downloads.
-- **Caching:** keeping places and areas you use often on the phone.
-- **Teaching search new words:** when a search fails, teach it the word ("servo with a toilet" style).
-- **Opening shared links:** shared Google Maps links and addresses open in Calm Maps. The parsing is done; it needs to be wired into the app.
-- **Sharing pins with their name.**
-- **Trips:**
-  - Polishing multi-stop trips: drag to reorder, distance between stops, save the trip, get it back after backing out.
-  - Turning a saved list into a trip.
-- **Search along the route:** petrol, toilets or coffee ahead, with minutes added; fuel prices where states publish them.
-- **Road hazards and closures layer,** depending on a free feed.
-- **Remember where I parked:** when navigation ends, or the phone leaves the car's Bluetooth.
-- **Calm Calendar hand-off:** tap an event's address to get directions, plus "leave by" notices.
-- **Report a problem to OpenStreetMap** from any place or pin.
-- **Label language:** English names abroad (useful for Chongqing).
+## Built in the third round (the approved updates 1â€“10 and 12)
+- **City downloads:**
+  - The map is extracted on the phone; inner Melbourne to zoom 15 came to 3.7 MB, and Melbourne metro is about 98 MB.
+  - Each download gets a search index of the city's places and street lines.
+  - Victoria's addresses (G-NAF, 4.4 million) are an optional download of about 475 MB.
+  - An Offline maps screen and a Credits page.
+- **Offline routing:**
+  - On-phone Valhalla 3.9.3: route files are built per city in a separate process, on Wi-Fi while charging, and used whenever every stop is inside one downloaded city.
+  - Timed turn bans work offline.
+- **Shared links:** Google, OSM, Apple and `geo:` links open in the app, and shared pins keep their name.
+- **Multi-stop trips:** pick stops from search, drag to reorder, save, resume, and turn a list into a trip.
+- **Remember where I parked:** saved at the end of a drive, or optionally when the car's Bluetooth disconnects, with a note and a photo.
+- **Teach search new words:** "Tell me what you meant", plus a "Your words" list.
+- **Search along the route:** servo, toilets, coffee or food ahead, with minutes added. No fuel prices: the free feeds need keys.
 - **Accuracy fixes:**
-  - Check the hook-turn positions.
-  - Camera alerts that know your direction of travel.
-  - Lane advice that suits the next turn too.
-  - School term dates for NSW, QLD and WA, and Victoria 2028.
-  - Peak-hour slowdowns on back streets and holidays.
+  - Camera alerts know your direction of travel.
+  - Hook-turn positions corrected, with three more sites.
+  - Lane advice for chained turns.
+  - School terms for NSW, QLD and WA, and Victoria 2028.
+  - Peak-hour slowdowns on back streets, and holidays treated as quiet days.
+- **Mobile camera sites drawn on the roads:** 97.6% of the Melbourne sites in a downloaded area are matched.
+- **Rain radar:** RainViewer, the past 2 hours with playback, and a "Rain nearby" chip.
+- **Small extras:** English labels abroad, and reporting map problems to OpenStreetMap as anonymous notes.
+
+## Known gaps
+- **Road hazards:** waiting on a free API key, which only the user can register for. Left out for now.
+- **Fuel prices:** VIC Servo Saver and NSW FuelCheck both need keys.
+- **Hook turns:** there's no official list, and only 6 of about 49 are known.
+- **The map opens on Newtown, Sydney** until location is allowed.
+- **Joined route areas:** neighbouring downloads aren't yet joined into one route area, so a trip between two cities goes online.
+- **Not yet tried on a real drive:** live navigation, voice, parking, and Bluetooth.
+
+## Not approved (2026-12-19)
+- **Calm Calendar hand-off.**
 
 ## Later features
-- **Rain radar** (RainViewer), then more weather, and weather along the route.
+- **More weather,** and weather along the route.
 - **Public transport:** bus, train, tram and ferry, through Transitous.
 - **Driver mode:** rally-style calls ("10 left in 200") paced to your speed, for track days, motorkhana and khanacross.
 - **Learning speeds from your own drives** (depends on the Melbourne test).
