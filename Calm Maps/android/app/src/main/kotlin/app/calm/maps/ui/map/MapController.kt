@@ -2,6 +2,7 @@ package app.calm.maps.ui.map
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.geo.LatLng
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +44,15 @@ interface MapController {
 
     /** Turns one layer on or off (GLOSSARY "Layer"). Saved lists are shown through [setPins], one group per list. */
     fun setLayerVisible(layer: MapLayer, visible: Boolean)
+
+    /**
+     * Replaces what a Driving layer draws (it shows only while [setLayerVisible] has it on). Point alerts become
+     * markers (a camera tile, a hazard tile, a violet "RBT" pin); road sections become road shading (mockup 07's
+     * mobile camera hotspots, point-to-point zones, closed roads). Alerts outside their validity are left out, and
+     * an RBT marker is drawn at its fade for the time of the call, so set it again now and then to keep it fading.
+     * Street-in-suburb alerts are never drawn (ADR 0008 point 3). Rain radar takes no alerts.
+     */
+    fun setLayerAlerts(layer: MapLayer, alerts: List<Alert>)
 }
 
 /** The camera, in `:core` terms. */
@@ -70,13 +80,25 @@ sealed interface MapEvent {
     data class PinTap(val group: String, val pinId: String) : MapEvent
 }
 
-/** One pin: [color] is the saved list's colour, or peach for a search result or dropped pin. */
+/**
+ * One pin, drawn as the mockups' teardrop: [color] is the saved list's colour, or peach for a search result or
+ * dropped pin; [icon] is the white line icon inside it (the list's icon); [label] is written beside it.
+ * Pins in [PinGroups.SELECTED] draw larger with a soft peach disc; a [PinGroups.DROPPED] pin is the big peach pin
+ * with a dark dot (mockup 04), whatever its colour and icon.
+ */
 data class MapPin(
     val id: String,
     val point: LatLng,
     val color: Color,
     val label: String? = null,
+    val icon: PinIcon = PinIcon.DOT,
 )
+
+/** The line icon inside a pin, from the mockups' icon set. */
+enum class PinIcon(internal val key: String) {
+    DOT("dot"), HEART("heart"), FLAG("flag"), BRIEFCASE("brief"), STAR("star"), HOME("home"),
+    CUP("cup"), FOOD("food"), GLASS("glass"), BASKET("basket"), FUEL("fuel"), TRAIN("train"),
+}
 
 /** Pin groups the screens share; a saved list uses `PinGroups.list(id)`. */
 object PinGroups {

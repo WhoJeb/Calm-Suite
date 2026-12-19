@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""
+Builds the Meridian map styles (ADR 0004 decision 2) from ONE template, so dark, light and satellite never drift:
+
+    python3 tools/map-style/build_styles.py          # from "Calm Maps/android"
+
+Writes app/src/main/assets/styles/meridian-dark.json, meridian-light.json and meridian-satellite.json.
+Edit the palettes or `template()` here, never the JSON files.
+
+The styles read the Protomaps basemap tile schema (layers earth, water, landuse, roads, buildings, places, pois;
+https://docs.protomaps.com/basemaps/layers), the schema a city download's map.pmtiles uses (ADR 0005), so the
+same style draws online tiles and an offline file. The app swaps the `protomaps` source URL at load time
+(MapSources.kt); the URL written here is only the default. Colours, widths and type come from the map drawing in
+Calm Maps/design/mockups.html: its --m-* variables and .m-* classes, measured at the Home screen's scale
+(about zoom 16, where a mockup block is ~110 units and the drawing is shown at 0.65).
+
+Glyphs are the app's own Inter (build_glyphs.py), served from assets. Icons named here (poi-*) are drawn by the
+app at load time from styles/icons.json (MapIcons.kt); there is no sprite sheet.
+"""
+import json
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ANDROID = os.path.dirname(os.path.dirname(HERE))
+OUT = os.path.join(ANDROID, "app/src/main/assets/styles")
+
+# The default online source. Same value as MapSources.BASEMAP_URL; the app overrides it either way.
+BASEMAP_URL = "pmtiles://https://build.protomaps.com/20260811.pmtiles"
+BASEMAP_ATTRIBUTION = '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'
+SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+SATELLITE_ATTRIBUTION = "Powered by Esri. Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+GLYPHS = "asset://glyphs/{fontstack}/{range}.pbf"
+
+SEMIBOLD, BOLD, ITALIC = ["Inter-SemiBold"], ["Inter-Bold"], ["Inter-SemiBoldItalic"]
+
+# --- Palettes: the mockup's --m-* variables (dark is :root, light is .light) -------------------------------
+DARK = {
+    "street": "#1B2A3B", "block": "#0F1A27", "main": "#2B3E54", "mainc": "#0F1A27", "sec": "#24364A",
+    "park": "#10291F", "parkpath": "#173A2C", "water": "#0D2F3A", "rail": "#2E4055", "raildash": "#4A5D72",
+    "lbl": "#7D8999", "halo": "#0F1A27", "sub": "#5F6E80", "parklbl": "#4E8A6E", "waterlbl": "#4C8C97",
+    "poi": "#22344A", "poiic": "#8B96A4",
+    # Not in the mockup (it has no buildings or borders): kept a step off the block so they stay quiet.
+    "building": "#121F2E", "boundary": "#3A4D62",
+}
+LIGHT = {
+    "street": "#FBF8F2", "block": "#E7E0D2", "main": "#FFFFFF", "mainc": "#D6CBB6", "sec": "#FFFFFF",
+    "park": "#CDDABF", "parkpath": "#DDE6D1", "water": "#B4D0D4", "rail": "#C9BEAA", "raildash": "#F7F3EB",
+    "lbl": "#6E675B", "halo": "#F3EEE5", "sub": "#8E8574", "parklbl": "#557A4E", "waterlbl": "#4F7F86",
+    "poi": "#FFFFFF", "poiic": "#5E584D",
+    "building": "#E1D9C9", "boundary": "#B9AD97",
+}
+# Meridian UI colours the app draws its own map images with (pins, markers, POI discs); see MapIcons.kt.
+UI_DARK = {"bg": "#0B1420", "surface": "#172435", "ink": "#F3F0EC", "ink2": "#8B96A4", "peach": "#FFB99F",
+           "teal": "#9DDCDE", "terra": "#CF6A50"}
+UI_LIGHT = {"bg": "#EFE9DF", "surface": "#F7F3EB", "ink": "#1A1A1A", "ink2": "#5E584D", "peach": "#F29B7A",
+            "teal": "#2F8F93", "terra": "#CF6A50"}
+
+# Labels over photos: ink on a dark halo, whatever the phone's theme.
+SATELLITE = {"lbl": "#F3F0EC", "halo": "#0B1420", "sub": "#F3F0EC", "waterlbl": "#9DDCDE", "parklbl": "#B9E3C6"}
+
+SRC = "protomaps"
+
+
+# --- Helpers ---------------------------------------------------------------------------------------------------
+
+def zoom(*stops, base=1.5):
+    """Width/size by zoom: zoom(12, 1, 16, 5) -> exponential interpolation through those stops."""
+    return ["interpolate", ["exponential", base], ["zoom"], *stops]
+
+
+def widen(width, px):
+    """A zoom() width with [px] added at every stop (a zoom curve can't be wrapped in "+")."""
+    head, stops = width[:3], width[3:]
+    return head + [v + px if i % 2 else v for i, v in enumerate(stops)]
+
+
+def kind(*kinds):
+    return ["in", ["get", "kind"], ["literal", list(kinds)]]
+
+
+def detail(*details):
+    return ["in", ["get", "kind_detail"], ["literal", list(details)]]
+
+
+# Newer MapLibre releases report Multi* geometry types, older ones only the singular: accept both.
+LINES = ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]]
+POINTS = ["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]]
+POLYGONS = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]]
+NOT_TUNNEL_OR_BRIDGE = ["all", ["!", ["has", "is_tunnel"]], ["!", ["has", "is_bridge"]]]
+NAME = ["coalesce", ["get", "name:en"], ["get", "name"]]
+
+# Street types shortened as the mockup writes them ("King St", "Enmore Rd"): the common Australian forms from
+# :core's StreetTypes, applied to the last word of a road's name only.
+STREET_TYPES = [
+    ("Street", "St"), ("Road", "Rd"), ("Avenue", "Ave"), ("Highway", "Hwy"), ("Parade", "Pde"),
+    ("Crescent", "Cres"), ("Court", "Ct"), ("Drive", "Dr"), ("Place", "Pl"), ("Terrace", "Tce"), ("Close", "Cl"),
+    ("Boulevard", "Bvd"), ("Lane", "La"), ("Esplanade", "Esp"), ("Circuit", "Cct"), ("Grove", "Gr"),
+    ("Square", "Sq"), ("Freeway", "Fwy"), ("Motorway", "Mwy"), ("Parkway", "Pkwy"),
+]
+
+
+def road_name():
+    n = ["var", "n"]
+    cases = ["case"]
+    for full, short in STREET_TYPES:
+        cut = len(full) + 1  # with the space before it
+        cases += [
+            ["all", [">", ["length", n], cut], ["==", ["slice", n, ["-", ["length", n], cut]], " " + full]],
+            ["concat", ["slice", n, 0, ["-", ["length", n], cut]], " " + short],
+        ]
+    cases.append(n)
+    return ["let", "n", ["to-string", NAME], cases]
+
+
+def mix(a, b, t):
+    """Colour t of the way from a to b (hex)."""
+    pa = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    pb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(pa, pb))
+
+
+# Road classes: (id, filter, fill colour key, fill width, casing width or None, min zoom)
+# Widths in px at zoom 16 follow the mockup at the Home scale (0.65): street gap 8 -> ~5 px; secondary
+# stroke 11 / casing 15 -> 7 / 10 px; main stroke 17 / casing 22 -> 11 / 14 px.
+def road_classes():
+    return [
+        ("service", ["all", kind("minor_road"), detail("service", "parking_aisle")], "street",
+         zoom(14, 0.5, 16, 2.6, 18, 9), None, 14),
+        ("minor", ["any", ["all", kind("minor_road", "other"), ["!", detail("service", "parking_aisle")]],
+                   ["all", kind("path"), detail("pedestrian")]], "street",
+         zoom(12, 0.5, 14, 1.8, 16, 5.8, 18, 18), None, 12),
+        ("link", ["has", "is_link"], "sec",
+         zoom(13, 0.8, 16, 5.5, 18, 15), zoom(13, 1.4, 16, 8, 18, 19), 13),
+        ("secondary", ["all", kind("major_road", "medium_road"), detail("tertiary", "tertiary_link"), ["!", ["has", "is_link"]]], "sec",
+         zoom(10, 0.5, 12, 1.2, 14, 3.2, 16, 6.2, 18, 18), zoom(11, 1, 12, 2, 14, 4.6, 16, 8.6, 18, 23), 10),
+        ("main", ["all", kind("major_road", "medium_road"), ["!", detail("tertiary", "tertiary_link")], ["!", ["has", "is_link"]]], "main",
+         zoom(6, 0.4, 10, 1.2, 12, 2.4, 14, 4.8, 16, 9.4, 18, 27), zoom(9, 1.5, 12, 3.6, 14, 6.6, 16, 12.2, 18, 33), 6),
+        ("highway", ["all", kind("highway"), ["!", ["has", "is_link"]]], "main",
+         zoom(4, 0.4, 8, 1.2, 10, 2, 12, 3.2, 14, 6.4, 16, 13, 18, 34), zoom(8, 1.8, 10, 3, 12, 4.6, 14, 8.6, 16, 16.4, 18, 40), 4),
+    ]
+
+
+# --- The app's own layers ------------------------------------------------------------------------------------
+# Empty GeoJSON sources the app fills (MapLibreController): routes, pins and the Driving layers. They live in the
+# style so every style has them, in the right place, before any data arrives. Driving layers start hidden; a
+# layer's style layers all start with its id (calm-layer-<name>) so one switch shows or hides them together.
+# Icons named calm-* are drawn by the app (MapIcons.kt) when the map first asks for them.
+
+EMPTY = {"type": "FeatureCollection", "features": []}
+LAYER_IDS = {  # MapLayer -> id; MapLibreController.layerId() makes the same names
+    "SPEED_CAMERAS": "calm-layer-speed-cameras",
+    "MOBILE_CAMERA_HOTSPOTS": "calm-layer-mobile-camera-hotspots",
+    "ROAD_HAZARDS": "calm-layer-road-hazards",
+    "RBT_MARKERS": "calm-layer-rbt-markers",
+}
+HIDDEN = {"visibility": "none"}
+
+
+def ui_colors(c):
+    return UI_LIGHT if c is LIGHT else UI_DARK
+
+
+def overlay_sources():
+    sources = {"calm-routes": {"type": "geojson", "data": EMPTY},
+               "calm-pins": {"type": "geojson", "data": EMPTY}}
+    for lid in LAYER_IDS.values():
+        sources[lid] = {"type": "geojson", "data": EMPTY, "lineMetrics": True}
+    return sources
+
+
+def rgba(hex_color, alpha):
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+
+
+def overlays_under_labels(u):
+    """Road shading and route lines: on the roads, under street names (mockups 05 and 07)."""
+    dark = u is UI_DARK
+    hot, cam, haz = LAYER_IDS["MOBILE_CAMERA_HOTSPOTS"], LAYER_IDS["SPEED_CAMERAS"], LAYER_IDS["ROAD_HAZARDS"]
+    # Mockup 07's hotspot shading: 30 px soft peach along the road, deepening to terracotta where it's busiest.
+    return [
+        {"id": hot, "type": "line", "source": hot, "filter": LINES, "layout": {**HIDDEN, "line-cap": "round", "line-join": "round"},
+         "paint": {"line-width": zoom(11, 6, 14, 14, 16, 30, 18, 60),
+                   "line-gradient": ["interpolate", ["linear"], ["line-progress"],
+                                     0, rgba(u["peach"], 0.16), 0.3, rgba(u["terra"], 0.5),
+                                     0.7, rgba(u["terra"], 0.5), 1, rgba(u["peach"], 0.16)]}},
+        {"id": hot + "-sites", "type": "circle", "source": hot, "filter": POINTS, "layout": HIDDEN,
+         "paint": {"circle-color": u["terra"], "circle-opacity": 0.45, "circle-blur": 0.4,
+                   "circle-radius": zoom(11, 4, 16, 15, 18, 26)}},
+        {"id": cam + "-zones", "type": "line", "source": cam, "filter": LINES,
+         "layout": {**HIDDEN, "line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": u["peach"], "line-opacity": 0.3, "line-width": zoom(11, 4, 16, 14, 18, 30)}},
+        {"id": haz + "-sections", "type": "line", "source": haz, "filter": LINES, "layout": {**HIDDEN, "line-join": "round"},
+         "paint": {"line-color": u["terra"], "line-opacity": 0.8, "line-width": zoom(11, 2, 16, 5, 18, 8),
+                   "line-dasharray": [1.5, 1.2]}},
+        # Routes (mockup 05's routeLine()): alternates muted under the chosen one, each with a casing.
+        {"id": "calm-route-alt-casing", "type": "line", "source": "calm-routes", "filter": ["!", ["get", "selected"]],
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": u["bg"] if dark else "#F7F3EB", "line-width": zoom(10, 5, 14, 8, 16, 10, 18, 14)}},
+        {"id": "calm-route-alt", "type": "line", "source": "calm-routes", "filter": ["!", ["get", "selected"]],
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": "#5C6D82" if dark else "#A79C88", "line-width": zoom(10, 3, 14, 5.5, 16, 7, 18, 10)}},
+        {"id": "calm-route-casing", "type": "line", "source": "calm-routes", "filter": ["get", "selected"],
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": u["bg"] if dark else "#B5664A", "line-width": zoom(10, 6, 14, 10.5, 16, 13, 18, 18)}},
+        {"id": "calm-route", "type": "line", "source": "calm-routes", "filter": ["get", "selected"],
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": u["peach"], "line-width": zoom(10, 4, 14, 7, 16, 9, 18, 13)}},
+    ]
+
+
+def overlays_on_top(u):
+    """Markers and pins, above every label (mockups 01, 03, 04, 07)."""
+    cam, haz, rbt = LAYER_IDS["SPEED_CAMERAS"], LAYER_IDS["ROAD_HAZARDS"], LAYER_IDS["RBT_MARKERS"]
+    marker = {"icon-anchor": "bottom", "icon-offset": [0, 1], "icon-allow-overlap": True, "icon-ignore-placement": True}
+    pin_text = {"text-field": ["coalesce", ["get", "label"], ""], "text-font": BOLD, "text-size": 12,
+                "text-anchor": "left", "text-offset": [1.5, -1.85], "text-optional": True, "text-max-width": 12}
+    pin_text_paint = {"text-color": u["ink"], "text-halo-color": u["bg"], "text-halo-width": 1.75}
+    # Pin images have their tip 5 px above the bottom edge (room for the shadow), hence the offset.
+    pin_icon = {"icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-offset": [0, 5],
+                "icon-allow-overlap": True}
+    return [
+        {"id": haz, "type": "symbol", "source": haz, "filter": POINTS,
+         "layout": {**HIDDEN, **marker, "icon-image": "calm-hazard"}},
+        {"id": cam, "type": "symbol", "source": cam, "filter": POINTS,
+         "layout": {**HIDDEN, **marker, "icon-image": "calm-camera"}},
+        {"id": rbt, "type": "symbol", "source": rbt, "filter": POINTS,
+         "layout": {**HIDDEN, **pin_icon, **pin_text, "text-field": "RBT"},
+         "paint": {**pin_text_paint, "icon-opacity": ["coalesce", ["get", "opacity"], 1],
+                   "text-opacity": ["coalesce", ["get", "opacity"], 1]}},
+        # The chosen place: a soft peach disc and dot under its big pin (mockup 03).
+        {"id": "calm-pins-halo", "type": "circle", "source": "calm-pins", "filter": ["==", ["get", "group"], "selected"],
+         "paint": {"circle-color": u["peach"], "circle-opacity": 0.16, "circle-radius": 27}},
+        {"id": "calm-pins-dot", "type": "circle", "source": "calm-pins",
+         "filter": ["in", ["get", "group"], ["literal", ["selected", "dropped"]]],
+         "paint": {"circle-color": u["peach"], "circle-radius": 4, "circle-opacity": 0.8}},
+        {"id": "calm-pins", "type": "symbol", "source": "calm-pins",
+         "layout": {**pin_icon, **pin_text, "icon-size": ["case", ["==", ["get", "group"], "selected"], 1.35, 1],
+                    "symbol-sort-key": ["coalesce", ["get", "z"], 0], "symbol-z-order": "source"},
+         "paint": pin_text_paint},
+    ]
+
+
+# --- The template ----------------------------------------------------------------------------------------------
+
+def template(c, satellite=False):
+    layers = []
+    add = layers.append
+
+    if satellite:
+        add({"id": "background", "type": "background", "paint": {"background-color": "#0B1420"}})
+        add({"id": "satellite", "type": "raster", "source": "satellite", "paint": {"raster-fade-duration": 150}})
+    else:
+        # The land is the mockup's "block" and the sea its water; streets are drawn on top in "street".
+        add({"id": "background", "type": "background", "paint": {"background-color": c["water"]}})
+        add({"id": "earth", "type": "fill", "source": SRC, "source-layer": "earth",
+             "paint": {"fill-color": c["block"]}})
+        add({"id": "landuse-park", "type": "fill", "source": SRC, "source-layer": "landuse",
+             "filter": kind("park", "national_park", "nature_reserve", "protected_area", "garden", "cemetery",
+                            "golf_course", "forest", "wood", "grass", "grassland", "scrub", "playground",
+                            "village_green", "recreation_ground", "pitch", "allotments", "dog_park"),
+             "paint": {"fill-color": c["park"], "fill-opacity": zoom(6, 0, 10, 1, base=1)}})
+        add({"id": "landuse-paved", "type": "fill", "source": SRC, "source-layer": "landuse", "minzoom": 13,
+             "filter": kind("pedestrian", "runway", "taxiway", "pier", "platform"),
+             "paint": {"fill-color": c["street"]}})
+        add({"id": "water", "type": "fill", "source": SRC, "source-layer": "water",
+             "filter": POLYGONS, "paint": {"fill-color": c["water"]}})
+        add({"id": "water-line", "type": "line", "source": SRC, "source-layer": "water", "minzoom": 9,
+             "filter": ["all", LINES, kind("river", "canal", "stream", "drain", "ditch")],
+             "layout": {"line-cap": "round", "line-join": "round"},
+             "paint": {"line-color": c["water"],
+                       "line-width": zoom(*[x for z, big, small in ((9, 0.6, 0), (13, 2, 0.3), (16, 8, 2), (18, 24, 5))
+                                            for x in (z, ["match", ["get", "kind"], ["river", "canal"], big, small])])}})
+        add({"id": "buildings", "type": "fill", "source": SRC, "source-layer": "buildings", "minzoom": 16.5,
+             "filter": kind("building", "building_part"),
+             "paint": {"fill-color": c["building"], "fill-opacity": zoom(16.5, 0, 17.5, 1, base=1)}})
+
+        classes = road_classes()
+        # Tunnels: fills only, faded, under everything else.
+        for rid, flt, col, width, _, minz in classes:
+            add({"id": f"road-tunnel-{rid}", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": minz,
+                 "filter": ["all", ["has", "is_tunnel"], flt],
+                 "layout": {"line-cap": "butt", "line-join": "round"},
+                 "paint": {"line-color": c[col], "line-width": width, "line-opacity": 0.45}})
+        # Paths (footways, cycleways): the mockup's thin park paths.
+        add({"id": "road-path", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": 15.5,
+             "filter": ["all", NOT_TUNNEL_OR_BRIDGE, kind("path"),
+                        detail("footway", "path", "cycleway", "track", "bridleway", "steps")],
+             "layout": {"line-cap": "round", "line-join": "round"},
+             "paint": {"line-color": c["parkpath"], "line-width": zoom(15.5, 0.8, 18, 2.6),
+                       "line-opacity": zoom(15.5, 0, 16.5, 1, base=1)}})
+        # Railway: a solid band with a dashed centre (.m-rail, .m-raild). Trams and subways are left out.
+        rail = ["all", ["!", ["has", "is_tunnel"]], kind("rail"),
+                ["any", ["!", ["has", "kind_detail"]], detail("rail", "light_rail", "narrow_gauge", "preserved")]]
+        add({"id": "rail", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": 10, "filter": rail,
+             "paint": {"line-color": c["rail"], "line-width": zoom(10, 0.8, 14, 2, 16, 4, 18, 7)}})
+        add({"id": "rail-dash", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": 14, "filter": rail,
+             "paint": {"line-color": c["raildash"], "line-width": zoom(14, 0.6, 16, 1.3, 18, 2.2),
+                       "line-dasharray": [6, 7.5]}})
+        # Roads: every casing, then every fill (.m-mainc under .m-sec / .m-main), then bridges on top.
+        for suffix, flt_extra in (("", NOT_TUNNEL_OR_BRIDGE), ("-bridge", ["has", "is_bridge"])):
+            for rid, flt, col, width, casing, minz in classes:
+                if casing is None and not suffix:
+                    continue
+                cw = casing if casing is not None else widen(width, 2)  # bridges always get a casing
+                add({"id": f"road{suffix}-{rid}-casing", "type": "line", "source": SRC, "source-layer": "roads",
+                     "minzoom": max(minz, 12) if suffix else minz, "filter": ["all", flt_extra, flt],
+                     "layout": {"line-cap": "butt" if suffix else "round", "line-join": "round"},
+                     "paint": {"line-color": c["mainc"], "line-width": cw}})
+            for rid, flt, col, width, casing, minz in classes:
+                add({"id": f"road{suffix}-{rid}", "type": "line", "source": SRC, "source-layer": "roads",
+                     "minzoom": max(minz, 12) if suffix else minz, "filter": ["all", flt_extra, flt],
+                     "layout": {"line-cap": "butt" if suffix else "round", "line-join": "round"},
+                     "paint": {"line-color": c[col], "line-width": width}})
+        add({"id": "boundary-state", "type": "line", "source": SRC, "source-layer": "boundaries",
+             "filter": ["all", [">", ["get", "kind_detail"], 2], ["<=", ["get", "kind_detail"], 4]],
+             "paint": {"line-color": c["boundary"], "line-width": zoom(3, 0.6, 10, 1.2), "line-dasharray": [3, 2]}})
+        add({"id": "boundary-country", "type": "line", "source": SRC, "source-layer": "boundaries",
+             "filter": ["<=", ["get", "kind_detail"], 2],
+             "paint": {"line-color": c["boundary"], "line-width": zoom(2, 0.8, 10, 1.6)}})
+
+    layers += overlays_under_labels(ui_colors(c))
+
+    # --- Labels (.m-lbl, .m-sub, .m-parklbl, .m-waterlbl, .m-poi) ---
+    lbl_paint = {"text-color": c["lbl"], "text-halo-color": c["halo"], "text-halo-width": 1.5}
+    # Water: italic, spaced capitals, no halo (the halo is the water's own colour).
+    water_halo = c["halo"] if satellite else c["water"]
+    add({"id": "label-waterway", "type": "symbol", "source": SRC, "source-layer": "water", "minzoom": 13,
+         "filter": ["all", LINES, kind("river", "canal", "stream")],
+         "layout": {"symbol-placement": "line", "text-field": NAME, "text-font": ITALIC,
+                    "text-size": zoom(13, 10.5, 16, 11.5, 18, 13), "text-letter-spacing": 0.12,
+                    "text-transform": "uppercase", "symbol-spacing": 400, "text-max-angle": 30},
+         "paint": {"text-color": c["waterlbl"], "text-halo-color": water_halo, "text-halo-width": 1.5 if satellite else 1}})
+    add({"id": "label-water", "type": "symbol", "source": SRC, "source-layer": "water",
+         "filter": ["all", ["has", "name"], ["!", LINES],
+                    ["any", kind("ocean", "sea", "bay", "strait", "fjord", "lake", "reservoir", "lagoon"),
+                     detail("lake", "reservoir", "lagoon", "basin")]],
+         "layout": {"text-field": NAME, "text-font": ITALIC, "text-size": zoom(3, 10, 10, 11.5, 16, 12.5),
+                    "text-letter-spacing": 0.12, "text-transform": "uppercase", "text-max-width": 9},
+         "paint": {"text-color": c["waterlbl"], "text-halo-color": water_halo, "text-halo-width": 1.5 if satellite else 1}})
+    # Parks: italic green names from the park points.
+    add({"id": "label-park", "type": "symbol", "source": SRC, "source-layer": "pois", "minzoom": 13,
+         "filter": ["all", kind("park", "garden", "national_park", "nature_reserve", "forest", "golf_course", "cemetery"),
+                    [">=", ["zoom"], ["+", ["coalesce", ["get", "min_zoom"], 0], 1]]],
+         "layout": {"text-field": NAME, "text-font": ITALIC, "text-size": zoom(13, 10.5, 16, 11.5, 18, 13),
+                    "text-max-width": 8, "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99]},
+         "paint": {"text-color": c["parklbl"], "text-halo-color": c["halo"] if satellite else c["park"],
+                   "text-halo-width": 1.5 if satellite else 1}})
+    # Streets: Inter SemiBold 11.5, shortened types, along the road.
+    add({"id": "label-road-minor", "type": "symbol", "source": SRC, "source-layer": "roads", "minzoom": 15,
+         "filter": ["any", ["all", kind("minor_road", "other"), ["!", detail("service", "parking_aisle")]],
+                    ["all", kind("path"), detail("pedestrian")]],
+         "layout": {"symbol-placement": "line", "text-field": road_name(), "text-font": SEMIBOLD,
+                    "text-size": zoom(15, 10.5, 16, 11.5, 18, 13), "text-letter-spacing": 0.02,
+                    "symbol-spacing": 320, "text-max-angle": 30, "text-padding": 4,
+                    "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99]},
+         "paint": lbl_paint})
+    add({"id": "label-road-major", "type": "symbol", "source": SRC, "source-layer": "roads", "minzoom": 12,
+         "filter": kind("highway", "major_road", "medium_road"),
+         "layout": {"symbol-placement": "line", "text-field": road_name(), "text-font": SEMIBOLD,
+                    "text-size": zoom(12, 10.5, 16, 11.5, 18, 13), "text-letter-spacing": 0.02,
+                    "symbol-spacing": 360, "text-max-angle": 30, "text-padding": 4,
+                    "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99]},
+         "paint": lbl_paint})
+    if not satellite:
+        # Points of interest: a small disc with a line icon (.m-poi, .m-poiic); names only for stations, or
+        # close in. Fewer than a usual map: food, shops, fuel, stations, health.
+        icon = ["match", ["get", "kind"],
+                "cafe", "poi-cup",
+                ["restaurant", "fast_food", "food_court", "ice_cream", "bakery"], "poi-food",
+                ["bar", "pub", "biergarten"], "poi-glass",
+                ["supermarket", "convenience", "greengrocer", "marketplace"], "poi-basket",
+                ["fuel", "charging_station"], "poi-fuel",
+                ["station", "train_station", "halt"], "poi-train",
+                ["hospital", "pharmacy", "clinic", "doctors"], "poi-plus",
+                ""]
+        station = kind("station", "train_station", "halt")
+        add({"id": "poi", "type": "symbol", "source": SRC, "source-layer": "pois", "minzoom": 14,
+             "filter": ["all", ["!=", icon, ""],
+                        [">=", ["zoom"], ["case", station, 14, ["max", 16, ["+", ["coalesce", ["get", "min_zoom"], 16], 1]]]]],
+             "layout": {"icon-image": icon, "icon-size": 1, "icon-padding": 4,
+                        "text-field": ["step", ["zoom"], ["case", station, NAME, ""], 17, NAME],
+                        "text-font": SEMIBOLD, "text-size": 11, "text-max-width": 8, "text-optional": True,
+                        "text-variable-anchor": ["left", "right"], "text-radial-offset": 1.25, "text-justify": "auto",
+                        "symbol-sort-key": ["case", station, 0, ["coalesce", ["get", "min_zoom"], 99]]},
+             "paint": {"text-color": c["poiic"], "text-halo-color": c["halo"], "text-halo-width": 1.5}})
+    # Suburbs: spaced bold capitals (.m-sub "NEWTOWN").
+    sub = {"text-color": c["sub"], "text-halo-color": c["halo"], "text-halo-width": 1.5}
+    add({"id": "label-suburb", "type": "symbol", "source": SRC, "source-layer": "places", "minzoom": 11, "maxzoom": 18,
+         "filter": ["any", kind("macrohood"), ["all", kind("neighbourhood"), detail("suburb", "quarter", "borough")],
+                    ["all", kind("neighbourhood"), [">=", ["zoom"], 15]]],
+         "layout": {"text-field": NAME, "text-font": BOLD, "text-transform": "uppercase",
+                    "text-size": zoom(11, 10, 14, 11.5, 16, 12.5, 18, 14), "text-letter-spacing": 0.32,
+                    "text-max-width": 10, "text-padding": 12,
+                    "symbol-sort-key": ["coalesce", ["get", "sort_key"], ["get", "min_zoom"], 99]},
+         "paint": sub})
+    # Towns and cities: the same capitals once zoomed in, plain bold names further out.
+    add({"id": "label-locality", "type": "symbol", "source": SRC, "source-layer": "places", "maxzoom": 17,
+         # A city's own name gives way to its suburbs once they show (the CBD is the suburb "Melbourne").
+         "filter": ["all", kind("locality"), ["any", ["<", ["zoom"], 12], ["!=", ["get", "kind_detail"], "city"]]],
+         "layout": {"text-field": NAME, "text-font": BOLD,
+                    "text-transform": ["step", ["zoom"], "none", 11, "uppercase"],
+                    "text-letter-spacing": ["step", ["zoom"], 0.02, 11, 0.32],
+                    "text-size": ["interpolate", ["linear"], ["zoom"], 4, ["case", ["<=", ["coalesce", ["get", "min_zoom"], 9], 5], 13, 11],
+                                  10, ["case", ["<=", ["coalesce", ["get", "min_zoom"], 9], 8], 16, 12.5], 14, 13],
+                    "text-max-width": 9, "text-padding": 8,
+                    "symbol-sort-key": ["coalesce", ["get", "sort_key"], ["get", "min_zoom"], 99]},
+         "paint": {"text-color": ["step", ["zoom"], c["lbl"], 11, c["sub"]], "text-halo-color": c["halo"],
+                   "text-halo-width": 1.5}})
+    add({"id": "label-region", "type": "symbol", "source": SRC, "source-layer": "places", "minzoom": 4, "maxzoom": 8,
+         "filter": kind("region"),
+         "layout": {"text-field": NAME, "text-font": BOLD, "text-transform": "uppercase",
+                    "text-size": zoom(4, 10, 7, 12), "text-letter-spacing": 0.32, "text-max-width": 8},
+         "paint": sub})
+    add({"id": "label-country", "type": "symbol", "source": SRC, "source-layer": "places", "maxzoom": 7,
+         "filter": kind("country"),
+         "layout": {"text-field": NAME, "text-font": BOLD, "text-transform": "uppercase",
+                    "text-size": zoom(2, 10, 6, 14), "text-letter-spacing": 0.32, "text-max-width": 8},
+         "paint": sub})
+
+    layers += overlays_on_top(ui_colors(c))
+
+    sources = {SRC: {"type": "vector", "url": BASEMAP_URL, "attribution": BASEMAP_ATTRIBUTION}}
+    sources.update(overlay_sources())
+    if satellite:
+        sources = {
+            "satellite": {"type": "raster", "tiles": [SATELLITE_TILES], "tileSize": 256, "maxzoom": 19,
+                          "attribution": SATELLITE_ATTRIBUTION},
+            **sources,
+        }
+    name = "Meridian satellite" if satellite else ("Meridian dark" if c is DARK else "Meridian light")
+    colors = {**ui_colors(c), "poi": c["poi"], "poiic": c["poiic"]}
+    return {
+        "version": 8,
+        "name": name,
+        "metadata": {"calm:generated-by": "tools/map-style/build_styles.py; edit that, not this file",
+                     "calm:theme": "satellite" if satellite else ("dark" if c is DARK else "light"),
+                     "calm:colors": colors},
+        "center": [144.9631, -37.8136],
+        "zoom": 13,
+        "glyphs": GLYPHS,
+        "sources": sources,
+        "layers": layers,
+    }
+
+
+def main():
+    sat = {**DARK, **SATELLITE}
+    for file, style in (("meridian-dark.json", template(DARK)),
+                        ("meridian-light.json", template(LIGHT)),
+                        ("meridian-satellite.json", template(sat, satellite=True))):
+        path = os.path.join(OUT, file)
+        with open(path, "w") as fh:
+            json.dump(style, fh, indent=1, ensure_ascii=False)
+            fh.write("\n")
+        print(f"{file}: {len(style['layers'])} layers")
+
+
+if __name__ == "__main__":
+    main()

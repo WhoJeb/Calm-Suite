@@ -1,0 +1,34 @@
+package app.calm.maps.ui.map
+
+/**
+ * Where the map's tiles come from, and the credit each needs. Nothing here takes a key or costs anything.
+ *
+ * The map styles themselves are `assets/styles/meridian-*.json`, built by `tools/map-style/build_styles.py`.
+ */
+object MapSources {
+    /**
+     * The simple map's tiles when no city download covers the area: Protomaps' basemap (OpenStreetMap, ODbL) as
+     * one PMTiles archive, read by HTTP range requests through MapLibre Native's `pmtiles://` support.
+     *
+     * The one setting for the online map: change it here. It points at a dated Protomaps build. Daily builds are
+     * deleted after a week, but the last build of each schema version is kept, and 20260811 is the last 4.15.1
+     * build. Protomaps discourages hotlinking its builds, so this is a fallback for one phone, not a CDN: city
+     * downloads (ADR 0005) are the real map, and a `pmtiles://file://...` URL for one goes here the same way.
+     */
+    const val BASEMAP_URL = "pmtiles://https://build.protomaps.com/20260811.pmtiles"
+
+    /** The satellite base map: Esri World Imagery raster tiles (online only). Needs [SATELLITE_ATTRIBUTION] shown. */
+    const val SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+
+    const val BASEMAP_ATTRIBUTION = "Protomaps · © OpenStreetMap contributors"
+
+    /** Esri's required credit, as the service publishes it, plus "Powered by Esri". */
+    const val SATELLITE_ATTRIBUTION =
+        "Powered by Esri · Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+
+    /** The credit line a screen draws over the map (MapLibre's own attribution button is off). */
+    fun attribution(baseMap: BaseMap): String = when (baseMap) {
+        BaseMap.SIMPLE -> BASEMAP_ATTRIBUTION
+        BaseMap.SATELLITE -> "$SATELLITE_ATTRIBUTION · $BASEMAP_ATTRIBUTION"
+    }
+}

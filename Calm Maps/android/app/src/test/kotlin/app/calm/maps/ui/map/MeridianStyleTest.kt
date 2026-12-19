@@ -1,0 +1,84 @@
+package app.calm.maps.ui.map
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** Checks the built style assets against what the app expects of them (run build_styles.py after editing it). */
+class MeridianStyleTest {
+    private val assets = File("src/main/assets")
+    private val styles = listOf(BaseMap.SIMPLE to true, BaseMap.SIMPLE to false, BaseMap.SATELLITE to true)
+        .associate { (base, dark) -> MeridianStyle.assetFor(base, dark) to File(assets, MeridianStyle.assetFor(base, dark)).readText() }
+
+    private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
+    private fun layers(style: JsonObject) = style.getValue("layers").jsonArray.map { it.jsonObject }
+
+    @Test
+    fun `the source URLs come from the app, not the file`() {
+        for ((name, text) in styles) {
+            val parsed = json(MeridianStyle.parse(text, "pmtiles://file:///x/map.pmtiles", "https://tiles/{z}/{y}/{x}").json)
+            val sources = parsed.getValue("sources").jsonObject
+            assertEquals(name, "pmtiles://file:///x/map.pmtiles", sources.getValue("protomaps").jsonObject.getValue("url").jsonPrimitive.content)
+            sources["satellite"]?.let {
+                assertEquals(name, "https://tiles/{z}/{y}/{x}", it.jsonObject.getValue("tiles").jsonArray.single().jsonPrimitive.content)
+            }
+        }
+    }
+
+    @Test
+    fun `every style has the app's sources and layers, and the colours its images are drawn in`() {
+        for ((name, text) in styles) {
+            val style = json(text)
+            val sources = style.getValue("sources").jsonObject.keys
+            val layerIds = layers(style).map { it.getValue("id").jsonPrimitive.content }
+            assertTrue(name, "calm-pins" in sources && "calm-routes" in sources && "calm-pins" in layerIds && "calm-route" in layerIds)
+            for (layer in MapLayer.entries - MapLayer.RAIN_RADAR) {
+                val id = MapLibreController.layerId(layer)
+                assertTrue("$name: $id", id in sources && id in layerIds)
+            }
+            val colors = MeridianStyle.parse(text, "", "").colors
+            for (key in listOf("bg", "surface", "ink", "ink2", "peach", "poi", "poiic")) assertTrue("$name: $key", key in colors)
+        }
+    }
+
+    @Test
+    fun `dark and light are the same style in different colours`() {
+        val dark = layers(json(styles.getValue("styles/meridian-dark.json")))
+        val light = layers(json(styles.getValue("styles/meridian-light.json")))
+        assertEquals(dark.map { it["id"] }, light.map { it["id"] })
+        assertEquals(dark.map { it["filter"] }, light.map { it["filter"] })
+    }
+
+    @Test
+    fun `every font has glyphs and every named icon has a drawing`() {
+        val iconNames = json(File(assets, "styles/icons.json").readText()).getValue("icons").jsonObject.keys
+        for (icon in PinIcon.entries - PinIcon.DOT) assertTrue(icon.key, icon.key in iconNames)
+        for ((name, text) in styles) {
+            for (layer in layers(json(text))) {
+                val layout = layer["layout"]?.jsonObject ?: continue
+                layout["text-font"]?.jsonArray?.forEach { font ->
+                    assertTrue("$name: ${font.jsonPrimitive.content}", File(assets, "glyphs/${font.jsonPrimitive.content}/0-255.pbf").isFile)
+                }
+                strings(layout["icon-image"]).filter { it.startsWith("poi-") }.forEach {
+                    assertTrue("$name: $it", it.removePrefix("poi-") in iconNames)
+                }
+            }
+        }
+    }
+
+    private fun strings(e: JsonElement?): List<String> = when (e) {
+        is JsonPrimitive -> if (e.isString) listOf(e.content) else emptyList()
+        is JsonArray -> e.flatMap(::strings)
+        is JsonObject -> e.values.flatMap(::strings)
+        else -> emptyList()
+    }
+}
