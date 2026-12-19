@@ -105,6 +105,19 @@ class PhotonJsonTest {
     }
 
     @Test
+    fun `a nearby category search is kept to a box around the search point`() {
+        // "servo" once came back with petrol stations in Myanmar: a bias alone doesn't keep tag searches local.
+        val url = PhotonCandidateSource().searchUrl(engine.parse("servo"), newtown)!!
+        assertTrue(url, url.contains("&bbox=150.92940,-34.14780,151.42940,-33.64780"))
+    }
+
+    @Test
+    fun `a category in a named suburb isn't boxed in, so the suburb can be anywhere`() {
+        val url = PhotonCandidateSource().searchUrl(engine.parse("servo fitzroy"), newtown)!!
+        assertTrue(url, !url.contains("bbox"))
+    }
+
+    @Test
     fun `the reverse lookup asks within the radius in kilometres`() {
         assertEquals(
             "https://photon.komoot.io/reverse?lat=-33.89780&lon=151.18010&lang=en&limit=5&radius=0.150",

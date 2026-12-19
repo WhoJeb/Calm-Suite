@@ -60,6 +60,14 @@ class PhotonCandidateSource(
             append("&lat=").append(coord(searchPoint.lat)).append("&lon=").append(coord(searchPoint.lng))
             append("&lang=en&limit=").append(LIMIT)
             for (tag in tags) append("&osm_tag=").append(encode(tag))
+            // A category on its own ("servo") means near here: the lat/lon bias alone doesn't keep tag searches
+            // local (it once found petrol stations in Myanmar), so box it in. With a suburb named, don't.
+            if (tags.isNotEmpty() && query.words.isEmpty() && !query.hasAddressParts) {
+                append("&bbox=").append(coord(searchPoint.lng - NEARBY_BOX_DEGREES)).append(',')
+                    .append(coord(searchPoint.lat - NEARBY_BOX_DEGREES)).append(',')
+                    .append(coord(searchPoint.lng + NEARBY_BOX_DEGREES)).append(',')
+                    .append(coord(searchPoint.lat + NEARBY_BOX_DEGREES))
+            }
         }
     }
 
@@ -82,6 +90,9 @@ class PhotonCandidateSource(
         const val USER_AGENT = "CalmMaps/0.1 (Android)"
 
         const val LIMIT = 15
+
+        /** Half the side of the box a nearby category search is kept to: about 25 km each way. */
+        const val NEARBY_BOX_DEGREES = 0.25
         const val REVERSE_LIMIT = 5
         private const val CACHE_SIZE = 64
         private const val TIMEOUT_MS = 8_000
