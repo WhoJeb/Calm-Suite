@@ -30,6 +30,7 @@ class UrlConnectionFeedHttp(
     private val maxBytes: Long = 30L * 1024 * 1024,
     private val connectTimeoutMs: Int = 20_000,
     private val readTimeoutMs: Int = 60_000,
+    private val userAgent: String = USER_AGENT,
 ) : FeedHttp {
     override fun execute(call: FeedCall): FeedResponse {
         if (!call.url.startsWith("https://")) throw IOException("Camera lists are fetched over HTTPS only: ${call.url}")
@@ -38,7 +39,7 @@ class UrlConnectionFeedHttp(
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = readTimeoutMs
             connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", USER_AGENT)
+            connection.setRequestProperty("User-Agent", userAgent)
             connection.setRequestProperty("Accept", "*/*")
             call.ifNoneMatch?.let { connection.setRequestProperty("If-None-Match", it) }
             call.ifModifiedSince?.let { connection.setRequestProperty("If-Modified-Since", it) }

@@ -1,6 +1,7 @@
 package app.calm.maps.data.driving
 
 import android.content.SharedPreferences
+import app.calm.maps.core.driving.HotspotWindow
 import app.calm.maps.core.geo.AuState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,19 @@ interface DrivingSettings {
     val mobileSiteAlerts: StateFlow<Boolean>
 
     fun setMobileSiteAlerts(on: Boolean)
+
+    /**
+     * How far back the hotspot layer looks for where mobile cameras were used (SA, ADR 0008 amendment): a site is
+     * shaded and alerts only if used in it. 12 months by default.
+     */
+    val hotspotWindow: StateFlow<HotspotWindow>
+
+    fun setHotspotWindow(window: HotspotWindow)
+
+    /** Brings back every approved site where usage is known (SA), unused ones drawn faint and never alerting. Off by default. */
+    val showAllApprovedSites: StateFlow<Boolean>
+
+    fun setShowAllApprovedSites(on: Boolean)
 
     companion object {
         val DEFAULT_STATES: Set<AuState> = setOf(AuState.VIC)
@@ -74,6 +88,22 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
         prefs.edit().putBoolean(KEY_MOBILE_ALERTS, on).apply()
     }
 
+    private val window = MutableStateFlow(HotspotWindow.fromName(prefs.getString(KEY_WINDOW, null)) ?: HotspotWindow.DEFAULT)
+    override val hotspotWindow: StateFlow<HotspotWindow> = window.asStateFlow()
+
+    override fun setHotspotWindow(window: HotspotWindow) {
+        this.window.value = window
+        prefs.edit().putString(KEY_WINDOW, window.name).apply()
+    }
+
+    private val showAll = MutableStateFlow(prefs.getBoolean(KEY_SHOW_ALL, false))
+    override val showAllApprovedSites: StateFlow<Boolean> = showAll.asStateFlow()
+
+    override fun setShowAllApprovedSites(on: Boolean) {
+        showAll.value = on
+        prefs.edit().putBoolean(KEY_SHOW_ALL, on).apply()
+    }
+
     private fun read(key: String): Set<AuState>? =
         prefs.getString(key, null)?.split(',')?.mapNotNull { AuState.fromCode(it) }?.toSet()
 
@@ -81,6 +111,8 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
         const val KEY = "cameraStates"
         const val KEY_AUTO = "cameraStatesFromDownloads"
         const val KEY_MOBILE_ALERTS = "mobileSiteAlerts"
+        const val KEY_WINDOW = "hotspotWindow"
+        const val KEY_SHOW_ALL = "showAllApprovedSites"
     }
 }
 
@@ -103,6 +135,20 @@ class InMemoryDrivingSettings(initial: Set<AuState> = DrivingSettings.DEFAULT_ST
 
     override fun setMobileSiteAlerts(on: Boolean) {
         mobile.value = on
+    }
+
+    private val window = MutableStateFlow(HotspotWindow.DEFAULT)
+    override val hotspotWindow: StateFlow<HotspotWindow> = window.asStateFlow()
+
+    override fun setHotspotWindow(window: HotspotWindow) {
+        this.window.value = window
+    }
+
+    private val showAll = MutableStateFlow(false)
+    override val showAllApprovedSites: StateFlow<Boolean> = showAll.asStateFlow()
+
+    override fun setShowAllApprovedSites(on: Boolean) {
+        showAll.value = on
     }
 }
 

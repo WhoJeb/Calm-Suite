@@ -54,4 +54,11 @@ class RefreshScheduleTest {
         assertEquals(Duration.ofDays(30), cameraListRefreshInterval(AuState.VIC))
         assertEquals(Duration.ofDays(91), cameraListRefreshInterval(AuState.QLD))
     }
+
+    @Test
+    fun cameraUsageIsCheckedMonthly() {
+        assertTrue(isCameraUsageDue(lastChecked = null, now = last))
+        assertFalse(isCameraUsageDue(last, after(29)))
+        assertTrue(isCameraUsageDue(last, after(30)))
+    }
 }

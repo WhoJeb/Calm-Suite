@@ -80,4 +80,43 @@ class DrivingLayersTest {
         assertEquals("1 mobile site isn't on the downloaded map", unmatchedLine(needDownload = 0, notFound = 1))
         assertNull(unmatchedLine(needDownload = 0, notFound = 0))
     }
+
+    @Test
+    fun withUsageDataTheHotspotLayerCountsUsedSitesAndApprovedOnesApart() {
+        val year = app.calm.maps.core.driving.HotspotWindow.MONTHS_12
+        assertEquals(
+            "312 mobile sites used in the last 12 months · 88 need a city download",
+            hotspotCountLine(shown = 312, needDownload = 88, usedShown = 312, window = year),
+        )
+        assertEquals(
+            "312 mobile sites used in the last 12 months · 1,204 approved, shown zoomed in",
+            hotspotCountLine(shown = 1_516, needDownload = 0, usedShown = 312, zoomedInOnly = 1_204, window = year),
+        )
+        assertEquals(
+            "1 mobile site used in the last month",
+            hotspotCountLine(shown = 1, needDownload = 0, usedShown = 1, window = app.calm.maps.core.driving.HotspotWindow.MONTHS_1),
+        )
+        // Only approved lists (Victoria): they show when zoomed in.
+        assertEquals("1,204 mobile sites shown when zoomed in", hotspotCountLine(shown = 1_204, needDownload = 0, zoomedInOnly = 1_204))
+    }
+
+    @Test
+    fun drivingDataSaysHowFreshUsageIsAndWhyTheWindowEndsThere() {
+        val year = app.calm.maps.core.driving.HotspotWindow.MONTHS_12
+        assertEquals("Hotspots: cameras used in the last 12 months", hotspotWindowTitle(year))
+        assertEquals("Hotspots: cameras used in the last 5 days", hotspotWindowTitle(app.calm.maps.core.driving.HotspotWindow.DAYS_5))
+        assertEquals(
+            "1,173 SA sites used in the last 12 months · data up to 30 Nov 2026",
+            hotspotUsageLine("SA", sitesUsed = 1_173, window = year, latestDay = java.time.LocalDate.parse("2026-11-30")),
+        )
+        assertEquals(
+            "Where cameras were used downloads on Wi-Fi; until then SA's approved sites show when zoomed in",
+            hotspotUsageLine("SA", sitesUsed = 0, window = year, latestDay = null),
+        )
+        assertEquals(
+            "Counted back from 30 Nov, the newest data, not from today: fines are published weeks after each month ends.",
+            hotspotWindowNote(java.time.LocalDate.parse("2026-11-30")),
+        )
+        assertEquals("Approved sites only; shown when zoomed in", APPROVED_ONLY_LINE)
+    }
 }

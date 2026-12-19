@@ -23,7 +23,7 @@ object SaCameraReader {
             val s = titleCase(street)
             val place = titleCase(suburb)
             Alert(
-                id = "sa-mobile:$street|$suburb",
+                id = siteId(street, suburb),
                 type = AlertType.MOBILE_APPROVED_SITE,
                 shape = AlertShape.StreetInSuburb(s, listOf(place)),
                 validity = Validity.ALWAYS,
@@ -34,6 +34,23 @@ object SaCameraReader {
             )
         }.distinctBy { it.id }
     }
+
+    /**
+     * Each site [readMobileSites] makes (by Alert id) and the location codes it merges, so the camera offence reports,
+     * which name only the code, can say where cameras were used ([SaCameraOffenceReader]).
+     */
+    fun codesBySite(bytes: ByteArray): Map<String, List<String>> {
+        val table = CsvTable(bytes, listOf("Location Code", "Street", "Suburb"), "SA mobile camera location codes")
+        val sites = LinkedHashMap<String, MutableList<String>>()
+        for (row in table.records) {
+            val code = row("Location Code")
+            if (code.isEmpty() || row("Street").isEmpty() || row("Suburb").isEmpty()) continue
+            sites.getOrPut(siteId(row("Street"), row("Suburb"))) { mutableListOf() } += code
+        }
+        return sites
+    }
+
+    private fun siteId(street: String, suburb: String) = "sa-mobile:$street|$suburb"
 }
 
 /**

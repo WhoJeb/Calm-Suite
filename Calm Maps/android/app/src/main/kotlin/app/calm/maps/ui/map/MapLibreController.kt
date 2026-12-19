@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.toArgb
 import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.driving.AlertShape
 import app.calm.maps.core.driving.AlertType
+import app.calm.maps.core.driving.HotspotShade
+import app.calm.maps.core.driving.MOBILE_CAMERA_TYPES
 import app.calm.maps.core.driving.rbtMarkerOpacity
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.offline.Bbox
@@ -401,6 +403,8 @@ class MapLibreController(
                 addStringProperty(PROP_TYPE, alert.type.name)
                 addStringProperty(PROP_LAYER, layer.name)
                 if (alert.type == AlertType.RBT_MARKER) addNumberProperty(PROP_OPACITY, rbtMarkerOpacity(alert, now))
+                // How strongly a mobile site is shaded, or that it's an approved site drawn only when zoomed in (style).
+                if (alert.type in MOBILE_CAMERA_TYPES) addStringProperty(PROP_SHADE, (alert.hotspot?.shade ?: HotspotShade.APPROVED_ONLY).name)
             }
         }
         source.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -480,9 +484,9 @@ class MapLibreController(
         val box = android.graphics.RectF(screen.x - r, screen.y - r, screen.x + r, screen.y + r)
         val layers = arrayOf(
             layerId(MapLayer.RBT_MARKERS), layerId(MapLayer.SPEED_CAMERAS), layerId(MapLayer.ROAD_HAZARDS),
-            layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS) + "-sites",
+            layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS) + "-sites", layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS) + "-sites-approved",
             // Mobile camera sites matched to roads are shaded stretches, not markers.
-            layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS),
+            layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS), layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS) + "-approved",
         )
         val feature = m.queryRenderedFeatures(box, *layers).firstOrNull() ?: return null
         val layer = feature.getStringProperty(PROP_LAYER)?.let { name -> MapLayer.entries.firstOrNull { it.name == name } } ?: return null
@@ -513,6 +517,7 @@ class MapLibreController(
         private const val PROP_TYPE = "type"
         private const val PROP_OPACITY = "opacity"
         private const val PROP_LAYER = "layer"
+        private const val PROP_SHADE = "shade"
 
         /** The radar's frames: layers `calm-layer-rain-radar-<frame>` (so [applyLayers] switches them), sources `calm-rain-<frame>`. */
         private val RADAR_LAYER_PREFIX = layerId(MapLayer.RAIN_RADAR) + "-"

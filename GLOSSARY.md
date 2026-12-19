@@ -165,8 +165,11 @@ _Avoid_: notification, warning (alone), flag (that's the Dashboard's).
 **Camera site** — One published speed camera location: fixed, red-light or point-to-point, as a point; or a mobile camera site, usually a named street stretch, drawn shaded rather than as a fake exact spot.
 _Avoid_: speed trap, camera (alone, for a mobile site).
 
-**Mobile camera hotspot** — How often mobile cameras turn up along a stretch of road, shown as darker shading on the hotspot layer. Built from real van visits (ACT), saved weekly lists (SA, WA) or site counts elsewhere.
-_Avoid_: heatmap, speed trap zone.
+**Mobile camera hotspot** — A stretch of road where mobile cameras were actually used within the **hotspot window**, shaded in three steps by how many days they were used there (SA, from its camera offence reports). Where a state publishes only approved sites (VIC, NSW, QLD, ACT), those show faintly and only when zoomed in to street level.
+_Avoid_: heatmap, speed trap zone, approved site (that's any site on a list, used or not).
+
+**Hotspot window** — How far back hotspots look for camera use: 5 days to 24 months, 12 months by default. It counts back from the newest day in the data, not from today, because fines are published weeks late.
+_Avoid_: range, period, time filter.
 
 **RBT marker** — A one-tap "RBT seen here" mark for a breath test the user saw. Kept on the phone only, never shared, fades after a few hours.
 _Avoid_: report, sighting, police alert.

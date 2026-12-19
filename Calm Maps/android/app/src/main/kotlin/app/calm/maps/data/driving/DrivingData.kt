@@ -46,6 +46,9 @@ class DrivingData private constructor(context: Context) {
             opener = AndroidSql,
             cacheDir = File(dir, "street-matches"),
         ),
+        unmetered = { onUnmeteredNetwork(context) },
+        // SA's yearly camera offence reports are about 10 MB zipped; data.sa.gov.au is sent only this User-Agent.
+        usageHttp = UrlConnectionFeedHttp(maxBytes = 40L * 1024 * 1024, readTimeoutMs = 120_000, userAgent = "CalmMaps/0.1 (Android)"),
     )
 
     val rbtMarkers = RbtMarkerRepository(File(dir, "rbt-markers.json"), Clock.systemDefaultZone())
@@ -82,13 +85,24 @@ class DrivingData private constructor(context: Context) {
     companion object {
         @Volatile private var shared: DrivingData? = null
 
+        /** Wi-Fi or another network Android doesn't meter: camera usage files (about 25 MB a month) wait for one. */
+        private fun onUnmeteredNetwork(context: Context): Boolean {
+            val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+
         fun get(context: Context): DrivingData = shared ?: synchronized(this) {
             shared ?: DrivingData(context.applicationContext).also { shared = it }
         }
     }
 }
 
-/** The once-a-day check (ADR 0008 point 2): fetches whatever enabled state's lists are due. Failures are recorded as stale, not retried. */
+/**
+ * The once-a-day check (ADR 0008 point 2): fetches whatever enabled state's lists are due, and on Wi-Fi the monthly
+ * camera usage files (SA). Failures are recorded as stale, not retried.
+ */
 class CameraRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         DrivingData.get(applicationContext).cameras.refreshDue()

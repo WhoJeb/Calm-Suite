@@ -33,16 +33,42 @@ class CameraFeed(
 }
 
 /**
+ * Where a state publishes which mobile camera sites were actually used, and on which days (SA's yearly camera offence
+ * reports, ADR 0008 amendment "Hotspots from where cameras were used"). Fetched monthly, on Wi-Fi only (the files are
+ * about 10 MB each), and kept on the phone as a small per-code list of days ([MobileCameraUsage.encode]).
+ *
+ * @property id stable, for the phone's cached copies (`<id>:<year>`).
+ * @property sitesFeed the [CameraFeed] whose sites the codes belong to; [codesBySite] reads its saved copy.
+ * @property listingUrl a page naming the yearly files; [files] reads it into (year, URL), newest first.
+ * @property keepFiles how many of the newest yearly files cover [HotspotWindow.LONGEST].
+ */
+class CameraUsageFeed(
+    val id: String,
+    val sitesFeed: String,
+    val name: String,
+    val listingUrl: String,
+    val licence: Licence,
+    val keepFiles: Int,
+    val files: (listing: ByteArray) -> List<Pair<Int, String>>,
+    val codesBySite: (sitesList: ByteArray) -> Map<String, List<String>>,
+    /** One yearly file's CSV, streamed (unzipped on the way). Throws [CameraListFormatException] on a format change. */
+    val read: (csv: java.io.InputStream) -> MobileCameraUsage,
+)
+
+/**
  * Everything the phone fetches for one state.
  *
  * @property credit the attribution line the licence asks for (ADR 0008 point 8).
  * @property note why some lists are missing, shown under the state on the Driving data screen.
+ * @property usage where the state says which mobile sites were used; null when it publishes only approved sites, which
+ *   are then drawn only at street-level zoom.
  */
 data class StateCameraSource(
     val state: AuState,
     val feeds: List<CameraFeed>,
     val credit: String,
     val note: String = "",
+    val usage: CameraUsageFeed? = null,
 ) {
     /** No open licence: used on this phone for its owner only, never passed on (ADR 0008 consequences). */
     val personalUseOnly: Boolean get() = feeds.any { it.licence == Licence.PERSONAL_USE }
@@ -95,6 +121,18 @@ object CameraFeeds {
             ),
             credit = "South Australia Police (data.sa.gov.au), CC BY",
             note = "SA Police's daily list and fixed cameras are behind a bot check the phone can't pass.",
+            usage = CameraUsageFeed(
+                id = "sa-usage",
+                sitesFeed = "sa-mobile",
+                name = "Where mobile cameras were used (camera offence reports, monthly on Wi-Fi)",
+                listingUrl = SaCameraOffenceReader.PACKAGE_URL,
+                licence = Licence.CC_BY,
+                // Financial years run July to June: any 24 months fall within three of them.
+                keepFiles = 3,
+                files = SaCameraOffenceReader::offenceReportUrls,
+                codesBySite = SaCameraReader::codesBySite,
+                read = SaCameraOffenceReader::readMobileUsage,
+            ),
         ),
         StateCameraSource(
             AuState.WA,

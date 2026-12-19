@@ -154,6 +154,7 @@ val MOBILE_CAMERA_TYPES: Set<AlertType> = setOf(AlertType.MOBILE_APPROVED_SITE, 
 /**
  * The alerts a drive looks ahead through. With [mobileSiteAlerts] off (the user's switch in Driving data), mobile
  * camera sites still draw on the map but never raise the "Camera 400 m" chip; fixed cameras and RBT markers do.
+ * A site with usage data that wasn't used in the hotspot window (drawn faint by "Show all approved sites") never alerts.
  */
 fun alertsForDrive(alerts: List<Alert>, mobileSiteAlerts: Boolean): List<Alert> =
-    if (mobileSiteAlerts) alerts else alerts.filterNot { it.type in MOBILE_CAMERA_TYPES }
+    if (mobileSiteAlerts) alerts.filterNot { it.hotspot?.days == 0 } else alerts.filterNot { it.type in MOBILE_CAMERA_TYPES }
