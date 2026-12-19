@@ -1,68 +1,253 @@
 package app.calm.maps.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import app.calm.maps.core.place.Place
+import app.calm.maps.data.places.ListWithPlaces
+import app.calm.maps.data.places.MockupSeed
+import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.places.nearbyLocality
+import app.calm.maps.data.places.withPlaces
+import app.calm.maps.data.settings.LayerSettings
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.BottomScrim
+import app.calm.maps.ui.components.PillChip
+import app.calm.maps.ui.components.RoundButton
 import app.calm.maps.ui.components.SearchBar
 import app.calm.maps.ui.components.SquareButton
 import app.calm.maps.ui.components.TopScrim
+import app.calm.maps.ui.components.floatShadow
+import app.calm.maps.ui.layers.ApplyLayerChoices
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
+import app.calm.maps.ui.savedlists.color
 import app.calm.maps.ui.theme.CalmIcons
+import app.calm.maps.ui.theme.ListColours
 import app.calm.maps.ui.theme.M
+import app.calm.maps.ui.theme.MeridianColors
+import app.calm.maps.ui.theme.MeridianDay
+import app.calm.maps.ui.theme.MeridianNight
+import app.calm.maps.ui.theme.MeridianPalette
+
+/** A one-tap chip's place and its typical drive time in minutes (null until routing exists). */
+data class Shortcut(val place: Place?, val minutes: Int? = null)
 
 /**
- * Mockup screen 01 ("01 · Home"; 09 in the light palette): the shared map full screen behind soft scrims, the
- * layers and locate buttons on the right, and the search bar at the bottom where the thumb is.
+ * Mockup screen 01 ("01 · Home"; 09 in the light palette): the shared map full screen behind soft scrims; the
+ * suburb chip top-left and the profile button top-right; layers and locate on the right; Home / Work / Coffee /
+ * Fuel chips (then the saved lists) above the search bar at the bottom, where the thumb is.
  *
- * TODO(mockup 01): Home / Work / Coffee / Fuel pill chips above the search bar (typical times, not traffic); the
- * suburb-and-weather pill chip top-left; the profile button top-right; locate centring on the user (needs location).
+ * Home is the first screen, so it also puts the stored layer choices and saved lists' pins on the map.
  */
 @Composable
 fun HomeScreen(navigator: Navigator) {
     val map = LocalMapController.current
+    val context = LocalContext.current
+    val repository = remember { SavedPlacesRepository.get() }
+    val settings = remember { LayerSettings.get(context) }
     LaunchedEffect(Unit) { map.setInsets(MapInsets.NONE) }
+    ApplyLayerChoices(map, settings, repository)
+
+    val home by repository.home.collectAsState(initial = null)
+    val work by repository.work.collectAsState(initial = null)
+    val lists by repository.lists.collectAsState(initial = emptyList())
+    val places by repository.places.collectAsState(initial = emptyList())
+    val camera by map.camera.collectAsState()
+    val suburb = remember(places, camera.target) { nearbyLocality(places, camera.target) }
+    val locate = rememberLocateAction(map, M.colors.teal)
+
+    HomeContent(
+        suburb = suburb,
+        // TODO(weather): the temperature after the suburb ("· 22°") once a weather source exists.
+        temperature = null,
+        // TODO(routing): typical drive times on the Home and Work chips (ADR 0004: typical, never live traffic).
+        home = Shortcut(home),
+        work = Shortcut(work),
+        lists = remember(lists, places) { withPlaces(lists, places) },
+        onPlace = { navigator.open(Screen.PlaceCard(it)) },
+        onQuery = { navigator.open(Screen.Search(it)) },
+        onSearch = { navigator.open(Screen.Search()) },
+        onSavedLists = { navigator.open(Screen.SavedLists) },
+        onLayers = { navigator.open(Screen.Layers) },
+        onLocate = locate,
+        onProfile = { /* TODO(settings): profile and settings screen; not in the mockups yet. */ },
+    )
+}
+
+/** Everything Home draws over the map, positioned as in the 412×892 mockup and moved clear of the system bars. */
+@Composable
+fun HomeContent(
+    suburb: String?,
+    temperature: String?,
+    home: Shortcut,
+    work: Shortcut,
+    lists: List<ListWithPlaces>,
+    onPlace: (Place) -> Unit,
+    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
+    onSavedLists: () -> Unit,
+    onLayers: () -> Unit,
+    onLocate: () -> Unit,
+    onProfile: () -> Unit,
+) {
+    val c = M.colors
+    // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
+    // bottom (above the gesture bar); a taller status or navigation bar pushes them in.
+    val top = max(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp, 52.dp)
+    val bottom = max(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 14.dp, 38.dp)
 
     Box(Modifier.fillMaxSize()) {
         TopScrim(Modifier.align(Alignment.TopCenter))
-        BottomScrim(Modifier.align(Alignment.BottomCenter), height = 240.dp)
+        BottomScrim(Modifier.align(Alignment.BottomCenter), height = 240.dp + (bottom - 38.dp))
 
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(
-                Modifier.align(Alignment.End).padding(end = 2.dp, bottom = 64.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                SquareButton(CalmIcons.Layers, "Layers", onClick = { navigator.open(Screen.Layers) })
-                SquareButton(CalmIcons.Locate, "Show my location", onClick = { /* TODO(location) */ }, fab = true, tint = M.colors.teal)
-            }
-            // The map data's attribution (OpenFreeMap requires it); MapLibre's own is off, under the scrims.
-            Text(
-                "OpenFreeMap · © OpenMapTiles · © OpenStreetMap",
-                style = M.type.fine,
-                modifier = Modifier.align(Alignment.End).padding(end = 6.dp),
+        // Top-left: which suburb you're in. Top-right: profile and settings.
+        if (suburb != null) {
+            PillChip(
+                suburb, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = top),
+                icon = MoreIcons.Sun, iconTint = if (c.dark) c.teal else SUN_DAY, sub = temperature?.let { "· $it" },
             )
-            SearchBar(
-                onClick = { navigator.open(Screen.Search()) },
-                onSavedLists = { navigator.open(Screen.SavedLists) },
+        }
+        RoundButton(MoreIcons.User, "Profile and settings", onProfile, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = top))
+
+        // Right: layers, then locate (190dp up in the mockup: 152dp above the search bar's foot).
+        Column(
+            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 152.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SquareButton(CalmIcons.Layers, "Layers", onClick = onLayers)
+            SquareButton(CalmIcons.Locate, "Show my location", onClick = onLocate, fab = true, tint = c.teal)
+        }
+        // The map data's credit (OpenFreeMap requires it; not in the mockup): just above the chips, on the right.
+        Text(
+            "OpenFreeMap · © OpenMapTiles · © OpenStreetMap",
+            style = M.type.fine,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 72.dp + 36.dp + 4.dp),
+        )
+
+        // One-tap chips, 14dp above the search bar; they run off the right edge and scroll.
+        QuickChips(
+            home, work, lists, onPlace, onQuery, onSavedLists,
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = bottom + 72.dp - CHIP_SHADOW_ROOM),
+        )
+        SearchBar(
+            onClick = onSearch,
+            onSavedLists = onSavedLists,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = bottom),
+        )
+    }
+}
+
+/** Home, Work, Coffee, Fuel (ADR 0004 decision 6), then one chip per saved list. */
+@Composable
+private fun QuickChips(
+    home: Shortcut,
+    work: Shortcut,
+    lists: List<ListWithPlaces>,
+    onPlace: (Place) -> Unit,
+    onQuery: (String) -> Unit,
+    onSavedLists: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = M.colors
+    Row(
+        // Vertical room so the chips' shadows aren't cut off by the scrolling row.
+        modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, top = CHIP_SHADOW_ROOM, bottom = CHIP_SHADOW_ROOM),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PillChip(
+            "Home", icon = MoreIcons.Home, iconTint = c.accentIcon, sub = home.minutes?.let { "$it min" },
+            onClick = { home.place?.let(onPlace) ?: onQuery("Home") },
+        )
+        PillChip(
+            "Work", icon = MoreIcons.Brief, iconTint = ListColours.Green, sub = work.minutes?.let { "$it min" },
+            onClick = { work.place?.let(onPlace) ?: onQuery("Work") },
+        )
+        PillChip("Coffee", icon = MoreIcons.Cup, iconTint = c.ink2, onClick = { onQuery("Coffee") })
+        PillChip("Fuel", icon = MoreIcons.Fuel, iconTint = c.ink2, onClick = { onQuery("Fuel") })
+        for ((list, _) in lists) {
+            ListPillChip(list.name, list.colour.color, onClick = onSavedLists)
+        }
+        Spacer(Modifier.width(6.dp))
+    }
+}
+
+/** `.pillchip` for a saved list: its colour dot (`.dot`, 10dp) where the other chips have an icon. */
+@Composable
+private fun ListPillChip(name: String, colour: Color, onClick: () -> Unit) {
+    val c = M.colors
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.height(36.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).clip(shape)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Box(Modifier.size(10.dp).background(colour, CircleShape))
+        Text(name, style = M.type.chip, maxLines = 1)
+    }
+}
+
+/** The light palette's sun (`#C77D2E` in mockup 09); dark uses teal. */
+private val SUN_DAY = Color(0xFFC77D2E)
+private val CHIP_SHADOW_ROOM: Dp = 12.dp
+
+@Composable
+private fun HomePreview(c: MeridianColors) {
+    MeridianPalette(c) {
+        Box(Modifier.fillMaxSize().background(if (c.dark) Color(0xFF0F1A27) else Color(0xFFE7E0D2))) {
+            val home = MockupSeed.places.first { it.label == SavedPlacesRepository.HOME_LABEL }
+            val work = MockupSeed.places.first { it.label == SavedPlacesRepository.WORK_LABEL }
+            HomeContent(
+                suburb = "Newtown", temperature = "22°",
+                home = Shortcut(home, 12), work = Shortcut(work, 25),
+                lists = withPlaces(MockupSeed.lists, MockupSeed.places),
+                onPlace = {}, onQuery = {}, onSearch = {}, onSavedLists = {}, onLayers = {}, onLocate = {}, onProfile = {},
             )
         }
     }
 }
+
+@Preview(name = "01 Home, dark", widthDp = 412, heightDp = 892)
+@Composable
+private fun HomeDarkPreview() = HomePreview(MeridianNight)
+
+@Preview(name = "09 Home, light", widthDp = 412, heightDp = 892)
+@Composable
+private fun HomeLightPreview() = HomePreview(MeridianDay)

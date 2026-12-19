@@ -1,0 +1,34 @@
+package app.calm.maps.ui.layers
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.places.withPlaces
+import app.calm.maps.data.settings.LayerSettings
+import app.calm.maps.ui.map.MapController
+import app.calm.maps.ui.map.MapLayer
+import app.calm.maps.ui.savedlists.showSavedLists
+
+/**
+ * Keeps the shared map in step with the stored layer choices: the base map, every layer, and the saved lists'
+ * pins. Home draws this (it is the first screen, so the stored choices reach the map at launch), and so does the
+ * layers sheet while it is open.
+ */
+@Composable
+fun ApplyLayerChoices(map: MapController, settings: LayerSettings, places: SavedPlacesRepository) {
+    val choices by settings.choices.collectAsState()
+    val lists by places.lists.collectAsState(initial = null)
+    val all by places.places.collectAsState(initial = null)
+
+    LaunchedEffect(map, choices.baseMap) { map.setBaseMap(choices.baseMap) }
+    LaunchedEffect(map, choices.layers) {
+        for (layer in MapLayer.entries) map.setLayerVisible(layer, choices.isOn(layer) && layer in LayersSheet.WORKING)
+    }
+    val withPlaces = remember(lists, all) { lists?.let { l -> all?.let { withPlaces(l, it) } } }
+    LaunchedEffect(map, withPlaces, choices.savedPins) {
+        withPlaces?.let { map.showSavedLists(it, choices.savedPins) }
+    }
+}

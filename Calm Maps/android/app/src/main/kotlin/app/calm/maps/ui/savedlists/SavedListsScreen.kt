@@ -1,43 +1,345 @@
 package app.calm.maps.ui.savedlists
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.calm.maps.core.place.Categories
+import app.calm.maps.core.place.Place
+import app.calm.maps.data.places.ListWithPlaces
+import app.calm.maps.data.places.MockupSeed
+import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.places.withPlaces
+import app.calm.maps.data.settings.LayerSettings
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.CalmBottomSheet
 import app.calm.maps.ui.components.SheetHeight
+import app.calm.maps.ui.components.TopScrim
 import app.calm.maps.ui.components.rememberSheetState
+import app.calm.maps.ui.home.MoreIcons
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
+import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
+import app.calm.maps.ui.theme.MeridianColors
+import app.calm.maps.ui.theme.MeridianDay
+import app.calm.maps.ui.theme.MeridianNight
+import app.calm.maps.ui.theme.MeridianPalette
+import kotlinx.coroutines.launch
+
+/** Mockup 08's sheet starts 232dp down the 892dp phone, leaving a strip of map for the open list's pins. */
+private const val HALF_FRACTION = (892f - 232f) / 892f
 
 /**
- * Mockup screen 08 ("08 · Saved lists"): the user's lists and the places in them.
- *
- * TODO(mockup 08): each list with its own colour and icon (`ListColours`), used by its pins on the map
- * (`MapController.setPins(PinGroups.list(id), …)`); places with address line and the user's note; a map strip
- * showing only the open list's pins; hide a list without deleting it. Needs the saved-list repository.
+ * Mockup screen 08 ("08 · Saved lists"): every list with its colour, icon and count. Tapping a list opens it in
+ * place to show its places (address line and the user's note) and narrows the map strip above to just its pins;
+ * the ⋮ menu shows or hides a list on the map without deleting it. Tapping a place opens its place card.
  */
 @Composable
 fun SavedListsScreen(navigator: Navigator) {
     val map = LocalMapController.current
-    val sheet = rememberSheetState(SheetHeight.FULL, setOf(SheetHeight.HALF, SheetHeight.FULL))
-    DisposableEffect(Unit) { onDispose { map.setInsets(MapInsets.NONE) } }
+    val context = LocalContext.current
+    val repository = remember { SavedPlacesRepository.get() }
+    val settings = remember { LayerSettings.get(context) }
+    val scope = rememberCoroutineScope()
+    val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
+    var visible by remember { mutableStateOf(0.dp) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    CalmBottomSheet(sheet, onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) }) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    val lists by repository.lists.collectAsState(initial = emptyList())
+    val places by repository.places.collectAsState(initial = emptyList())
+    val choices by settings.choices.collectAsState()
+    val all = remember(lists, places) { withPlaces(lists, places) }
+
+    // The map strip: only the open list's pins, framed; otherwise the lists as the layers sheet has them.
+    LaunchedEffect(openId, all, choices.savedPins) { map.showSavedLists(all, choices.savedPins, only = openId) }
+    LaunchedEffect(openId, all.isNotEmpty()) {
+        all.firstOrNull { it.list.id == openId }?.let { open -> map.fitBounds(open.places.map { it.point }) }
+    }
+    val latestAll by rememberUpdatedState(all)
+    val latestSavedPins by rememberUpdatedState(choices.savedPins)
+    DisposableEffect(Unit) {
+        onDispose {
+            map.setInsets(MapInsets.NONE)
+            map.showSavedLists(latestAll, latestSavedPins)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        TopScrim(Modifier.align(Alignment.TopCenter))
+        CalmBottomSheet(
+            sheet,
+            halfFraction = HALF_FRACTION,
+            onVisibleHeight = { visible = it; map.setInsets(MapInsets(bottom = it.value)) },
         ) {
-            Text("Saved lists", style = M.type.title)
-            Text("TODO: mockup screen 08", style = M.type.fine)
+            SavedListsContent(
+                lists = all,
+                openId = openId,
+                visibleHeight = visible,
+                onList = { id -> openId = if (openId == id) null else id },
+                onPlace = { navigator.open(Screen.PlaceCard(it)) },
+                onShownOnMap = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
+                onNewList = { /* TODO(new list): naming, colour and icon picker; not drawn in the mockups yet. */ },
+            )
         }
     }
 }
+
+/** The sheet's contents below the handle, scrolling within the part of the sheet on screen. */
+@Composable
+fun SavedListsContent(
+    lists: List<ListWithPlaces>,
+    openId: String?,
+    visibleHeight: Dp,
+    onList: (String) -> Unit,
+    onPlace: (Place) -> Unit,
+    onShownOnMap: (String, Boolean) -> Unit,
+    onNewList: () -> Unit,
+) {
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Column(
+        Modifier.fillMaxWidth().height((visibleHeight - HANDLE_HEIGHT).coerceAtLeast(0.dp)).verticalScroll(rememberScrollState()),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column {
+                Text("SAVED", style = M.type.eyebrow)
+                Text("Your lists", style = M.type.title, modifier = Modifier.padding(top = 4.dp))
+            }
+            NewListChip(onNewList)
+        }
+        var afterOpen = false
+        for (item in lists) {
+            if (item.list.id == openId) {
+                OpenList(item, onToggle = { onList(item.list.id) }, onPlace = onPlace, onShownOnMap = onShownOnMap)
+                afterOpen = true
+            } else {
+                ListRow(item, Modifier.padding(top = if (afterOpen) 4.dp else 0.dp)) { onList(item.list.id) }
+                afterOpen = false
+            }
+        }
+        Spacer(Modifier.height(24.dp + navBottom))
+    }
+}
+
+/** `.chip` with a peach edge: "+ New list". */
+@Composable
+private fun NewListChip(onClick: () -> Unit) {
+    val c = M.colors
+    val shape = RoundedCornerShape(17.dp)
+    Row(
+        Modifier.height(36.dp).border(1.dp, c.accentIcon, shape).clip(shape).clickable(onClick = onClick).padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(MoreIcons.Plus, null, tint = c.accentIcon, modifier = Modifier.size(18.dp))
+        Text("New list", style = M.type.chip.copy(fontSize = 13.sp, color = c.accentIcon), maxLines = 1)
+    }
+}
+
+/** `.list-row`: the list's tile in its colour, name, count, and a chevron. */
+@Composable
+private fun ListRow(item: ListWithPlaces, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = M.colors
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ListTile(item)
+        ListText(item, open = false, Modifier.weight(1f))
+        Icon(MoreIcons.Chevron, "Open", tint = c.ink2, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** The open list: its row and places on a raised panel (surface2, 18dp corners, 10dp in from the sheet's edges). */
+@Composable
+private fun OpenList(
+    item: ListWithPlaces,
+    onToggle: () -> Unit,
+    onPlace: (Place) -> Unit,
+    onShownOnMap: (String, Boolean) -> Unit,
+) {
+    val c = M.colors
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().background(c.surface2, RoundedCornerShape(18.dp))) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).clickable(onClick = onToggle)
+                .padding(horizontal = 10.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ListTile(item)
+            ListText(item, open = true, Modifier.weight(1f))
+            Box {
+                Icon(
+                    MoreIcons.Dots, "List options", tint = c.ink2,
+                    modifier = Modifier.size(18.dp).clip(CircleShape).clickable { menu = true },
+                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
+                    val shown = item.list.shownOnMap
+                    DropdownMenuItem(
+                        text = { Text(if (shown) "Hide on map" else "Show on map", style = M.type.chip) },
+                        onClick = { menu = false; onShownOnMap(item.list.id, !shown) },
+                    )
+                }
+            }
+            Icon(MoreIcons.ChevronDown, "Close list", tint = c.ink, modifier = Modifier.size(18.dp))
+        }
+        Column(Modifier.padding(top = 2.dp, bottom = 8.dp)) {
+            for (place in item.places) PlaceRow(place, item.list.colour.color) { onPlace(place) }
+        }
+    }
+}
+
+/** `.tile` filled with the list's colour, its icon in white. */
+@Composable
+private fun ListTile(item: ListWithPlaces) {
+    val shape = RoundedCornerShape(13.dp)
+    Box(Modifier.size(42.dp).background(item.list.colour.color, shape), contentAlignment = Alignment.Center) {
+        Icon(item.list.icon.vector, null, tint = Color.White, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun ListText(item: ListWithPlaces, open: Boolean, modifier: Modifier) {
+    val c = M.colors
+    Column(modifier) {
+        Text(item.list.name, style = listTitle.copy(color = c.ink), maxLines = 1)
+        Text(countLine(item, open), style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/** "12 places", "8 places · showing on map" (open), "14 places · hidden on map". */
+internal fun countLine(item: ListWithPlaces, open: Boolean): String {
+    val count = if (item.count == 1) "1 place" else "${item.count} places"
+    return when {
+        !item.list.shownOnMap -> "$count · hidden on map"
+        open -> "$count · showing on map"
+        else -> count
+    }
+}
+
+/** "Cafe · 12 Smith St, Newtown": category, then house number and street, then suburb. */
+internal fun placeLine(place: Place): String {
+    val a = place.address
+    val street = listOfNotNull(a.houseNumber, a.street).joinToString(" ").ifBlank { null }
+    val address = listOfNotNull(street, a.locality).joinToString(", ")
+    val category = place.category?.let { Categories.displayName(it) ?: it.replace('_', ' ').replaceFirstChar(Char::uppercase) }
+    return listOfNotNull(category, address.ifBlank { null }).joinToString(" · ")
+}
+
+/** `.pinrow`: a dot in the list's colour on a faint line, the place's name, its line, and the user's note. */
+@Composable
+private fun PlaceRow(place: Place, colour: Color, onClick: () -> Unit) {
+    val c = M.colors
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBehind {
+                // `.pinrow::before`: a 2dp line 41dp in, in the list's colour at 25%.
+                drawRect(colour.copy(alpha = 0.25f), topLeft = Offset(41.dp.toPx(), 0f), size = Size(2.dp.toPx(), size.height))
+            }
+            .clickable(onClick = onClick)
+            .padding(start = 24.dp, end = 20.dp, top = 9.dp, bottom = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // `.pd`: 16dp with a 3dp ring in the panel's colour.
+        Box(Modifier.padding(top = 2.dp).size(16.dp).background(c.surface2, CircleShape).padding(3.dp).background(colour, CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(place.label ?: place.name ?: place.address.street ?: "Pin", style = pinTitle.copy(color = c.ink), maxLines = 1)
+            Text(placeLine(place), style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(top = 1.dp), maxLines = 1)
+            place.note?.let { note ->
+                Row(
+                    Modifier.padding(top = 6.dp).background(c.surface2, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(MoreIcons.Note, null, tint = c.ink2, modifier = Modifier.padding(top = 1.dp).size(15.dp))
+                    Text(note, style = noteText.copy(color = c.ink))
+                }
+            }
+        }
+    }
+}
+
+private val HANDLE_HEIGHT = 15.dp
+
+private val listTitle = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = (-0.01).em)
+private val pinTitle = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 18.sp)
+private val smallLine = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 15.sp)
+private val noteText = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 16.9.sp)
+
+@Composable
+private fun SavedListsPreview(c: MeridianColors) {
+    MeridianPalette(c) {
+        Box(Modifier.fillMaxSize().background(if (c.dark) Color(0xFF0F1A27) else Color(0xFFE7E0D2))) {
+            TopScrim(Modifier.align(Alignment.TopCenter))
+            val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
+            CalmBottomSheet(sheet, halfFraction = HALF_FRACTION) {
+                SavedListsContent(
+                    lists = withPlaces(MockupSeed.lists, MockupSeed.places),
+                    openId = MockupSeed.WANT_TO_GO,
+                    visibleHeight = 660.dp,
+                    onList = {}, onPlace = {}, onShownOnMap = { _, _ -> }, onNewList = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "08 Saved lists, dark", widthDp = 412, heightDp = 892)
+@Composable
+private fun SavedListsDarkPreview() = SavedListsPreview(MeridianNight)
+
+@Preview(name = "08 Saved lists, light", widthDp = 412, heightDp = 892)
+@Composable
+private fun SavedListsLightPreview() = SavedListsPreview(MeridianDay)

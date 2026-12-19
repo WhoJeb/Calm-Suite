@@ -3,6 +3,9 @@
 
     <!-- Map tiles and styles. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The locate button (mockup 01): asked for the first time it's tapped. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:name=".CalmMapsApplication"
