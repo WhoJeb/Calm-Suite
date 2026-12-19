@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.calm.maps.ui.components.floatShadow
-import app.calm.maps.ui.search.ScreenIcons
+import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.M
 
 /*
@@ -42,7 +42,7 @@ internal fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(ScreenIcons.Back, "Back", tint = c.ink, modifier = Modifier.size(22.dp))
+        Icon(CalmIcons.Back, "Back", tint = c.ink, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -54,7 +54,7 @@ internal fun SheetCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier
         modifier.size(36.dp).background(c.surface2, CircleShape).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(ScreenIcons.Close, "Close", tint = c.ink, modifier = Modifier.size(18.dp))
+        Icon(CalmIcons.Close, "Close", tint = c.ink, modifier = Modifier.size(18.dp))
     }
 }
 

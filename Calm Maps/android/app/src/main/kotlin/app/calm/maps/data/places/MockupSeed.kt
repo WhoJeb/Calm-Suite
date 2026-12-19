@@ -8,7 +8,7 @@ import java.util.UUID
 
 /**
  * Made-up saved places that look like mockups 01 and 08: Home and Work, and the four lists (Favourites, Want to
- * go, Work sites, Tassie trip). Only for the in-memory repository and previews; Room starts empty.
+ * go, Work sites, Tassie trip). Only for previews and tests: the app itself starts empty.
  *
  * "Want to go" holds the three places mockup 08 draws open (the mockup's "8 places" count is for a longer list
  * than it shows), so the open list matches the picture.

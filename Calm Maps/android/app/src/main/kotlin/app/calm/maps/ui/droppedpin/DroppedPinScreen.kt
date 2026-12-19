@@ -48,7 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.calm.maps.core.links.ShareLink
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.Trip
-import app.calm.maps.data.search.LocalCandidateSource
+import app.calm.maps.data.search.LocalLocationProvider
 import app.calm.maps.data.search.NearestAddress
 import app.calm.maps.data.search.PlaceSearch
 import app.calm.maps.ui.LocalAppContainer
@@ -70,11 +70,13 @@ import app.calm.maps.ui.placecard.OutlinedAction
 import app.calm.maps.ui.placecard.SheetCloseButton
 import app.calm.maps.ui.placecard.SmallPrimaryAction
 import app.calm.maps.ui.placecard.launch
-import app.calm.maps.ui.search.ScreenIcons
+import app.calm.maps.ui.savedlists.ListPickerState
+import app.calm.maps.ui.savedlists.SaveToListSheet
 import app.calm.maps.ui.search.belowStatusBar
 import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -82,26 +84,36 @@ import kotlinx.coroutines.launch
  * and the card names the nearest address straight away ("Near 14 Church St") with the suburb and the distance.
  *
  * The pin can be dragged: a touch target over it moves the pin and the address follows as it goes; letting go
- * re-centres on the new spot. Tapping the coordinates copies them. Directions opens the route preview to the pin;
- * Share sends `ShareLink`'s text; Save waits for saved lists (TODO(storage)).
+ * re-centres on the new spot. Tapping the coordinates copies them. Directions opens the route preview to the pin
+ * (and stores it, ADR 0006 decision 1); Share sends `ShareLink`'s text; Save opens the list picker and then the
+ * saved place's card.
  *
- * The reverse lookup runs through [PlaceSearch.nearestAddress] over the [LocalCandidateSource] (the fake for now).
+ * The reverse lookup runs through [PlaceSearch.nearestAddress]: own places first, then (once the pin is still)
+ * Photon's reverse lookup when online.
  */
 @Composable
 fun DroppedPinScreen(state: Screen.DroppedPin, navigator: Navigator) {
     val map = LocalMapController.current
     val container = LocalAppContainer.current
-    val source = LocalCandidateSource.current
+    val location = LocalLocationProvider.current
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val peach = M.colors.accent
-    val engine = remember(source) { PlaceSearch(container.search, source) }
-    // Distances are from where the map was when the pin dropped (TODO(location): from the user).
-    val origin = remember { map.camera.value.target }
+    val engine = remember { PlaceSearch(container.search, container.localSearch, container.onlineSearch) }
+    // Distances are from the user when known, else from where the map was when the pin dropped.
+    val origin = remember { location.lastKnown() ?: map.camera.value.target }
     var pin by remember(state.point) { mutableStateOf(state.point) }
     var dragging by remember { mutableStateOf(false) }
-    val nearest by produceState<NearestAddress?>(null, pin) { value = engine.nearestAddress(pin) }
+    val nearest by produceState<NearestAddress?>(null, pin, dragging) {
+        value = engine.nearestAddress(pin)
+        // Online only once the pin is still, and after a moment, so a drag doesn't send a request per frame.
+        if (value == null && !dragging) {
+            delay(REVERSE_DEBOUNCE_MS)
+            value = engine.nearestAddress(pin, useOnline = true)
+        }
+    }
+    var picker by remember { mutableStateOf<ListPickerState?>(null) }
     val camera by map.camera.collectAsStateWithLifecycle()
     var sheetHeight by remember { mutableStateOf(SheetDefaults.PeekHeight) }
     val sheet = rememberSheetState(SheetHeight.PEEK, setOf(SheetHeight.PEEK, SheetHeight.HALF))
@@ -139,8 +151,13 @@ fun DroppedPinScreen(state: Screen.DroppedPin, navigator: Navigator) {
             },
             onBack = { navigator.back() },
             onClose = { navigator.back() },
-            onDirections = { navigator.open(Screen.RoutePreview(Trip(listOf(Stop(DroppedPinUi.placeFor(pin, nearest)))))) },
-            onSave = { /* TODO(storage): save to a list; that stores the place (ADR 0006 decision 1) */ },
+            onDirections = {
+                scope.launch {
+                    val stored = container.savedPlaces.recordUse(DroppedPinUi.placeFor(pin, nearest))
+                    navigator.open(Screen.RoutePreview(Trip(listOf(Stop(stored)))))
+                }
+            },
+            onSave = { picker = ListPickerState() },
             onShare = {
                 val text = ShareLink.build(pin, ui.title.takeIf { nearest != null }).text
                 context.launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
@@ -152,7 +169,21 @@ fun DroppedPinScreen(state: Screen.DroppedPin, navigator: Navigator) {
             },
         )
     }
+    picker?.let { current ->
+        SaveToListSheet(
+            place = DroppedPinUi.placeFor(pin, nearest),
+            title = ui.title,
+            state = current,
+            onState = { picker = it },
+            // Saved: the pin is a place now, so its card takes over (the selected pin replaces the dropped one).
+            onSaved = { saved -> picker = null; navigator.replace(Screen.PlaceCard(saved)) },
+            onDismiss = { picker = null },
+        )
+    }
 }
+
+/** How long a still pin waits before asking Photon what is there. */
+private const val REVERSE_DEBOUNCE_MS = 300L
 
 /** A 56dp invisible touch target over the pin that drags it. */
 @Composable
@@ -252,9 +283,9 @@ private fun DroppedPinCard(
         }
         CoordinateChip(ui.coordinates, onCopy, Modifier.padding(start = 22.dp, top = 10.dp))
         Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallPrimaryAction("Directions", ScreenIcons.Directions, onDirections, Modifier.weight(1.5f))
+            SmallPrimaryAction("Directions", CalmIcons.Directions, onDirections, Modifier.weight(1.5f))
             OutlinedAction("Save", CalmIcons.Bookmark, onSave, Modifier.weight(1f), height = 48.dp)
-            OutlinedAction("Share", ScreenIcons.Share, onShare, Modifier.weight(1f), height = 48.dp)
+            OutlinedAction("Share", CalmIcons.Share, onShare, Modifier.weight(1f), height = 48.dp)
         }
     }
 }
@@ -273,7 +304,7 @@ private fun CoordinateChip(text: String, onCopy: () -> Unit, modifier: Modifier 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(ScreenIcons.Copy, "Copy coordinates", tint = c.ink2, modifier = Modifier.size(15.dp))
+        Icon(CalmIcons.Copy, "Copy coordinates", tint = c.ink2, modifier = Modifier.size(15.dp))
         Text(
             text,
             style = TextStyle(
@@ -299,7 +330,7 @@ private fun DragHint(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Icon(ScreenIcons.Move, null, tint = c.background, modifier = Modifier.size(15.dp))
+            Icon(CalmIcons.Move, null, tint = c.background, modifier = Modifier.size(15.dp))
             Text(
                 "Drag the pin to fine-tune",
                 style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 16.sp, color = c.background),

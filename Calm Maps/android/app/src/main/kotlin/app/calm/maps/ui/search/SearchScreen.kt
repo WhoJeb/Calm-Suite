@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,38 +72,54 @@ import app.calm.maps.ui.map.MapEvent
 import app.calm.maps.ui.map.MapInsets
 import app.calm.maps.ui.map.MapPin
 import app.calm.maps.ui.map.PinGroups
-import app.calm.maps.data.search.FakeCandidateSource
-import app.calm.maps.data.search.LocalCandidateSource
+import app.calm.maps.core.search.Search
+import app.calm.maps.data.search.LocalLocationProvider
 import app.calm.maps.data.search.PlaceSearch
+import app.calm.maps.data.search.SearchPoints
 import app.calm.maps.ui.theme.Inter
+import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.M
 
 /**
  * Mockup screen 02 ("02 · Search"): a full sheet of results with the search box right above the keyboard.
  *
- * Every keystroke runs `LinkParser` then `:core`'s `Search` (parse and rank) over the [LocalCandidateSource]; rows
- * are drawn from `ResultLineFormatter`. Tapping a row opens its place card; ↖ copies it into the box; "Show all N
- * results on the map" pins them all ([PinGroups.SEARCH]) and drops the sheet to half height.
+ * Every keystroke runs `LinkParser` then `:core`'s `Search` (parse and rank) over the phone's layers (own places,
+ * from Room); once typing pauses, Photon is asked too and its answers merged in. Without signal the list says
+ * "Offline: showing saved places". Rows are drawn from `ResultLineFormatter`. Tapping a row opens its place card;
+ * ↖ copies it into the box; "Show all N results on the map" pins them all ([PinGroups.SEARCH]) and drops the sheet
+ * to half height. The empty box lists Home, Work and recents.
  *
- * Distances are from the map centre until the app knows where the user is (TODO(location)). An empty box should
- * list Home, Work and recents (TODO(storage)).
+ * Distances are from the user when the [LocalLocationProvider] knows where they are, else from the map centre.
  */
 @Composable
 fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     val map = LocalMapController.current
     val container = LocalAppContainer.current
-    val source = LocalCandidateSource.current
+    val location = LocalLocationProvider.current
+    val repository = container.savedPlaces
     val scope = rememberCoroutineScope()
     val model = remember {
-        val initial = state.query.ifEmpty { (source as? FakeCandidateSource)?.takeDemoQuery().orEmpty() }
+        val points = SearchPoints.of(location.lastKnown(), map.camera.value.target)
         SearchModel(
-            engine = PlaceSearch(container.search, source),
+            engine = PlaceSearch(container.search, container.localSearch, container.onlineSearch),
             scope = scope,
-            initialText = initial,
-            origin = map.camera.value.target,
-            fromMapCentre = true,
+            initialText = state.query,
+            origin = points.origin,
+            fromMapCentre = points.fromMapCentre,
             now = { container.clock.instant() },
+            searchPoint = points.searchPoint,
         )
+    }
+    // The user's own words join the built-in vocabulary (ADR 0006 decision 4.6).
+    val aliases by repository.aliases.collectAsState(initial = emptyList())
+    LaunchedEffect(aliases) {
+        if (aliases.isNotEmpty()) model.engine = PlaceSearch(Search(aliases), container.localSearch, container.onlineSearch)
+    }
+    val home by repository.home.collectAsState(initial = null)
+    val work by repository.work.collectAsState(initial = null)
+    val recents by repository.recents.collectAsState(initial = emptyList())
+    LaunchedEffect(home, work, recents) {
+        model.suggestions = suggestionGroups(home, work, recents, model.origin, container.clock.instant())
     }
     val sheet = rememberSheetState(SheetHeight.FULL, setOf(SheetHeight.HALF, SheetHeight.FULL))
     val focus = remember { FocusRequester() }
@@ -192,11 +209,14 @@ internal fun SearchSheet(
                         Chip(f.label, style = if (f == ui.filter) ChipStyle.ON else ChipStyle.OUTLINED, onClick = { onFilter(f) })
                     }
                 }
+                if (ui.offline) {
+                    Text("Offline: showing saved places", style = resultLineStyle(), modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp))
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
                         ui.groups.isNotEmpty() -> ResultList(ui, onOpen, onFill, onShowAll)
                         ui.needsSignal -> Notice("This short link needs signal to open.")
-                        ui.noMatch -> Notice("No match for \u2018${ui.text}\u2019", linkIcon = ScreenIcons.Pin, link = "Drop a pin instead", onLink = onDropPin)
+                        ui.noMatch -> Notice("No match for \u2018${ui.text}\u2019", linkIcon = CalmIcons.Pin, link = "Drop a pin instead", onLink = onDropPin)
                     }
                 }
                 SearchBox(
@@ -227,11 +247,11 @@ private fun ResultList(ui: SearchUi, onOpen: (SearchRow) -> Unit, onFill: (Searc
         totalRows = ui.total,
         item = { item ->
             when (item) {
-                is ListItem.Header -> GroupHeader(item.group, item.first, ui.fromMapCentre)
+                is ListItem.Header -> GroupHeader(item.group, item.first, ui.fromMapCentre && !ui.suggestions)
                 is ListItem.Result -> ResultRow(item.row, onOpen = { onOpen(item.row) }, onFill = { onFill(item.row) })
             }
         },
-        footer = { ShowAllLink(ui.total, onShowAll) },
+        footer = { if (!ui.suggestions) ShowAllLink(ui.total, onShowAll) },
     )
 }
 
@@ -296,7 +316,7 @@ private fun GroupHeader(group: RowGroup, first: Boolean, fromMapCentre: Boolean)
 /** "Show all 14 results on the map": peach, 14sp bold, the map icon. */
 @Composable
 private fun ShowAllLink(total: Int, onClick: () -> Unit) {
-    PeachLink(if (total == 1) "Show it on the map" else "Show all $total results on the map", ScreenIcons.Map, onClick)
+    PeachLink(if (total == 1) "Show it on the map" else "Show all $total results on the map", CalmIcons.Map, onClick)
 }
 
 @Composable
@@ -344,7 +364,7 @@ private fun SearchBox(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(ScreenIcons.Back, "Back", tint = c.ink2, modifier = Modifier.size(22.dp).clip(CircleShape).clickable(onClick = onBack))
+        Icon(CalmIcons.Back, "Back", tint = c.ink2, modifier = Modifier.size(22.dp).clip(CircleShape).clickable(onClick = onBack))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
                 value = field,
@@ -362,7 +382,7 @@ private fun SearchBox(
             Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClear),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(ScreenIcons.Close, "Clear", tint = c.ink2, modifier = Modifier.size(22.dp))
+            Icon(CalmIcons.Close, "Clear", tint = c.ink2, modifier = Modifier.size(22.dp))
         }
     }
 }

@@ -81,10 +81,66 @@ class PlaceSearchTest {
         assertEquals("-33.897800, 151.180100", PlaceSearch.coordinateClipText(FakeCandidateSource.DROPPED_PIN))
     }
 
+    // ---- The online layer ----------------------------------------------------------------------------------
+
+    /** An online layer that answers with [places], or throws [OnlineUnavailable] when [offline]. */
+    private class FakeOnline(private val places: List<app.calm.maps.core.place.Place>, private val offline: Boolean = false) : CandidateSource {
+        var asked = 0
+        override suspend fun find(query: app.calm.maps.core.search.ParsedQuery, searchPoint: app.calm.maps.core.geo.LatLng) =
+            if (offline) throw OnlineUnavailable("no signal")
+            else places.map { app.calm.maps.core.search.Candidate(it, app.calm.maps.core.search.SearchLayer.ONLINE) }.also { asked++ }
+        override suspend fun near(point: app.calm.maps.core.geo.LatLng, radiusMetres: Double) =
+            if (offline) throw OnlineUnavailable("no signal") else places.also { asked++ }
+    }
+
+    private val photonNewtown = PhotonJson.parse(javaClass.getResource("/photon/search-smith-st.json")!!.readText())
+
     @Test
-    fun theDemoQueryShowsOnce() {
-        val fake = FakeCandidateSource()
-        assertEquals("12 smith st", fake.takeDemoQuery())
-        assertNull(fake.takeDemoQuery())
+    fun onlineAnswersMergeIntoOneRankedList() = runTest {
+        val online = PlaceSearch(Search(), FakeCandidateSource(seeds = emptyList()), FakeOnline(photonNewtown))
+        val local = online.search("12 brown st", from, now)
+        assertTrue(local.results.isEmpty())
+        assertEquals(OnlineStatus.NOT_ASKED, local.online)
+        assertTrue(online.wantsOnline(local))
+        val merged = online.searchWithOnline("12 brown st", from, now)
+        assertEquals(OnlineStatus.ANSWERED, merged.online)
+        assertEquals("Brown St", merged.results.single().place.address.street)
+    }
+
+    @Test
+    fun offlineKeepsTheLocalResultsAndSaysSo() = runTest {
+        val offline = PlaceSearch(Search(), FakeCandidateSource(), FakeOnline(emptyList(), offline = true))
+        val outcome = offline.searchWithOnline("12 smith st", from, now)
+        assertEquals(OnlineStatus.UNAVAILABLE, outcome.online)
+        assertEquals(14, outcome.results.size)
+    }
+
+    @Test
+    fun onlineWaitsForThreeCharactersAndIsNeverAskedForLinks() = runTest {
+        val online = PlaceSearch(Search(), FakeCandidateSource(), FakeOnline(emptyList()))
+        assertTrue(!online.wantsOnline(online.search("12", from, now)))
+        assertTrue(online.wantsOnline(online.search("12 s", from, now)))
+        assertTrue(!online.wantsOnline(online.search("-33.8978, 151.1801", from, now)))
+        assertTrue(!engine.wantsOnline(engine.search("12 smith st", from, now)))
+    }
+
+    @Test
+    fun insideAnOnPhoneIndexAnExactAddressIsEnough() = runTest {
+        val online = PlaceSearch(Search(), FakeCandidateSource(), FakeOnline(emptyList()))
+        val exact = online.search("12 smith st marrickville", from, now)
+        assertTrue(!online.wantsOnline(exact, insideOnPhoneIndex = true))
+        assertTrue(online.wantsOnline(exact, insideOnPhoneIndex = false))
+    }
+
+    @Test
+    fun aDroppedPinAsksOnlineOnlyWhenNothingLocalIsNearAndOnlyWhenAllowed() = runTest {
+        val reverse = PhotonJson.parse(javaClass.getResource("/photon/reverse-newtown.json")!!.readText())
+        val fake = FakeOnline(reverse)
+        val online = PlaceSearch(Search(), FakeCandidateSource(seeds = emptyList()), fake)
+        val pin = app.calm.maps.core.geo.LatLng(-33.8978, 151.1801)
+        assertNull(online.nearestAddress(pin))
+        assertEquals(0, fake.asked)
+        assertEquals("Brennan La", online.nearestAddress(pin, useOnline = true)?.place?.address?.street)
+        assertNull(PlaceSearch(Search(), FakeCandidateSource(seeds = emptyList()), FakeOnline(reverse, offline = true)).nearestAddress(pin, useOnline = true))
     }
 }

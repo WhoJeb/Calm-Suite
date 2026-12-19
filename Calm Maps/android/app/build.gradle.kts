@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -43,6 +44,11 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Room writes each schema version here, so later versions can be migrated and checked (ADR 0004 decision 7).
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(project(":core"))
 
@@ -63,6 +69,12 @@ dependencies {
 
     // The map: MapLibre Native (OpenGL ES). Turn-by-turn (Ferrostar) comes later.
     implementation("org.maplibre.gl:android-sdk:13.8.0")
+
+    // The app's own data: saved places, lists, Home and Work, recents, aliases (ADR 0004 decision 7).
+    val room = "2.7.2"
+    implementation("androidx.room:room-runtime:$room")
+    implementation("androidx.room:room-ktx:$room")
+    ksp("androidx.room:room-compiler:$room")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
