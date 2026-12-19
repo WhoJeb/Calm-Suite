@@ -27,6 +27,9 @@ import java.io.File
  * [CityBuildJob.folder]. Any other exception marks just that part FAILED, with the exception's message shown on the
  * downloads screen; the map and the other parts still finish and are used.
  *
+ * A builder throws [PartDeferred] when the part runs as a job of its own with other conditions (route files need
+ * charging, ADR 0005 decision 2): the part shows as QUEUED with the exception's message, and that job updates it.
+ *
  * The job runs on Wi-Fi by default (or any network if the user allows mobile data) as a foreground `dataSync`
  * worker, so a builder may download and work for a long time, but Android caps `dataSync` at 6 hours a day.
  */
@@ -53,6 +56,9 @@ class CityBuildJob(
     val progress: suspend (done: Long, total: Long) -> Unit,
     val isStopped: () -> Boolean,
 )
+
+/** Thrown by [CityPartBuilder.build] when the part is built later by a job of its own; [message] says what it waits for. */
+class PartDeferred(message: String) : Exception(message)
 
 /** A finished part: its size on the phone and the version of its source data. */
 data class PartResult(val sizeBytes: Long, val version: String?)

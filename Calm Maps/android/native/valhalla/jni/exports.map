@@ -1,0 +1,7 @@
+# Only the JNI entry points are exported, so the linker can drop every part of Valhalla the app never calls.
+{
+  global:
+    Java_app_calm_maps_data_routing_ValhallaNative_*;
+  local:
+    *;
+};

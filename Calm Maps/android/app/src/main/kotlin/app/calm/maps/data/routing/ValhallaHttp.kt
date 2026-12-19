@@ -54,6 +54,9 @@ object RoutingFailure {
     const val DOWN = "The router isn't answering just now. Try again in a moment."
     const val BUSY = "The router is busy. Try again in a moment."
 
+    /** The phone's own router couldn't open a downloaded city's route files (it falls back to online). */
+    const val OFFLINE_UNAVAILABLE = "This city's route files couldn't be opened. Updating the city builds them again."
+
     fun forIo(e: IOException): String = when (e) {
         is UnknownHostException, is ConnectException -> NO_SIGNAL
         is SocketTimeoutException -> SLOW

@@ -1,0 +1,33 @@
+{
+  "name": "calm-maps-valhalla-data-tools",
+  "version-string": "0.0.1",
+  "description": "Valhalla 3.9.3 with its data tools (mjolnir) for Android arm64: the Calm Maps on-phone route-file spike.",
+  "dependencies": [
+    "boost-algorithm",
+    "boost-foreach",
+    "boost-format",
+    "boost-geometry",
+    "boost-heap",
+    "boost-optional",
+    "boost-property-tree",
+    "boost-range",
+    "boost-tokenizer",
+    "geos",
+    {
+      "name": "libspatialite",
+      "default-features": false
+    },
+    "luajit",
+    "lz4",
+    "openssl",
+    "protobuf",
+    "rapidjson",
+    {
+      "name": "sqlite3",
+      "default-features": false,
+      "features": ["rtree"]
+    },
+    "zlib",
+    "expat"
+  ]
+}
