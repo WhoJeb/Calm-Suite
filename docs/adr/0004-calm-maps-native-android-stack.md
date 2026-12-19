@@ -91,3 +91,11 @@ We need to decide:
 - The Meridian map style is real work: a MapLibre style for the Protomaps tile schema that city downloads use, in light and dark, plus Inter glyphs. OpenFreeMap's placeholder uses a different tile schema (OpenMapTiles) and needs signal, so it can't draw a city download. The real style has to exist before a city download's map can be checked on the phone.
 - "Match the mockups" is a contract, not a mood: a UI change that departs from them needs the user's agreement and a note in an ADR. Showing typical times instead of live traffic is the one standing departure.
 - Room ties storage to Android, so storage code stays in `:app`. `:core` gets plain lists of candidates and returns rankings, which keeps search ranking testable without a database.
+
+## Amendment 2026-12-19: no Ferrostar for now
+
+Building live navigation showed that the parts we needed from Ferrostar are small and easy to test as plain Kotlin. Those parts are snapping to the route, progress, off-route detection, reroute triggering and voice timing. So they live in `:core` (`trip/TripTracker`, `trip/RouteSpeedLimits`, `guidance/VoiceCues`) with JVM tests, and Ferrostar is not a dependency.
+
+- Decision 3 (Ferrostar as the navigation core) is replaced. `:core` is the navigation core, and the route provider is any `RouteProvider` (online Valhalla now, on-phone Valhalla later).
+- Decision 5: the drive in progress is owned by a process-wide `ActiveDrive`. `NavigationService` (a location foreground service) keeps the process in the foreground and shows the ongoing notification. Screens only draw `NavFrame`s.
+- Still open: whether anything from Ferrostar is worth adding once on-phone Valhalla arrives. It is probably not needed, because `:core` only needs a route provider.

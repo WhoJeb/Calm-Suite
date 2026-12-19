@@ -98,3 +98,12 @@ We need to decide which routing engine, where it runs, what a route is in the ap
 - Adding predicted speeds makes the phone's route-file build one step longer (writing the time-of-week profiles), and that step is part of the Melbourne build experiment in ADR 0005 decision 6.
 - The Then card, the voice phrase, the gap rule and the time-of-week tables are pure `:core` functions with JVM tests. Their constants can be tuned after real drives without touching the screens. The card and voice can't disagree, because both read one chain.
 - Owning the cards means more UI work than using Ferrostar's, but Ferrostar's beta UI can change without touching ours. If Ferrostar can't take on-phone routes (the spike fails), offline rerouting is at risk, and this ADR is revisited before any navigation screen is built.
+
+## Amendment 2026-12-19: what the first build found
+
+- **Guidance runs in `:core`, not Ferrostar** (ADR 0004 amendment). Where decisions 2, 5 and 8 say Ferrostar decides when to speak or reroutes, read `:core` `VoiceCues` and `TripTracker` instead. Off route means more than 40 m away for more than 5 s, both tunable. Reroutes send the current time as `date_time`.
+- **Response format:** the app reads Valhalla's native JSON (polyline6 shape, maneuvers), not `format=osrm` as decision 2 said. With no Ferrostar there is no need for OSRM format.
+- **Departure time and alternatives (decision 11), confirmed** against the FOSSGIS server on 2026-12-19:
+  - `date_time` is accepted and changes the route. From Flinders St to Queen Victoria Market, the 8 am route goes via Queen St and the untimed one via Kings Way.
+  - `alternates` returns nothing when `date_time` is set. The app falls back to extra timed requests (no motorways, then no tolls) through the one-per-second limiter.
+- **Speed limits:** after each route, one `/trace_attributes` call on the route shape gives `edge.speed_limit` per edge, kept as `RouteSpeedLimits`. The ring shows "?" where there is no limit or the call fails.

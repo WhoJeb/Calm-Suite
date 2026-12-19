@@ -104,3 +104,17 @@ The constraints: it must work offline once fetched; a state changing its web pag
 - A new kind of warning (weather, or a new camera type) is a new Alert type and, if it has a new source, a new reader. The matcher, chip, chime, Layers and switches already handle it.
 - Hazards are online only; with no signal the hazard Layer is empty rather than out of date.
 - Because the alert and speed-limit logic lives in `:core` and not in the screens, it stays usable by a later Driver mode or Android Auto without change (spec "Navigation separate from the screens").
+
+## Amendment 2026-12-19: state sources as found
+
+The first live build found these sources. They update the state table above.
+
+- **VIC fixed cameras:** these come from vic.gov.au's "Find a road safety camera" search endpoint (CC BY 4.0 dataset). That endpoint is not a published file and may change without notice. A change marks the state stale and keeps the last good copy.
+- **VIC mobile camera sites:** a monthly spreadsheet, found by reading its link from the approved-locations page (CC BY 4.0).
+- **SA:** data.sa.gov.au "Mobile Camera Location Codes" is **CC BY**, not personal use. The police daily list and fixed cameras sit behind a bot check, so they are skipped.
+- **WA:** the cameras page's HTML tables are used for personal use only. They give street and suburb only, and there is no mobile list.
+- **QLD:** the S3 CSVs returned 403 on 2026-12-19. The app keeps the last copy, marked stale.
+- **TAS and NT:** both sites block automated downloads, so there is no list.
+- **ACT:** use `https://www.data.act.gov.au/resource/426s-vdu4.csv?$limit=5000`; the old export is deprecated.
+- **Road hazards:** NSW Live Traffic and VIC "Unplanned Disruptions – Road" both need a free API key. The hazards layer stays empty until the user decides to register.
+- **Refresh:** the once-a-day check runs through WorkManager (androidx.startup), and only for states the user has turned on. The default is VIC.
