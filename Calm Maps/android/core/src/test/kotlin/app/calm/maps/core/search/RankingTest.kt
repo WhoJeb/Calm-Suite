@@ -92,6 +92,39 @@ class RankingTest {
     }
 
     @Test
+    fun aRangeOnlyHoldsNumbersOnItsOwnSideOfTheStreet() {
+        // G-NAF's "11-13 Smith St" is one building on the odd side: 12 is across the road.
+        val odd = address("11-13", "Smith St", "Fitzroy", "VIC", "3065", fitzroyUser)
+        assertEquals(0, rank("12 smith st", index(odd)).size)
+        assertEquals(1, rank("13 smith st", index(odd)).size)
+        // A range whose ends differ in odd and even spans both sides (a corner block): anything inside counts.
+        val corner = address("11-14", "Smith St", "Fitzroy", "VIC", "3065", fitzroyUser)
+        assertEquals(1, rank("12 smith st", index(corner)).size)
+    }
+
+    @Test
+    fun aStreetWithAnUntypedWordInItsNameIsNotAnExactMatch() {
+        // "1 collins st melbourne": Little Collins St is nearer, but 1 Collins St is what was typed.
+        val little = address("1", "Little Collins St", "Melbourne", "VIC", "3000", offset(fitzroyUser, 0.0, -1500.0))
+        val collins = address("1", "Collins St", "Melbourne", "VIC", "3000", offset(fitzroyUser, 0.0, -1800.0))
+        val ranked = rank("1 collins st melbourne", index(little, collins), from = fitzroyUser)
+        assertEquals(listOf("Collins St", "Little Collins St"), ranked.map { it.place.address.street })
+        assertEquals(listOf(true, false), ranked.map { it.exactAddress })
+        // Typing the extra word makes it exact again.
+        assertTrue(rank("1 little collins st", index(little)).single().exactAddress)
+    }
+
+    @Test
+    fun aSuburbNamedInFullBeatsALongerSuburbThatStartsTheSame() {
+        // "smith st fitzroy": Smith St in Fitzroy North is nearer, but Fitzroy is the suburb typed.
+        val north = address(null, "Smith St", "Fitzroy North", "VIC", "3068", offset(fitzroyUser, 600.0, 0.0))
+        val fitzroy = address(null, "Smith St", "Fitzroy", "VIC", "3065", offset(fitzroyUser, 0.0, 900.0))
+        assertEquals(listOf("Fitzroy", "Fitzroy North"), rank("smith st fitzroy", index(north, fitzroy), from = fitzroyUser).localities())
+        // With no suburb typed, the nearer one comes first.
+        assertEquals(listOf("Fitzroy North", "Fitzroy"), rank("smith st", index(north, fitzroy), from = fitzroyUser).localities())
+    }
+
+    @Test
     fun aNumberSuffixMustMatchWhenTypedAndIsInexactWhenNot() {
         val twelveA = address("12A", "Smith St", "Newtown", "NSW", "2042", newtownUser)
         assertFalse(rank("12 smith st", index(twelveA)).single().exactAddress)

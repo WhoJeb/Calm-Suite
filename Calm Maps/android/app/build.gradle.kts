@@ -80,5 +80,7 @@ dependencies {
     ksp("androidx.room:room-compiler:$room")
 
     testImplementation("junit:junit:4.13.2")
+    // The search index's SQL on the JVM: a real SQLite with FTS4, like Android's (ADR 0006 decision 8).
+    testImplementation("org.xerial:sqlite-jdbc:3.41.2.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }

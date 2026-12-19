@@ -13,7 +13,12 @@ import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.data.places.savedPlaces
 import app.calm.maps.data.search.CandidateSource
 import app.calm.maps.data.search.CandidateSources
+import app.calm.maps.data.search.OnPhoneIndexSource
 import app.calm.maps.data.search.OwnPlacesSource
+import app.calm.maps.data.index.AndroidSql
+import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
+import app.calm.maps.data.index.osm.OsmSearchBuilder
+import app.calm.maps.data.offline.CityPartBuilders
 import app.calm.maps.data.search.PhotonCandidateSource
 import app.calm.maps.core.guidance.HookTurnList
 import java.time.Clock
@@ -51,11 +56,20 @@ class AppContainer(context: Context) {
     /** Saved places and lists, Home and Work, recents and taught aliases. Also what `SavedPlacesRepository.get()` gives. */
     val savedPlaces: SavedPlacesRepository = database.savedPlaces(clock).also(SavedPlacesRepository::install)
 
-    /** The search layers on the phone: own places now; the on-phone index (search.sqlite, gnaf.sqlite) joins here. */
-    val localSearch: CandidateSource = CandidateSources.of(OwnPlacesSource(savedPlaces::allStored))
+    /** The on-phone index: the home state's G-NAF addresses and each city download's places (ADR 0006 decision 2.2). */
+    val onPhoneIndex: OnPhoneIndexSource = OnPhoneIndexSource(OnPhoneIndexSource.filesUnder(appContext.noBackupFilesDir), AndroidSql)
+
+    /** The search layers on the phone: own places first, then the on-phone index. */
+    val localSearch: CandidateSource = CandidateSources.of(OwnPlacesSource(savedPlaces::allStored), onPhoneIndex)
 
     /** The online search layer (Photon; Stadia's free plan as the fallback later), ADR 0006 decision 2.3. */
     val onlineSearch: CandidateSource = PhotonCandidateSource()
+
+    init {
+        // A city download builds its search index and, in another Australian state, that state's addresses (ADR 0005).
+        CityPartBuilders.register(OsmSearchBuilder(AndroidSql))
+        CityPartBuilders.register(GnafAddressesBuilder(AndroidSql))
+    }
 
     // TODO(storage): TripRepository, SettingsRepository (Room, ADR 0004 decision 7).
     // TODO(driving): CameraListRepository (state readers + refresh schedule, ADR 0008) and RbtMarkerRepository.

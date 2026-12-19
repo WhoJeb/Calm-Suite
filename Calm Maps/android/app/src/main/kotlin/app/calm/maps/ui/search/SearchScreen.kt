@@ -60,6 +60,10 @@ import app.calm.maps.core.place.Place
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.data.trips.TripPlanner
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import app.calm.maps.BuildConfig
+import app.calm.maps.data.index.DebugIndexBuild
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
@@ -330,7 +334,14 @@ private fun GroupHeader(group: RowGroup, first: Boolean, fromMapCentre: Boolean)
     ).joinToString(" · ")
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (first) 10.dp else 8.dp, bottom = 4.dp)) {
         Text(group.title.uppercase(), style = label, modifier = Modifier.weight(1f))
-        if (note.isNotEmpty()) Text(note, style = label.copy(letterSpacing = 0.06.em, fontWeight = FontWeight.SemiBold))
+        // Debug builds: a hidden long press on "from map centre" builds Melbourne's search index on the phone.
+        val context = LocalContext.current
+        val debugBuild = if (BuildConfig.DEBUG && first && fromMapCentre) {
+            Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { DebugIndexBuild.start(context) }) }
+        } else {
+            Modifier
+        }
+        if (note.isNotEmpty()) Text(note, style = label.copy(letterSpacing = 0.06.em, fontWeight = FontWeight.SemiBold), modifier = debugBuild)
     }
 }
 

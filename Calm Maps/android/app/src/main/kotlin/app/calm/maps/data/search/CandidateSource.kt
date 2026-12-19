@@ -9,9 +9,9 @@ import app.calm.maps.core.search.ParsedQuery
  * Where search gets its candidates: the seam between the screens and the search layers (ADR 0006 decision 2).
  * The layers only find candidates; `:core`'s `Search.rank` gates, merges and orders them.
  *
- * Today: [OwnPlacesSource] (Room) and [PhotonCandidateSource] (online); [FakeCandidateSource] for previews and
- * tests. The on-phone index (city downloads' `search.sqlite`, the home state's `gnaf.sqlite`) joins as another
- * local source, through [CandidateSources.of].
+ * Today: [OwnPlacesSource] (Room), [OnPhoneIndexSource] (city downloads' `search.sqlite` and the home state's
+ * `gnaf.sqlite`, joined through [CandidateSources.of]) and [PhotonCandidateSource] (online); [FakeCandidateSource] for
+ * previews and tests.
  */
 interface CandidateSource {
     /** Places that might match [query] near [searchPoint]. May over-return. */
@@ -25,7 +25,7 @@ interface CandidateSource {
 class OnlineUnavailable(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 object CandidateSources {
-    /** Several local layers asked as one, in order (own places first; the on-phone index slots in after them). */
+    /** Several local layers asked as one, in order: own places first, then the on-phone index. */
     fun of(vararg layers: CandidateSource): CandidateSource = object : CandidateSource {
         override suspend fun find(query: ParsedQuery, searchPoint: LatLng) = layers.flatMap { it.find(query, searchPoint) }
         override suspend fun near(point: LatLng, radiusMetres: Double) = layers.flatMap { it.near(point, radiusMetres) }

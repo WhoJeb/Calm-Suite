@@ -2,6 +2,7 @@ package app.calm.maps.core.search
 
 import app.calm.maps.core.geo.Geo
 import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.place.Address
 import app.calm.maps.core.place.Categories
 import app.calm.maps.core.place.OpeningHours
 import app.calm.maps.core.place.Place
@@ -24,6 +25,11 @@ data class RankedResult(
     val distanceMetres: Double,
     val textScore: Double,
     val nearestListed: Place? = null,
+    /**
+     * For an address: the street's name and (when one is typed) the suburb's name are typed in full, so "smith st
+     * fitzroy" puts Smith St, Fitzroy before Little Smith St or Fitzroy North. Always true for named places.
+     */
+    val wholeNames: Boolean = true,
 ) {
     val inexact: Boolean get() = nearestListed != null
 }
@@ -58,6 +64,7 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
 
     private val order: Comparator<RankedResult> = compareBy<RankedResult> { ownTier(it.place) }
         .thenBy { if (it.exactAddress) 0 else 1 }
+        .thenBy { if (it.wholeNames) 0 else 1 }
         .thenBy { band(it.distanceMetres) }
         .thenByDescending { it.textScore }
         .thenBy { it.distanceMetres }
@@ -142,6 +149,9 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
             if (hit.kind == FieldKind.STREET && hit.wordHit == WordHit.EXACT) streetWordHit = true
         }
         if (!streetWordHit) exact = false
+        // Every word of the street's name must be typed: "collins st" is exact for Collins St, not Little Collins St.
+        val wholeNames = place.isOwn || place.isNamedPlace || wholeNames(q, a)
+        if (exact && a.street != null && !allTyped(q, StreetTypes.split(a.street).nameWords)) exact = false
 
         val distance = Geo.distanceMetres(searchPoint, place.point)
         return RankedResult(
@@ -156,7 +166,23 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
             distanceMetres = distance,
             textScore = textScore(scored),
             nearestListed = c.nearestListed,
+            wholeNames = wholeNames,
         )
+    }
+
+    /** The street's name words are all typed, and so are the suburb's if any of them is. */
+    private fun wholeNames(q: ParsedQuery, a: Address): Boolean {
+        val street = a.street?.let { StreetTypes.split(it).nameWords }.orEmpty()
+        if (!allTyped(q, street)) return false
+        val locality = a.locality?.let(Normalise::words).orEmpty()
+        return locality.none { lw -> typedAs(q, lw) } || allTyped(q, locality)
+    }
+
+    private fun allTyped(q: ParsedQuery, words: List<String>): Boolean = words.all { typedAs(q, it) }
+
+    /** Some typed word is [word] (allowing typos, and the last word's prefix while it is being typed). */
+    private fun typedAs(q: ParsedQuery, word: String): Boolean = q.words.withIndex().any { (i, w) ->
+        Typos.match(w, word, i == q.words.lastIndex && q.lastWordIsPrefix) != null
     }
 
     // ---- Fields and hits -----------------------------------------------------------------------------------
@@ -265,13 +291,23 @@ class Search(userAliases: List<UserAlias> = emptyList()) {
         val c = ends(candidate) ?: return NumberMatch.NONE
         return when {
             t.any { it in c } -> NumberMatch.EXACT
-            c.size > 1 && t.any { it.value in c.first().value..c.last().value } -> NumberMatch.EXACT
+            c.size > 1 && t.any { inRange(it.value, c.first().value, c.last().value) } -> NumberMatch.EXACT
             t.any { n -> n.suffix.isEmpty() && c.any { it.value == n.value } } -> NumberMatch.CLOSE
             else -> NumberMatch.NONE
         }
     }
 
     companion object {
+        /**
+         * Whether house [n] is in the building numbered [first]–[last]. Australian ranges run along one side of the
+         * street (`11-13` is 11 and 13, not 12), so a number inside must share the range's odd or even; a range whose
+         * ends differ (`11-14`, a corner block) holds every number inside.
+         */
+        fun inRange(n: Int, first: Int, last: Int): Boolean {
+            if (n !in minOf(first, last)..maxOf(first, last)) return false
+            return first % 2 != last % 2 || n % 2 == first % 2
+        }
+
         /** Distance bands from the search point, in metres; within a band, text score decides. */
         val DISTANCE_BANDS = listOf(500.0, 2_000.0, 5_000.0, 15_000.0, 50_000.0, 200_000.0)
 
