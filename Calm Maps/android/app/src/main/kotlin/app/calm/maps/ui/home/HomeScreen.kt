@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.max
 import app.calm.maps.core.place.Place
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddresses
+import app.calm.maps.ui.map.MapLayer
 import app.calm.maps.ui.map.MapSources
 import app.calm.maps.ui.map.BaseMap
 import app.calm.maps.data.places.ListWithPlaces
@@ -208,10 +209,13 @@ fun HomeContent(
             SquareButton(CalmIcons.Locate, "Show my location", onClick = onLocate, fab = true, tint = c.teal)
         }
         // The map data's credit (the sources require it; not in the mockup): just above the chips, on the right.
-        val creditBaseMap = if (LocalInspectionMode.current) BaseMap.SIMPLE
-        else LayerSettings.get(LocalContext.current).choices.collectAsState().value.baseMap
+        val creditChoices = if (LocalInspectionMode.current) null
+        else LayerSettings.get(LocalContext.current).choices.collectAsState().value
         Text(
-            MapSources.attribution(creditBaseMap),
+            MapSources.attribution(
+                creditChoices?.baseMap ?: BaseMap.SIMPLE,
+                rainRadar = creditChoices?.isOn(MapLayer.RAIN_RADAR) == true,
+            ),
             style = M.type.fine,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 72.dp + 36.dp + 4.dp),
         )

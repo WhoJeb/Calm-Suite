@@ -58,5 +58,17 @@ object DataCredits {
                     "with OpenStreetMap data",
             ),
         )
+        add(
+            DataCredit(
+                "RainViewer", "The rain radar layer (past two hours)",
+                "${app.calm.maps.ui.map.MapSources.RAIN_RADAR_ATTRIBUTION} (rainviewer.com), free for personal use",
+            ),
+        )
+        add(
+            DataCredit(
+                "Natural Earth", "Country and state borders for offline routing (which side of the road)",
+                "Made with Natural Earth, public domain",
+            ),
+        )
     }
 }
