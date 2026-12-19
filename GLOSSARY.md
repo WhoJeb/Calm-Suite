@@ -177,5 +177,11 @@ _Avoid_: map style (that's the styling of the simple map), theme, map type.
 **Layer** — Something drawn on top of the base map that can be switched on or off on its own: speed cameras, mobile camera hotspots, road hazards, RBT markers, rain radar, saved lists.
 _Avoid_: overlay, view (that's a Notes view), filter.
 
-**Driver mode** — A later feature for closed courses (track days, motorkhana, khanacross) that reads the road ahead as rally-style pace notes ("6 right into 3 left"), timed in seconds ahead so calls speed up with the car.
+**Driver mode** — For closed courses only (track days, motorkhana, khanacross): reads the course ahead as rally-style pace notes ("6 right into 3 left"), timed in seconds ahead so calls come sooner as the car speeds up. Courses come from OpenStreetMap circuits or a sighting lap, never a route on public roads, and every start is confirmed (ADR 0009).
 _Avoid_: flow mode, rally mode, co-driver, pace notes (for the mode; pace notes are what it reads).
+
+**Pace note** — One Driver mode call: a corner's grade and direction ("6 right"), with "long", "tightens", "opens" or "don't cut" when the shape says so, and up to three close corners chained with "into" or "and". The grade comes from the corner's tightest radius on the user's 1–6 or 1–10 scale, 1 the tightest. The distance ("in 200") is added as it is said.
+_Avoid_: call (alone, for the note; a call is saying it), instruction, cue (that's navigation's voice timing), corner (a note can hold several).
+
+**Sighting lap** — One slow drive round a course that isn't mapped, while the phone records the line to build pace notes from. It closes by itself on returning to the start, or with Finish for a point-to-point course. Saved, so the course can be driven again.
+_Avoid_: recon, practice lap, recording (alone), track (that's the GPX feature).

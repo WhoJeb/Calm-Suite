@@ -184,6 +184,14 @@ body{padding:56px 56px 96px}
 .pinrow .t2{font-size:12.5px;color:var(--mute);margin-top:1px}
 .pinrow .note{margin-top:6px;font-size:12.5px;color:var(--ink);background:var(--surface2);border-radius:10px;padding:6px 10px;display:flex;gap:7px;align-items:flex-start;line-height:1.35}
 .pinrow .note .i{color:var(--mute);margin-top:1px}
+/* driver mode */
+.dm-ground{position:absolute;inset:0;background:#0F1A27}
+.dm-check{width:26px;height:26px;border-radius:8px;background:var(--peach);color:var(--peach-ink);display:grid;place-items:center;flex:none}
+.call-main{background:var(--peach);color:#0B1420;border-radius:26px 26px 10px 10px;padding:14px 18px 16px;box-shadow:0 14px 40px rgba(0,0,0,.45);display:flex;gap:16px;align-items:center}
+.call-main .dist{width:74px;text-align:center;font-size:24px;font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.call-main .dist small{display:block;font-size:11px;font-weight:800;letter-spacing:.14em;opacity:.62;margin-top:3px}
+.call-main .lead{font-size:50px;font-weight:900;letter-spacing:-.04em;line-height:1}
+.call-main .chain{font-size:21px;font-weight:800;letter-spacing:-.02em;margin-top:4px;opacity:.78}
 </style>
 </head>
 <body>
@@ -244,6 +252,9 @@ body{padding:56px 56px 96px}
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.2h3.2L8.8 5.5h6.4l1.6 2.7H20v11H4z"/><circle cx="12" cy="13.2" r="3.3"/></symbol>
     <symbol id="i-hotspot" viewBox="0 0 24 24"><path d="M5 20 9 4M19 20 15 4"/><path d="M12 9.5c1.6 1.4 2.4 2.7 2.4 4a2.4 2.4 0 0 1-4.8 0c0-1.3.8-2.6 2.4-4z"/></symbol>
     <symbol id="i-hazard" viewBox="0 0 24 24"><path d="M12 4 21.5 20h-19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+    <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="12" r="2.2"/><path d="M3.4 10.5h6.4M14.2 10.5h6.4M12 14.2v6.6"/></symbol>
+    <!-- Sandown Motor Circuit as mapped in OpenStreetMap (ODbL), in metres, y down: Driver mode screens 10-12 -->
+    <path id="trk" d="M-265.9 -249.8 L-272.4 -234.0 L-275.5 -222.0 L-277.5 -210.1 L-278.5 -198.7 L-278.9 -187.3 L-274.2 -78.6 L-270.0 17.6 L-260.5 277.1 L-260.1 289.1 L-254.5 436.3 L-248.9 585.4 L-248.6 593.6 L-247.3 601.1 L-245.3 608.6 L-239.6 616.5 L-233.2 622.5 L-227.2 626.5 L-219.9 630.6 L-38.9 664.9 L-21.8 669.4 L-15.1 671.8 L-8.5 675.8 L-5.5 679.2 L-4.1 682.6 L-1.1 696.4 L3.9 708.9 L8.0 713.8 L12.8 718.3 L20.0 721.9 L26.0 723.2 L86.2 731.5 L93.0 731.7 L98.6 730.7 L107.2 727.8 L110.5 724.9 L113.0 720.8 L114.2 715.3 L114.9 709.4 L104.6 475.9 L103.6 461.0 L103.9 452.6 L105.4 444.6 L109.4 427.0 L136.3 306.1 L191.4 39.0 L192.0 36.0 L239.5 -182.1 L260.0 -277.7 L262.5 -294.0 L263.3 -310.4 L262.6 -323.3 L261.0 -336.3 L259.3 -346.6 L256.7 -357.4 L253.2 -367.4 L248.3 -376.5 L235.4 -395.4 L209.9 -427.0 L205.4 -433.6 L202.4 -441.6 L200.2 -455.5 L196.9 -474.8 L195.5 -480.7 L194.2 -484.8 L192.7 -488.0 L191.3 -490.9 L187.5 -497.4 L150.5 -549.6 L147.1 -553.8 L143.5 -557.5 L139.3 -558.9 L134.8 -559.0 L130.2 -557.1 L125.6 -554.4 L61.3 -496.3 L51.5 -487.0 L46.1 -480.7 L39.2 -472.7 L32.8 -465.3 L20.0 -450.1 L11.7 -442.6 L2.1 -435.0 L-41.9 -406.5 L-149.7 -336.1 L-153.9 -334.1 L-158.8 -332.6 L-162.0 -331.9 L-165.6 -332.0 L-170.6 -333.1 L-175.7 -334.8 L-211.9 -349.6 L-216.1 -350.3 L-219.9 -349.2 L-223.9 -346.7 L-225.6 -344.8 L-227.2 -343.1 L-234.6 -327.7 L-257.6 -270.2 Z"/>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></symbol>
 
     <!-- filters -->
@@ -687,6 +698,132 @@ body{padding:56px 56px 96px}
   </div>
   <div class="cap"><div class="num">09 · Home, light</div><h3>Same layout, sandy daylight palette</h3>
     <p>The same screen in the light palette: sandy land, white roads, sage parks and pale teal water. Peach is a shade deeper here so it stays readable on light backgrounds. It could follow the system setting, or switch at sunset.</p></div>
+</section>
+
+<!-- ============ 10 DRIVER MODE: PICK A COURSE ============ -->
+<section class="shot">
+  <div class="phone" id="s-dm-pick">
+    <div class="dm-ground"></div>
+    <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 412 892"><g transform="translate(214 196) scale(.26)">
+      <use href="#trk" fill="none" stroke="#1B2A3B" stroke-width="46" stroke-linejoin="round"/>
+      <use href="#trk" fill="none" stroke="#2B3E54" stroke-width="16" stroke-linejoin="round"/></g></svg>
+    <div class="scrim-top"></div>
+    <div class="sb"><span>9:41</span><span class="r" data-status></span></div>
+    <div class="float" style="top:52px;left:16px"><span class="pillchip"><svg class="i s" style="color:var(--peach)"><use href="#i-wheel"/></svg>Driver mode<span class="sub">· tracks within 50 km</span></span></div>
+    <div class="sheet" style="top:388px">
+      <div class="handle"></div>
+      <div style="padding:10px 22px 0;display:flex;justify-content:space-between;align-items:flex-start">
+        <div><div class="eyebrow">Driver mode</div><div class="title" style="margin-top:3px;font-size:26px">Pick a course</div></div>
+        <div class="btn-round" style="width:36px;height:36px;background:var(--surface2);border:none;margin-top:4px"><svg class="i s"><use href="#i-close"/></svg></div>
+      </div>
+      <div style="padding:10px 22px 0;display:flex;align-items:center;gap:8px">
+        <span class="label" style="margin-right:4px">Calls</span>
+        <span class="chip on" style="height:30px">1–6</span><span class="chip" style="height:30px">1–10</span>
+        <span class="muted" style="font-size:12px;margin-left:4px">1 is tightest</span>
+      </div>
+      <div style="padding:12px 22px 0" class="label">Tracks near you</div>
+      <div style="padding:0 22px">
+        <div class="lrow" style="padding:7px 0">
+          <div class="tile" style="background:rgba(255,185,159,.16);color:var(--peach)"><svg class="i"><use href="#i-flag"/></svg></div>
+          <div style="flex:1"><div class="t1">Sandown Motor Circuit</div><div class="t2">3.15 km circuit · 13 km away</div></div>
+          <svg class="i s muted"><use href="#i-chev"/></svg>
+        </div>
+        <div class="lrow" style="padding:7px 0">
+          <div class="tile" style="background:rgba(255,185,159,.16);color:var(--peach)"><svg class="i"><use href="#i-flag"/></svg></div>
+          <div style="flex:1"><div class="t1">Calder Park Raceway</div><div class="t2">2.3 km circuit · 38 km away</div></div>
+          <svg class="i s muted"><use href="#i-chev"/></svg>
+        </div>
+      </div>
+      <div style="padding:10px 22px 0" class="label">Your courses</div>
+      <div style="padding:0 22px">
+        <div class="lrow" style="padding:7px 0">
+          <div class="tile" style="background:rgba(179,106,214,.18);color:#B36AD6"><svg class="i"><use href="#i-route"/></svg></div>
+          <div style="flex:1"><div class="t1">Recorded course, 14 Dec</div><div class="t2">640 m circuit · sighting lap</div></div>
+          <svg class="i s muted"><use href="#i-chev"/></svg>
+        </div>
+        <div class="lrow" style="padding:7px 0">
+          <div class="tile" style="background:var(--surface2);color:var(--peach);border:1.5px dashed var(--line)"><svg class="i"><use href="#i-plus"/></svg></div>
+          <div style="flex:1"><div class="t1">Record a sighting lap</div><div class="t2">Drive it slowly once; calls are built from it</div></div>
+          <svg class="i s muted"><use href="#i-chev"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="gb"></div>
+  </div>
+  <div class="cap"><div class="num">10 · Driver mode · pick a course</div><h3>Tracks near you, or drive your own</h3>
+    <p>From the <b>Layers</b> sheet's Driving group. Circuits mapped in OpenStreetMap within 50 km come first, with their lap length and how far away they are. Courses you've recorded follow. <b>Record a sighting lap</b> covers motorkhana and khanacross, where the course is cones in a paddock. The 1–6 or 1–10 choice sits at the top and is remembered.</p></div>
+</section>
+
+<!-- ============ 11 DRIVER MODE: CONFIRM ============ -->
+<section class="shot">
+  <div class="phone" id="s-dm-confirm">
+    <div class="dm-ground"></div>
+    <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 412 892"><g transform="translate(214 186) scale(.24)">
+      <use href="#trk" fill="none" stroke="#1B2A3B" stroke-width="48" stroke-linejoin="round"/>
+      <use href="#trk" fill="none" stroke="#2B3E54" stroke-width="20" stroke-linejoin="round"/>
+      <use href="#trk" fill="none" stroke="#FFB99F" stroke-width="11" stroke-linejoin="round"/></g></svg>
+    <div class="scrim-top"></div>
+    <div class="sb"><span>9:41</span><span class="r" data-status></span></div>
+    <div class="sheet" style="top:404px">
+      <div class="handle"></div>
+      <div style="padding:10px 22px 0;display:flex;justify-content:space-between;align-items:flex-start">
+        <div><div class="eyebrow">Driver mode · closed courses only</div><div class="title" style="margin-top:3px;font-size:26px">Sandown Motor Circuit</div>
+          <div class="muted" style="font-size:13.5px;margin-top:4px">3.15 km circuit · 10 calls · OpenStreetMap</div></div>
+        <div class="btn-round" style="width:36px;height:36px;background:var(--surface2);border:none;margin-top:4px;flex:none"><svg class="i s"><use href="#i-back"/></svg></div>
+      </div>
+      <div style="margin:16px 22px 0;background:var(--surface2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;gap:14px;align-items:flex-start">
+        <div class="dm-check"><svg class="i xs" style="stroke-width:3"><use href="#i-check"/></svg></div>
+        <div><div style="font-size:15.5px;font-weight:700">I'm on a closed course</div>
+          <div class="muted" style="font-size:13px;line-height:1.45;margin-top:3px">A track day, motorkhana or khanacross. Not a public road. Asked every time.</div></div>
+      </div>
+      <div style="margin:14px 22px 0;display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45" class="muted">
+        <svg class="i s" style="color:var(--teal);margin-top:1px"><use href="#i-info"/></svg>
+        <span>Calls come about 4 seconds ahead, sooner as you speed up. The screen stays on, and calls carry on with it off.</span>
+      </div>
+      <div style="padding:18px 22px 0"><div class="btn-primary"><svg class="i"><use href="#i-play"/></svg>Start</div></div>
+    </div>
+    <div class="gb"></div>
+  </div>
+  <div class="cap"><div class="num">11 · Driver mode · start</div><h3>Closed courses only, ticked every time</h3>
+    <p>Picking a course draws it on the map and opens this sheet: its length, how many calls, and where it came from. <b>Start stays faded until the box is ticked</b>, and the tick isn't remembered. Recording a sighting lap goes through the same sheet. There is no way to start Driver mode on a route on public roads.</p></div>
+</section>
+
+<!-- ============ 12 DRIVER MODE: CALLS ============ -->
+<section class="shot">
+  <div class="phone" id="s-dm-run" style="background:#0B1420">
+    <div class="dm-ground"></div>
+    <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 412 892"><g transform="translate(206 600) rotate(-12.3) scale(1.55) translate(-232.2 148.7)">
+      <use href="#trk" fill="none" stroke="#1B2A3B" stroke-width="22" stroke-linejoin="round"/>
+      <use href="#trk" fill="none" stroke="#2B3E54" stroke-width="13" stroke-linejoin="round"/>
+      <use href="#trk" fill="none" stroke="#FFB99F" stroke-width="4" stroke-linejoin="round"/>
+    </g>
+      <circle cx="206" cy="600" r="34" fill="url(#locHalo)"/>
+      <path d="M206 584 L218 612 L206 605 L194 612 Z" fill="#9DDCDE" stroke="#0B1420" stroke-width="3" stroke-linejoin="round"/>
+    </svg>
+    <div class="scrim-top" style="height:300px;background:linear-gradient(#0B1420 0%,rgba(11,20,32,.85) 40%,rgba(11,20,32,0))"></div>
+    <div class="sb"><span>9:41</span><span class="r" data-status></span></div>
+    <div class="turn">
+      <div class="call-main">
+        <div class="dist">130 m<small>TO GO</small></div>
+        <div style="flex:1;min-width:0"><div class="lead">4 left</div><div class="chain">into 3 right into 3 left</div></div>
+      </div>
+      <div class="turn-then">
+        <div><div class="th">THEN</div><div class="tx">1 left</div></div>
+        <div class="td">430 m</div>
+      </div>
+    </div>
+    <div class="float" style="left:14px;bottom:134px"><span class="pillchip" style="height:34px;font-size:13px;padding:0 12px"><svg class="i s" style="color:#FFB99F"><use href="#i-flag"/></svg>Lap 3<span class="sub">· Sandown</span></span></div>
+    <div class="float" style="right:14px;bottom:136px"><div class="btn-sq" style="width:50px;height:50px;border-radius:16px"><svg class="i"><use href="#i-vol"/></svg></div></div>
+    <div class="navbar">
+      <div class="btn-round" style="width:48px;height:48px;background:transparent"><svg class="i"><use href="#i-close"/></svg></div>
+      <div class="stat"><div class="v" style="color:#9DDCDE">142</div><div class="k">km/h</div></div>
+      <div class="stat"><div class="v">1:12.4</div><div class="k">Lap 3</div></div>
+      <div class="stat"><div class="v">1:40.8</div><div class="k">Best</div></div>
+    </div>
+    <div class="gb"></div>
+  </div>
+  <div class="cap"><div class="num">12 · Driver mode · the calls</div><h3>The next two calls, big enough to glance at</h3>
+    <p>The <b>peach card</b> is the call coming up. The first corner is in big type, the corners chained to it are on the line under, and the distance counts down on the left. The <b>dark card</b> under it is the call after. The voice says each call once, about 4 seconds ahead ("4 left in 150 into 3 right into 3 left"), slightly faster than navigation's voice, and music dips under it. Speed, lap time and best lap sit small in the bottom strip, with End and mute. The course is drawn on the map and follows the car.</p></div>
 </section>
 
 </main>

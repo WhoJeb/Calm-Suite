@@ -131,6 +131,11 @@
             android:name=".service.NavigationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- Driver mode keeps calling pace notes with the screen off, the same way (drivermode/, ADR 0009). -->
+        <service
+            android:name=".drivermode.DriverModeService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
         <!-- Builds route files (on-phone Valhalla) in its own process, so Android ending it for memory doesn't end
              the app; bound by the route files job while it runs (data/offline/routes/RouteBuildService). -->
         <service

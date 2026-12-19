@@ -93,6 +93,7 @@ import app.calm.maps.ui.components.SheetHeight
 import app.calm.maps.ui.components.Tag
 import app.calm.maps.ui.components.Tile
 import app.calm.maps.ui.components.Toggle
+import app.calm.maps.ui.drivermode.DriverModeIcons
 import app.calm.maps.ui.components.TopScrim
 import app.calm.maps.ui.components.rememberSheetState
 import app.calm.maps.ui.home.MoreIcons
@@ -222,6 +223,7 @@ fun LayersScreen(navigator: Navigator) {
                     driving = drivingData,
                     onDrivingData = { showDrivingData = true },
                     onOfflineMaps = { navigator.open(Screen.Downloads) },
+                    onDriverMode = { navigator.open(Screen.DriverMode) },
                     radar = strip,
                     onPlayPause = {
                         radar.playback.update { p ->
@@ -252,6 +254,7 @@ fun LayersSheetContent(
     driving: DrivingDataSnapshot = DrivingDataSnapshot.EMPTY,
     onDrivingData: () -> Unit = {},
     onOfflineMaps: () -> Unit = {},
+    onDriverMode: () -> Unit = {},
     radar: RadarStrip = RadarStrip.OFF,
     onPlayPause: () -> Unit = {},
     onSeek: (Int) -> Unit = {},
@@ -318,6 +321,14 @@ fun LayersSheetContent(
                 modifier = Modifier.clickable(onClick = onDrivingData),
             ) {
                 Icon(CalmIcons.Chevron, "Open driving data", tint = c.ink2, modifier = Modifier.size(20.dp))
+            }
+            // Not in mockup 07: Driver mode, for closed courses (ADR 0009 decision 7).
+            LayerRow(
+                icon = DriverModeIcons.Wheel, tileFill = c.accent.copy(alpha = 0.16f), tileTint = c.accentIcon,
+                title = "Driver mode", subtitle = "Pace notes on closed courses",
+                modifier = Modifier.clickable(onClick = onDriverMode),
+            ) {
+                Icon(CalmIcons.Chevron, "Open Driver mode", tint = c.ink2, modifier = Modifier.size(20.dp))
             }
 
             // Not in mockup 07: the spec's "More weather (later)" row, under the drawn rows so they stay where drawn.

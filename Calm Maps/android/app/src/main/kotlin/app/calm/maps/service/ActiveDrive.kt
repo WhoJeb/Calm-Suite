@@ -3,6 +3,7 @@ package app.calm.maps.service
 import android.content.Context
 import app.calm.maps.CalmMapsApplication
 import app.calm.maps.data.driving.DrivingData
+import app.calm.maps.drivermode.DriverMode
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.Trip
@@ -58,6 +59,8 @@ object ActiveDrive {
     fun start(context: Context, trip: Trip, route: Route, demo: Boolean = false) {
         val app = context.applicationContext
         val container = (app as CalmMapsApplication).container
+        // One at a time: a drive ends Driver mode (ADR 0009 decision 7).
+        DriverMode.stop(app)
         stopSession()
         val demoDrive = if (demo) DemoDrive(route) else null
         val session = DriveSession(
