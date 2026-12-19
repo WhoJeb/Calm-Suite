@@ -5,14 +5,9 @@ import app.calm.maps.core.trip.Avoid
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.time.LocalDateTime
 import kotlin.math.abs
 
@@ -30,7 +25,7 @@ import kotlin.math.abs
 class ValhallaOnlineRouteProvider(
     private val settings: RoutingSettings = RoutingSettings(),
     private val limiter: RateLimiter = RateLimiter.shared,
-    private val post: suspend (url: String, body: String) -> String = ::httpPost,
+    private val post: suspend (url: String, body: String) -> String = ValhallaHttp::post,
 ) : RouteProvider {
 
     override suspend fun routes(start: LatLng, trip: Trip, departure: LocalDateTime, choices: Boolean): List<Route> {
@@ -74,32 +69,6 @@ class ValhallaOnlineRouteProvider(
         /** Two answers are the same route when their length and time agree to within a few metres and seconds. */
         private fun Route.sameAs(other: Route) =
             abs(distanceMetres - other.distanceMetres) < 5.0 && abs(durationSeconds - other.durationSeconds) < 5.0
-
-        private suspend fun httpPost(url: String, body: String): String = withContext(Dispatchers.IO) {
-            val connection = try {
-                URL(url).openConnection() as HttpURLConnection
-            } catch (e: IOException) {
-                throw RoutingException("Can't reach the router", e)
-            }
-            try {
-                connection.requestMethod = "POST"
-                connection.connectTimeout = 10_000
-                connection.readTimeout = 20_000
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.setRequestProperty("User-Agent", "CalmMaps/0.1 (personal Android app)")
-                connection.outputStream.use { it.write(body.toByteArray()) }
-                val code = connection.responseCode
-                // Valhalla answers errors as JSON too (400 with error_code), so read whichever stream has the body.
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                    ?: throw RoutingException("The router answered $code")
-                stream.bufferedReader().use { it.readText() }
-            } catch (e: IOException) {
-                throw RoutingException("Can't reach the router", e)
-            } finally {
-                connection.disconnect()
-            }
-        }
     }
 }
 

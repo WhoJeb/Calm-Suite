@@ -1,0 +1,223 @@
+package app.calm.maps.service
+
+import app.calm.maps.core.driving.Alert
+import app.calm.maps.core.driving.nextAlertAhead
+import app.calm.maps.core.driving.speedRing
+import app.calm.maps.core.guidance.GuidanceText
+import app.calm.maps.core.guidance.ThenCardState
+import app.calm.maps.core.guidance.VoiceCues
+import app.calm.maps.core.trip.GpsFix
+import app.calm.maps.core.trip.ManeuverType
+import app.calm.maps.core.trip.Route
+import app.calm.maps.core.trip.RouteSpeedLimits
+import app.calm.maps.core.trip.TrackingStatus
+import app.calm.maps.core.trip.TripProgress
+import app.calm.maps.core.trip.TripTracker
+import app.calm.maps.core.trip.Trip
+import app.calm.maps.data.routing.RouteProvider
+import app.calm.maps.data.routing.RoutingException
+import app.calm.maps.data.routing.SpeedLimitProvider
+import app.calm.maps.data.routing.wholeMinutes
+import app.calm.maps.ui.navigation.navDistance
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDateTime
+import kotlin.math.roundToLong
+
+/**
+ * One drive along a trip: follows the fixes with `:core`'s [TripTracker], keeps the Then card steady
+ * ([ThenCardState]), reads the limit at the car's progress for the speed ring, finds the next alert, decides when the
+ * voice speaks ([VoiceCues]) and reroutes from where the car is when it goes off route. It publishes a [NavFrame] per
+ * fix and the lines to say on [spoken].
+ *
+ * After each route comes back, the route's speed limits are fetched once (one `/trace_attributes` call, waiting its
+ * turn with every other router request); until then, and where the map has none, the ring shows "?".
+ *
+ * Runs on one dispatcher (the caller's), so its state needs no locks.
+ *
+ * @param fixedLimits limits to use instead of fetching them (the demo drive's made-up ones).
+ * @param alerts the alerts to look for ahead (cameras, hazards, RBT markers), read on every fix.
+ */
+class DriveSession(
+    trip: Trip,
+    route: Route,
+    private val fixes: Flow<GpsFix>,
+    private val routes: RouteProvider,
+    private val speedLimits: SpeedLimitProvider,
+    private val text: GuidanceText,
+    private val clock: Clock,
+    private val fixedLimits: RouteSpeedLimits? = null,
+    private val alerts: () -> List<Alert> = { emptyList() },
+    private val demo: Boolean = false,
+) {
+    /** The trip still to drive: stops already reached drop off when it reroutes. */
+    var trip: Trip = trip
+        private set
+    var route: Route = route
+        private set
+    private var tracker = TripTracker(route)
+    private var progress: TripProgress = tracker.start
+    private var limits: RouteSpeedLimits = fixedLimits ?: RouteSpeedLimits.NONE
+    private var thenState = ThenCardState.START
+    private var cues = VoiceCues.START
+    private var lastFix: GpsFix? = null
+    private var rerouteJob: Job? = null
+    private var rerouting = false
+    private var lastRerouteAt = Long.MIN_VALUE / 2
+    private var spokeStart = false
+    private var spokeArrival = false
+
+    private val frameFlow = MutableStateFlow(frame())
+    val frames: StateFlow<NavFrame> = frameFlow.asStateFlow()
+
+    private val routeFlow = MutableStateFlow(route)
+    /** The route being driven; changes when it reroutes. */
+    val currentRoute: StateFlow<Route> = routeFlow.asStateFlow()
+
+    private val spokenFlow = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Lines for the voice to say, as they become due. */
+    val spoken: SharedFlow<String> = spokenFlow.asSharedFlow()
+
+    /** Follows the fixes until they end or the caller cancels. */
+    suspend fun run() = coroutineScope {
+        if (fixedLimits == null) launch { fetchLimits(route) }
+        speakStart()
+        fixes.collect { fix -> onFix(fix, this) }
+    }
+
+    private fun onFix(fix: GpsFix, scope: CoroutineScope) {
+        lastFix = fix
+        progress = tracker.update(progress, fix)
+        val nowMillis = clock.millis()
+        if (progress.status == TrackingStatus.OFF_ROUTE && rerouteJob?.isActive != true &&
+            nowMillis - lastRerouteAt >= REROUTE_RETRY_MILLIS
+        ) {
+            lastRerouteAt = nowMillis
+            rerouteJob = scope.launch { reroute(fix) }
+        }
+        val next = frame()
+        frameFlow.value = next
+        speak(next)
+    }
+
+    private fun frame(): NavFrame {
+        val maneuvers = route.maneuvers
+        val index = progress.maneuverIndex.coerceIn(maneuvers.indices)
+        val speed = progress.speedMps
+        val step = thenState.update(maneuvers, index, progress.distanceToManeuverMetres, speed)
+        thenState = step.state
+
+        val shapeScale = if (route.distanceMetres > 0) tracker.shapeLengthMetres / route.distanceMetres else 1.0
+        val limit = limits.limitAt(progress.alongMetres)
+        val alert = nextAlertAhead(
+            route = route.geometry,
+            progressMetres = progress.alongShapeMetres,
+            alerts = alerts(),
+            now = clock.instant(),
+            limitAt = { shapeAlong -> limits.limitAt(if (shapeScale > 0) shapeAlong / shapeScale else shapeAlong) },
+        )
+        val fix = lastFix
+        val onRoad = fix == null || progress.offsetMetres <= tracker.rules.offRouteMetres
+        val arrived = progress.status == TrackingStatus.ARRIVED
+        return NavFrame(
+            cards = step.cards,
+            ring = speedRing(speed * 3.6, limit),
+            alert = alert,
+            arrival = LocalDateTime.now(clock).plusSeconds(progress.remainingSeconds.roundToLong()),
+            minutesLeft = if (arrived) 0 else wholeMinutes(progress.remainingSeconds),
+            distanceLeft = navDistance(progress.remainingMetres),
+            position = fix?.takeUnless { onRoad }?.position ?: progress.snapped,
+            bearing = if (onRoad) progress.routeBearing else fix?.bearingDegrees ?: progress.routeBearing,
+            arrived = arrived,
+            rerouting = rerouting,
+            waitingForGps = fix == null,
+            demo = demo,
+        )
+    }
+
+    /** The first instruction as the drive starts, then each manoeuvre at its cue distances, then the arrival. */
+    private fun speak(frame: NavFrame) {
+        if (frame.arrived) {
+            if (!spokeArrival) {
+                spokeArrival = true
+                val stop = route.maneuvers.lastOrNull { it.type == ManeuverType.ARRIVE }?.stopName
+                spokenFlow.tryEmit("You've arrived" + (stop?.let { " at $it" } ?: "") + ".")
+            }
+            return
+        }
+        if (frame.rerouting) return
+        val limit = limits.limitAt(progress.alongMetres)
+        val step = cues.update(progress.maneuverIndex, progress.distanceToManeuverMetres, progress.speedMps, limit)
+        cues = step.cues
+        if (step.speak) spokenFlow.tryEmit(text.spokenLine(frame.cards))
+    }
+
+    private fun speakStart() {
+        if (spokeStart) return
+        spokeStart = true
+        val first = frameFlow.value
+        // Mark the cue distances already inside as spoken, so the start line isn't said twice.
+        cues = cues.update(progress.maneuverIndex, progress.distanceToManeuverMetres, 0.0, null).cues
+        spokenFlow.tryEmit(text.spokenLine(first.cards))
+    }
+
+    /** A new route from where the car is to the stops not yet reached, leaving now. On failure, tries again later. */
+    private suspend fun reroute(fix: GpsFix) {
+        val remaining = trip.copy(stops = trip.stops.drop(progress.legIndex), departure = null)
+        if (remaining.stops.isEmpty()) return
+        rerouting = true
+        frameFlow.value = frameFlow.value.copy(rerouting = true)
+        val fresh = try {
+            routes.routes(fix.position, remaining, LocalDateTime.now(clock), choices = false).firstOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RoutingException) {
+            null
+        } finally {
+            rerouting = false
+        } ?: run {
+            frameFlow.value = frameFlow.value.copy(rerouting = false)
+            return
+        }
+        trip = remaining
+        useRoute(fresh)
+        lastFix?.let { progress = tracker.update(progress, it) }
+        frameFlow.value = frame()
+        if (fixedLimits == null) fetchLimits(fresh)
+    }
+
+    private fun useRoute(fresh: Route) {
+        route = fresh
+        routeFlow.value = fresh
+        tracker = TripTracker(fresh, tracker.rules)
+        progress = tracker.start
+        limits = fixedLimits ?: RouteSpeedLimits.NONE
+        thenState = ThenCardState.START
+        cues = VoiceCues.START
+    }
+
+    private suspend fun fetchLimits(forRoute: Route) {
+        val fetched = speedLimits.limits(forRoute, trip.mode)
+        if (route === forRoute) {
+            limits = fetched
+            frameFlow.value = frame()
+        }
+    }
+
+    companion object {
+        /** After a failed reroute (no signal), wait this long before asking again. */
+        const val REROUTE_RETRY_MILLIS = 10_000L
+    }
+}

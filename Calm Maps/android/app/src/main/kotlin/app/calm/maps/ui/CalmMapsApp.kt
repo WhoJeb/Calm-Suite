@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.calm.maps.AppContainer
+import app.calm.maps.service.ActiveDrive
 import app.calm.maps.ui.droppedpin.DroppedPinScreen
 import app.calm.maps.ui.home.HomeScreen
 import app.calm.maps.ui.layers.LayersScreen
@@ -48,6 +49,10 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
                 else viewModel.open(Screen.DroppedPin(event.point))
             }
         }
+    }
+    // A drive still running when the app is reopened (from its notification) goes straight back to its screen.
+    LaunchedEffect(Unit) {
+        ActiveDrive.drive.value?.let { if (viewModel.backStack.value.last() !is Screen.Navigation) viewModel.open(Screen.Navigation(it.trip)) }
     }
     BackHandler(enabled = stack.size > 1) { viewModel.back() }
 

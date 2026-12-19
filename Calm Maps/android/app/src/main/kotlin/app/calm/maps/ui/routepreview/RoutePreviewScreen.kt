@@ -1,6 +1,13 @@
 package app.calm.maps.ui.routepreview
 
 import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import app.calm.maps.BuildConfig
+import app.calm.maps.data.location.PlatformLocationSource
+import app.calm.maps.service.ActiveDrive
+import app.calm.maps.ui.map.UserLocation
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,8 +26,6 @@ import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
-import app.calm.maps.data.routing.ChosenRoute
-import app.calm.maps.data.routing.LocalRouteProvider
 import app.calm.maps.data.routing.RoutingException
 import app.calm.maps.data.routing.routeChoices
 import app.calm.maps.data.routing.wholeMinutes
@@ -50,20 +55,47 @@ import kotlin.math.pow
  * has no start of its own, so the screen keeps the start as the first entry of a [Trip] and routes the rest; "here"
  * is a marker [Stop] recognised by identity.
  *
- * TODO(location): "Your location" is the map's centre until GPS exists. TODO(mockup 05): the times floating on the map
- * need a label API on MapController. TODO(settings): the avoid chips should be remembered across trips.
+ * "Your location" is the phone's position (asked for on the way in). Until there is a fix it is the map's centre,
+ * labelled so; the first good fix replaces it and the routes are asked for again. Routes come from online Valhalla;
+ * with no signal or a router error, the sheet says so calmly and a tap tries again. Start begins the drive
+ * ([ActiveDrive]); in debug builds, a long-press on Start begins the demo drive instead.
+ *
+ * TODO(mockup 05): the times floating on the map need a label API on MapController. TODO(settings): the avoid chips
+ * should be remembered across trips.
  */
 @Composable
 fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     val map = LocalMapController.current
-    val provider = LocalRouteProvider.current
-    val clock = LocalAppContainer.current.clock
-    val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    val container = LocalAppContainer.current
+    val provider = container.routing
+    val clock = container.clock
+    val context = LocalContext.current
+    val is24h = DateFormat.is24HourFormat(context)
     val c = M.colors
 
-    // The start, and the whole plan with it as the first entry.
-    val here = remember { Stop(map.camera.value.target) }
+    // The start: the phone's last known position, else the map's centre until a fix comes.
+    val known = remember { container.location.lastKnown()?.position }
+    var here by remember { mutableStateOf(Stop(known ?: map.camera.value.target)) }
+    var hereIsFix by remember { mutableStateOf(known != null) }
+    var hasPermission by remember { mutableStateOf(container.location.hasPermission()) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        hasPermission = container.location.hasPermission()
+    }
+    LaunchedEffect(Unit) { if (!hasPermission) askLocation.launch(PlatformLocationSource.PERMISSIONS) }
+
+    // The whole plan, with the start as its first entry.
     var plan by remember(state.trip) { mutableStateOf(state.trip.add(here, at = 0)) }
+    LaunchedEffect(hasPermission) {
+        if (!hasPermission) return@LaunchedEffect
+        val fix = container.location.fixes.first { (it.accuracyMetres ?: 0.0) <= GOOD_FIX_METRES }
+        if (hereIsFix && Geo.distanceMetres(fix.position, here.position) < MOVED_METRES) return@LaunchedEffect
+        val moved = Stop(fix.position)
+        plan = plan.copy(stops = plan.stops.map { if (it === here) moved else it })
+        here = moved
+        hereIsFix = true
+    }
+    LaunchedEffect(here, hereIsFix) { map.setUserLocation(if (hereIsFix) UserLocation(here.position) else null) }
+    var retries by remember { mutableIntStateOf(0) }
     val start = plan.stops.first().position
     val trip = plan.copy(stops = plan.stops.drop(1))
 
@@ -78,7 +110,7 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     val departure = departAt ?: LocalDateTime.now(clock)
 
     // Ask for routes whenever the trip changes: the chosen mode with its choices, then a time for the other modes.
-    LaunchedEffect(routedTrip, start) {
+    LaunchedEffect(routedTrip, start, retries) {
         loading = true
         error = null
         modeMinutes.clear()
@@ -133,12 +165,16 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
             map.setInsets(MapInsets.NONE)
             map.setRoutes(emptyList())
             map.setPins(PinGroups.STOPS, emptyList())
+            map.setUserLocation(null)
         }
     }
 
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF))
     RoutePreviewContent(
-        stops = plan.stops.map { stop -> if (stop === here) StopRow("Your location", here = true) else StopRow(stopLabel(stop)) },
+        stops = plan.stops.map { stop ->
+            if (stop === here) StopRow(if (hereIsFix) "Your location" else "Map centre (no GPS fix yet)", here = true)
+            else StopRow(stopLabel(stop))
+        },
         mode = routedTrip.mode,
         modeMinutes = modeMinutes,
         avoid = routedTrip.avoid,
@@ -162,10 +198,21 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
             onLater = { pickingTime = true },
             onStart = {
                 routes.getOrNull(selected)?.let { route ->
-                    ChosenRoute.set(routedTrip, route)
+                    ActiveDrive.start(context, routedTrip, route)
                     navigator.replace(Screen.Navigation(routedTrip))
                 }
             },
+            onStartDemo = if (BuildConfig.DEBUG) {
+                {
+                    routes.getOrNull(selected)?.let { route ->
+                        ActiveDrive.start(context, routedTrip, route, demo = true)
+                        navigator.replace(Screen.Navigation(routedTrip))
+                    }
+                }
+            } else {
+                null
+            },
+            onRetry = { retries++ },
         ),
         onSheetHeight = { insets = insets.copy(bottom = it.value) },
         onTopHeight = { insets = insets.copy(top = it.value) },
@@ -186,6 +233,12 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         )
     }
 }
+
+/** A fix this sharp is good enough to route from. */
+private const val GOOD_FIX_METRES = 100.0
+
+/** A fix this close to the start already used doesn't re-route. */
+private const val MOVED_METRES = 30.0
 
 /** "Marlowe & Finch, 12 Smith St": the stop's name and street, whichever it has; else its coordinates. */
 internal fun stopLabel(stop: Stop): String {
@@ -221,4 +274,8 @@ internal data class RoutePreviewActions(
     val onSelect: (Int) -> Unit = {},
     val onLater: () -> Unit = {},
     val onStart: () -> Unit = {},
+    /** Debug builds only: start the demo drive (long-press Start). */
+    val onStartDemo: (() -> Unit)? = null,
+    /** Ask for the routes again after an error. */
+    val onRetry: () -> Unit = {},
 )

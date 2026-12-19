@@ -31,6 +31,7 @@ import app.calm.maps.core.trip.Lane
 import app.calm.maps.core.trip.Maneuver
 import app.calm.maps.core.trip.ManeuverModifier
 import app.calm.maps.core.trip.ManeuverType
+import app.calm.maps.service.NavFrame
 import app.calm.maps.ui.theme.MeridianColors
 import app.calm.maps.ui.theme.MeridianDay
 import app.calm.maps.ui.theme.MeridianNight

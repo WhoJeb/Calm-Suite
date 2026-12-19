@@ -247,8 +247,33 @@ object ValhallaJson {
     private fun JsonObject.array(key: String): List<JsonElement> = (this[key] as? JsonArray).orEmpty()
 }
 
-/** Google's encoded polyline at six decimal places, as Valhalla sends shapes. */
+/** Google's encoded polyline at six decimal places, as Valhalla sends and takes shapes. */
 object Polyline6 {
+    fun encode(points: List<LatLng>, precision: Int = 6): String {
+        val factor = Math.pow(10.0, precision.toDouble())
+        val out = StringBuilder(points.size * 8)
+        var lastLat = 0L
+        var lastLng = 0L
+        for (p in points) {
+            val lat = Math.round(p.lat * factor)
+            val lng = Math.round(p.lng * factor)
+            encodeValue(lat - lastLat, out)
+            encodeValue(lng - lastLng, out)
+            lastLat = lat
+            lastLng = lng
+        }
+        return out.toString()
+    }
+
+    private fun encodeValue(value: Long, out: StringBuilder) {
+        var v = if (value < 0) (value shl 1).inv() else value shl 1
+        while (v >= 0x20) {
+            out.append(((0x20 or (v and 0x1f).toInt()) + 63).toChar())
+            v = v shr 5
+        }
+        out.append((v.toInt() + 63).toChar())
+    }
+
     fun decode(encoded: String, precision: Int = 6): List<LatLng> {
         val factor = Math.pow(10.0, precision.toDouble())
         val points = ArrayList<LatLng>(encoded.length / 4)
