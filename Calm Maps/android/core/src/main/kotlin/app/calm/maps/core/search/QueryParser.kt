@@ -42,11 +42,15 @@ data class ParsedQuery(
     val isCategorySearch: Boolean
         get() = (categories.isNotEmpty() || brands.isNotEmpty()) && !hasAddressParts
 
-    /** Words that don't have to match anything (`the`, `in`, `near`…). */
+    /** Words that don't have to match anything (`the`, `in`, `near`, the `me` of "servo near me"…). */
     fun isOptional(word: String): Boolean = word in STOP_WORDS
 
     companion object {
-        val STOP_WORDS = setOf("the", "in", "near", "at", "of", "on", "by", "around", "and")
+        /** Results are already near the search point, so "near me", "nearby" and "nearest" ask for nothing more. */
+        val STOP_WORDS = setOf(
+            "the", "in", "near", "at", "of", "on", "by", "around", "and",
+            "me", "here", "nearby", "nearest", "closest",
+        )
     }
 }
 
