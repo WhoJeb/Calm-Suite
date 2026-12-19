@@ -41,6 +41,7 @@ class MeridianStyleTest {
             val sources = style.getValue("sources").jsonObject.keys
             val layerIds = layers(style).map { it.getValue("id").jsonPrimitive.content }
             assertTrue(name, "calm-pins" in sources && "calm-routes" in sources && "calm-pins" in layerIds && "calm-route" in layerIds)
+            // Rain radar's frames are added by the app at runtime (MapLibreController.applyRadar), not in the style.
             for (layer in MapLayer.entries - MapLayer.RAIN_RADAR) {
                 val id = MapLibreController.layerId(layer)
                 assertTrue("$name: $id", id in sources && id in layerIds)
@@ -71,6 +72,34 @@ class MeridianStyleTest {
                 strings(layout["icon-image"]).filter { it.startsWith("poi-") }.forEach {
                     assertTrue("$name: $it", it.removePrefix("poi-") in iconNames)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `the rain radar goes over the roads and under the routes and every label`() {
+        for ((name, text) in styles) {
+            val below = MeridianStyle.parse(text, "", "").rainRadarBelow
+            val ids = layers(json(text)).map { it.getValue("id").jsonPrimitive.content }
+            val at = ids.indexOf(below)
+            assertTrue("$name: $below", at > 0)
+            val firstLabel = ids.indexOfFirst { it.startsWith("label-") }
+            assertTrue("$name: radar under labels", at < firstLabel && at < ids.indexOf("calm-route"))
+            assertTrue("$name: radar over the roads", ids.take(at).any { it.startsWith("road-") || it == "satellite" })
+        }
+    }
+
+    @Test
+    fun `every label reads the English name first, then the local one`() {
+        val english = """["coalesce",["get","name:en"],["get","name"]]"""
+        for ((name, text) in styles) {
+            for (layer in layers(json(text))) {
+                val field = layer["layout"]?.jsonObject?.get("text-field") ?: continue
+                val f = field.toString()
+                // Only labels drawn from the map's own names (not pins, which carry the app's labels).
+                if (!f.contains("\"name")) continue
+                assertTrue("$name: ${layer["id"]}", f.contains(english))
+                assertTrue("$name: ${layer["id"]} reads name only through name:en", f.replace(english, "").let { !it.contains("\"name\"") })
             }
         }
     }

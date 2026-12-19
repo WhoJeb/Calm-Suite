@@ -39,9 +39,18 @@ object MapSources {
     const val SATELLITE_ATTRIBUTION =
         "Powered by Esri · Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community"
 
+    /**
+     * The rain radar's credit, as RainViewer's free API asks ("Weather data by RainViewer", linking to rainviewer.com).
+     * Same text as `data.weather.RainViewer.CREDIT`.
+     */
+    const val RAIN_RADAR_ATTRIBUTION = "Weather data by RainViewer"
+
     /** The credit line a screen draws over the map (MapLibre's own attribution button is off). */
-    fun attribution(baseMap: BaseMap): String = when (baseMap) {
-        BaseMap.SIMPLE -> BASEMAP_ATTRIBUTION
-        BaseMap.SATELLITE -> "$SATELLITE_ATTRIBUTION · $BASEMAP_ATTRIBUTION"
+    fun attribution(baseMap: BaseMap, rainRadar: Boolean = false): String {
+        val base = when (baseMap) {
+            BaseMap.SIMPLE -> BASEMAP_ATTRIBUTION
+            BaseMap.SATELLITE -> "$SATELLITE_ATTRIBUTION · $BASEMAP_ATTRIBUTION"
+        }
+        return if (rainRadar) "$RAIN_RADAR_ATTRIBUTION · $base" else base
     }
 }

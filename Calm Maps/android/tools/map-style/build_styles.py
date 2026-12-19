@@ -87,6 +87,16 @@ LINES = ["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]
 POINTS = ["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]]
 POLYGONS = ["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]]
 NOT_TUNNEL_OR_BRIDGE = ["all", ["!", ["has", "is_tunnel"]], ["!", ["has", "is_bridge"]]]
+
+# Label language (spec "Map label language"): the English name where OpenStreetMap has one, else the local name.
+# Every label in every style reads its text through NAME. The Protomaps 4.x builds carry `name` (the local name)
+# and `name:<lang>` for 41 languages including `name:en`; `pgf:name:*` exists only for Devanagari (Hindi, Marathi,
+# Nepali) as pre-shaped glyphs for a special font stack, so it isn't used. Checked on build 20260811 (4.15.1):
+#   - Chongqing: 41 of 65 places, 128 of 264 road names and both rivers have a different `name:en`
+#     (重庆市 -> Chongqing, 长江一路 -> Changjiang 1st Road), so they read in English.
+#   - Australia: in tiles over Melbourne, Sydney, Brisbane, Perth, Hobart, Darwin, Uluru and regional Victoria, no
+#     feature's `name:en` differs from its `name`, so Australian labels are unchanged.
+# A local name in a script Inter lacks (Chinese, with no `name:en`) is drawn by MapLibre's local CJK font.
 NAME = ["coalesce", ["get", "name:en"], ["get", "name"]]
 
 # Street types shortened as the mockup writes them ("King St", "Enmore Rd"): the common Australian forms from
@@ -153,6 +163,10 @@ LAYER_IDS = {  # MapLayer -> id; MapLibreController.layerId() makes the same nam
     "ROAD_HAZARDS": "calm-layer-road-hazards",
     "RBT_MARKERS": "calm-layer-rbt-markers",
 }
+# The rain radar's frames change every 10 minutes, so the app adds them at runtime (MapLibreController.applyRadar),
+# each as a raster layer `calm-layer-rain-radar-<frame>` placed under this layer: over the roads, under the road
+# shading, routes and every label. The style names it in metadata `calm:rain-radar-below`.
+RAIN_RADAR_BELOW = LAYER_IDS["MOBILE_CAMERA_HOTSPOTS"]
 HIDDEN = {"visibility": "none"}
 
 
@@ -321,7 +335,9 @@ def template(c, satellite=False):
              "filter": ["<=", ["get", "kind_detail"], 2],
              "paint": {"line-color": c["boundary"], "line-width": zoom(2, 0.8, 10, 1.6)}})
 
-    layers += overlays_under_labels(ui_colors(c))
+    under = overlays_under_labels(ui_colors(c))
+    assert under[0]["id"] == RAIN_RADAR_BELOW, "the rain radar goes under the first of the app's under-label layers"
+    layers += under
 
     # --- Labels (.m-lbl, .m-sub, .m-parklbl, .m-waterlbl, .m-poi) ---
     lbl_paint = {"text-color": c["lbl"], "text-halo-color": c["halo"], "text-halo-width": 1.5}
@@ -437,7 +453,8 @@ def template(c, satellite=False):
         "name": name,
         "metadata": {"calm:generated-by": "tools/map-style/build_styles.py; edit that, not this file",
                      "calm:theme": "satellite" if satellite else ("dark" if c is DARK else "light"),
-                     "calm:colors": colors},
+                     "calm:colors": colors,
+                     "calm:rain-radar-below": RAIN_RADAR_BELOW},
         "center": [144.9631, -37.8136],
         "zoom": 13,
         "glyphs": GLYPHS,

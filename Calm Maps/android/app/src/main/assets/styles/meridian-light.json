@@ -14,7 +14,8 @@
    "terra": "#CF6A50",
    "poi": "#FFFFFF",
    "poiic": "#5E584D"
-  }
+  },
+  "calm:rain-radar-below": "calm-layer-mobile-camera-hotspots"
  },
  "center": [
   144.9631,

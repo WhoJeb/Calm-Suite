@@ -76,7 +76,8 @@ import kotlinx.coroutines.flow.flowOf
  *
  * Opening the card stores the place as used (a recent; ADR 0006 decision 1). Directions (the one peach button)
  * opens the route preview for a trip to the place. Save opens the list picker (lists, Home, Work, a name and a note).
- * Share sends `ShareLink`'s text; Call and Web hand off to the phone. The drive time on Directions waits for routing
+ * Share sends `ShareLink`'s text; Call and Web hand off to the phone. "Suggest a fix" opens [ReportProblemSheet], which
+ * posts an anonymous OpenStreetMap note. The drive time on Directions waits for routing
  * (TODO(routing): a typical time, never live traffic). "Wrong spot? Move the pin" (ADR 0006 decision 7) is not
  * drawn yet.
  */
@@ -121,6 +122,7 @@ fun PlaceCardScreen(state: Screen.PlaceCard, navigator: Navigator) {
     SavedPinTaps { tapped -> if (tapped.id != place.id) navigator.replace(Screen.PlaceCard(tapped)) }
 
     var picker by remember { mutableStateOf<ListPickerState?>(null) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
 
     PlaceCard(
         ui = ui,
@@ -133,7 +135,7 @@ fun PlaceCardScreen(state: Screen.PlaceCard, navigator: Navigator) {
         onShare = { share(context, place, ui.title) },
         onCall = { ui.phone?.let { context.launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + it.filter { c -> c.isDigit() || c == '+' }))) } },
         onWeb = { ui.website?.let { context.launch(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } },
-        onSuggestFix = { context.launch(Intent(Intent.ACTION_VIEW, Uri.parse(osmNoteUrl(place)))) },
+        onSuggestFix = { reporting = true },
         onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)); insetsSet = true },
     )
     picker?.let { current ->
@@ -146,6 +148,7 @@ fun PlaceCardScreen(state: Screen.PlaceCard, navigator: Navigator) {
             onDismiss = { picker = null },
         )
     }
+    if (reporting) ReportProblemSheet(place, ui.title, onDismiss = { reporting = false })
 }
 
 /** How close the map comes in on a place when its card opens (it never zooms out). */
@@ -280,9 +283,6 @@ private fun share(context: Context, place: Place, title: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link.text)
     context.launch(Intent.createChooser(send, null))
 }
-
-/** OpenStreetMap's "add a note" page at the place, for "Suggest a fix". */
-private fun osmNoteUrl(place: Place) = "https://www.openstreetmap.org/note/new#map=19/${place.lat}/${place.lng}"
 
 internal fun Context.launch(intent: Intent) {
     try {

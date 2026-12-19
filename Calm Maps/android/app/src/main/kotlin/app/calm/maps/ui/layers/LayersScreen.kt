@@ -6,6 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -59,6 +63,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +82,13 @@ import app.calm.maps.data.settings.LayerChoices
 import app.calm.maps.data.settings.LayerSettings
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
+import app.calm.maps.data.weather.RadarPlayback
+import app.calm.maps.data.weather.RainHere
+import app.calm.maps.data.weather.RainNearbyAnswer
+import app.calm.maps.data.weather.RainRadar
+import app.calm.maps.data.weather.RainViewer
 import app.calm.maps.ui.components.CalmBottomSheet
+import app.calm.maps.ui.components.PillChip
 import app.calm.maps.ui.components.SheetHeight
 import app.calm.maps.ui.components.Tag
 import app.calm.maps.ui.components.Tile
@@ -90,6 +101,7 @@ import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
 import app.calm.maps.ui.map.MapLayer
 import app.calm.maps.ui.savedlists.color
+import app.calm.maps.ui.search.belowStatusBar
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.ListColours
 import app.calm.maps.ui.theme.M
@@ -97,23 +109,29 @@ import app.calm.maps.ui.theme.MeridianColors
 import app.calm.maps.ui.theme.MeridianDay
 import app.calm.maps.ui.theme.MeridianNight
 import app.calm.maps.ui.theme.MeridianPalette
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Sizes and rules of the layers sheet. */
 internal object LayersSheet {
     /** Mockup 07's sheet starts 236dp down the 892dp phone. */
     const val HALF_FRACTION = (892f - 236f) / 892f
 
-    /** Layers with a working switch; rain radar is drawn but comes later (spec "Map views and layers"). */
-    val WORKING: Set<MapLayer> = MapLayer.entries.toSet() - MapLayer.RAIN_RADAR
+    /** Layers with a working switch: all of them now rain radar is in (spec "Map views and layers"). */
+    val WORKING: Set<MapLayer> = MapLayer.entries.toSet()
 }
 
 /**
- * Mockup screen 07 ("07 · Layers"): the base map (Simple or Satellite), the overlays (rain radar, drawn but tagged
- * Later; saved pins, shown or hidden one list at a time) and the Driving group, in a scrolling sheet with a fade
- * at the bottom. Every switch is stored ([LayerSettings]) and goes straight to the map.
+ * Mockup screen 07 ("07 · Layers"): the base map (Simple or Satellite), the overlays (rain radar with its playback
+ * strip; saved pins, shown or hidden one list at a time) and the Driving group, in a scrolling sheet with a fade
+ * at the bottom. Every switch is stored ([LayerSettings]) and goes straight to the map. With rain radar on, the
+ * "Rain nearby" chip shows at the top when the latest radar frame has rain round the map's centre.
  */
 @Composable
 fun LayersScreen(navigator: Navigator) {
@@ -137,8 +155,41 @@ fun LayersScreen(navigator: Navigator) {
     var showDrivingData by remember { mutableStateOf(false) }
     BackHandler(enabled = showDrivingData) { showDrivingData = false }
 
+    // Rain radar: the row's line, the playback strip and the "Rain nearby" chip.
+    val radar = remember { RainRadar.get(context) }
+    val radarState by radar.state.collectAsState()
+    val playback by radar.playback.collectAsState()
+    val rainOn = choices.isOn(MapLayer.RAIN_RADAR)
+    val now by produceState(Instant.now()) { while (true) { delay(CLOCK_TICK_MS); value = Instant.now() } }
+    val zone = remember { ZoneId.systemDefault() }
+    val strip = RadarText.strip(rainOn, radarState, playback, now, zone)
+    val frameCount = radarState.frames?.past?.size ?: 0
+    LaunchedEffect(playback.playing, frameCount) {
+        if (!playback.playing || frameCount < 2) return@LaunchedEffect
+        while (true) {
+            val at = radar.playback.value.index ?: (frameCount - 1)
+            delay(if (at == frameCount - 1) PLAYBACK_HOLD_MS else PLAYBACK_FRAME_MS)
+            radar.playback.update { it.copy(index = if (at >= frameCount - 1) 0 else at + 1) }
+        }
+    }
+    // Leaving the sheet stops playback, so the map elsewhere shows the latest frame.
+    DisposableEffect(Unit) { onDispose { radar.playback.value = RadarPlayback() } }
+    val camera by map.camera.collectAsState()
+    var nearby by remember { mutableStateOf<RainNearbyAnswer?>(null) }
+    LaunchedEffect(rainOn, radarState.frames?.latest, camera.target) {
+        nearby = if (rainOn) radar.rainNear(camera.target) else null
+    }
+    val rainChip = nearby?.takeIf { rainOn && it.here == RainHere.RAIN && Duration.between(it.frame.time, now) <= RadarText.NEARBY_FRESH }
+
     Box(Modifier.fillMaxSize()) {
         TopScrim(Modifier.align(Alignment.TopCenter))
+        rainChip?.let { answer ->
+            PillChip(
+                "Rain nearby", icon = MoreIcons.Rain, iconTint = ListColours.Blue,
+                sub = "\u00B7 " + RadarText.clock(answer.frame.time, zone),
+                modifier = Modifier.belowStatusBar(12.dp).padding(start = 16.dp),
+            )
+        }
         CalmBottomSheet(
             sheet,
             halfFraction = LayersSheet.HALF_FRACTION,
@@ -159,12 +210,26 @@ fun LayersScreen(navigator: Navigator) {
                     visibleHeight = visible,
                     onClose = { navigator.back() },
                     onBaseMap = { settings.setBaseMap(it); map.setBaseMap(it) },
-                    onLayer = { layer, on -> settings.setLayer(layer, on); map.setLayerVisible(layer, on) },
+                    onLayer = { layer, on ->
+                        settings.setLayer(layer, on)
+                        map.setLayerVisible(layer, on)
+                        if (layer == MapLayer.RAIN_RADAR && !on) radar.playback.value = RadarPlayback()
+                    },
                     onSavedPins = { settings.setSavedPins(it) },
                     onListShown = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
                     driving = drivingData,
                     onDrivingData = { showDrivingData = true },
                     onOfflineMaps = { navigator.open(Screen.Downloads) },
+                    radar = strip,
+                    onPlayPause = {
+                        radar.playback.update { p ->
+                            // Play from the oldest frame when at the latest; pause where it is.
+                            if (p.playing) p.copy(playing = false)
+                            else p.copy(playing = true, index = p.index?.takeIf { it < frameCount - 1 } ?: 0)
+                        }
+                    },
+                    onSeek = { index -> radar.playback.value = RadarPlayback(index = index.takeIf { it < frameCount - 1 }) },
+                    onRadarCredit = { context.launchUrl(RainViewer.SITE_URL) },
                 )
             }
         }
@@ -185,6 +250,10 @@ fun LayersSheetContent(
     driving: DrivingDataSnapshot = DrivingDataSnapshot.EMPTY,
     onDrivingData: () -> Unit = {},
     onOfflineMaps: () -> Unit = {},
+    radar: RadarStrip = RadarStrip.OFF,
+    onPlayPause: () -> Unit = {},
+    onSeek: (Int) -> Unit = {},
+    onRadarCredit: () -> Unit = {},
 ) {
     val c = M.colors
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -217,11 +286,12 @@ fun LayersSheetContent(
             SectionLabel("Overlays", top = 12.dp)
             LayerRow(
                 icon = MoreIcons.Rain, tileFill = ListColours.Blue.copy(alpha = 0.18f), tileTint = ListColours.Blue,
-                title = "Rain radar", subtitle = "RainViewer · coming later", vertical = 7.dp,
+                title = "Rain radar", subtitle = radar.subtitle, vertical = 7.dp,
             ) {
-                Toggle(on = choices.isOn(MapLayer.RAIN_RADAR), onChange = {}, enabled = false, modifier = Modifier.alpha(DISABLED_ALPHA))
+                Toggle(on = choices.isOn(MapLayer.RAIN_RADAR), onChange = { onLayer(MapLayer.RAIN_RADAR, it) })
             }
-            RadarPlayback()
+            RadarPlaybackStrip(radar, onPlayPause, onSeek)
+            if (choices.isOn(MapLayer.RAIN_RADAR)) RadarCredit(onRadarCredit)
             LayerRow(
                 icon = MoreIcons.Pin, tileFill = ListColours.Rose.copy(alpha = 0.16f), tileTint = ListColours.Rose,
                 title = "Saved pins", subtitle = "Show by list", top = 7.dp, bottom = 6.dp,
@@ -365,36 +435,71 @@ private fun DrivingRow(
     }
 }
 
-/** The radar's playback strip: drawn, greyed out and tagged Later (mockup 07). */
+/**
+ * The radar's playback strip (mockup 07): play or pause through the past 2 hours, the track with its knob at the
+ * drawn frame (tap or drag it to pick one), and the frame's time. Faded and still while there's nothing to play.
+ */
 @Composable
-private fun RadarPlayback() {
+private fun RadarPlaybackStrip(strip: RadarStrip, onPlayPause: () -> Unit, onSeek: (Int) -> Unit) {
     val c = M.colors
+    val active = strip.canPlay
+    val ink = if (active) ListColours.Blue else c.ink2
     Row(
         Modifier.padding(start = 22.dp + 56.dp, end = 22.dp, bottom = 4.dp).fillMaxWidth()
+            .alpha(if (active) 1f else DISABLED_ALPHA)
             .background(c.surface2, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(24.dp).background(c.hairline, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(MoreIcons.Play, null, tint = c.ink2, modifier = Modifier.size(12.dp))
+        Box(
+            Modifier.size(24.dp).background(if (active) ListColours.Blue.copy(alpha = 0.18f) else c.hairline, CircleShape).clip(CircleShape)
+                .then(if (active) Modifier.clickable(onClick = onPlayPause) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (strip.playing) PauseIcon else MoreIcons.Play, if (strip.playing) "Pause rain radar" else "Play rain radar",
+                tint = ink, modifier = Modifier.size(12.dp))
         }
-        Box(Modifier.weight(1f).height(22.dp)) {
+        val last = strip.frames.lastIndex
+        fun frameAt(x: Float, width: Int) = if (last < 1 || width <= 0) last else (x / width * last).roundToInt().coerceIn(0, last)
+        Box(
+            Modifier.weight(1f).height(22.dp)
+                .then(
+                    if (active) Modifier
+                        .pointerInput(last) { detectTapGestures { onSeek(frameAt(it.x, size.width)) } }
+                        .pointerInput(last) { detectHorizontalDragGestures { change, _ -> onSeek(frameAt(change.position.x, size.width)) } }
+                    else Modifier,
+                ),
+        ) {
             Canvas(Modifier.fillMaxSize()) {
                 val y = 10.dp.toPx()
                 val h = 3.dp.toPx()
                 val r = CornerRadius(2.dp.toPx())
+                val head = if (active) strip.playhead else PLAYHEAD
                 drawRoundRect(c.hairline, topLeft = Offset(0f, y), size = Size(size.width, h), cornerRadius = r)
-                drawRoundRect(c.ink2, topLeft = Offset(0f, y), size = Size(size.width * PLAYHEAD, h), cornerRadius = r)
+                drawRoundRect(ink, topLeft = Offset(0f, y), size = Size(size.width * head, h), cornerRadius = r)
                 // 15dp knob with a 3dp surface2 ring, centred on the playhead.
-                val cx = size.width * PLAYHEAD
+                val cx = size.width * head
                 val cy = 4.dp.toPx() + 7.5.dp.toPx()
                 drawCircle(c.surface2, radius = 7.5.dp.toPx(), center = Offset(cx, cy))
-                drawCircle(c.ink2, radius = 4.5.dp.toPx(), center = Offset(cx, cy))
+                drawCircle(ink, radius = 4.5.dp.toPx(), center = Offset(cx, cy))
             }
         }
-        Text("now", style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, color = c.ink2))
-        Tag("Later", fill = c.accent.copy(alpha = 0.16f), ink = c.accentIcon)
+        Text(
+            strip.timeLabel ?: "2 h",
+            style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, color = c.ink2),
+            maxLines = 1,
+        )
     }
+}
+
+/** RainViewer's free API asks for this credit, with a link to its site. */
+@Composable
+private fun RadarCredit(onClick: () -> Unit) {
+    Text(
+        RainViewer.CREDIT,
+        style = M.type.fine.copy(color = M.colors.ink2),
+        modifier = Modifier.padding(start = 22.dp + 56.dp, end = 22.dp, bottom = 2.dp).clickable(onClick = onClick).padding(vertical = 4.dp),
+    )
 }
 
 /** One chip per saved list: tap to show or hide it; hidden ones are faint and dashed. Fades out at the right. */
@@ -538,7 +643,17 @@ private val rowSub = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.
 private val HANDLE_HEIGHT = 15.dp
 private val FADE_HEIGHT = 70.dp
 private const val DISABLED_ALPHA = 0.5f
+/** Where mockup 07 draws the knob while there's nothing to play. */
 private const val PLAYHEAD = 0.58f
+private const val CLOCK_TICK_MS = 30_000L
+
+private fun android.content.Context.launchUrl(url: String) {
+    try {
+        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: android.content.ActivityNotFoundException) {
+        // No browser on the phone; nothing to do.
+    }
+}
 
 @Composable
 private fun LayersPreview(c: MeridianColors) {

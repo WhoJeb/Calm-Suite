@@ -14,7 +14,7 @@ import app.calm.maps.ui.savedlists.showSavedLists
 
 /**
  * Keeps the shared map in step with the stored layer choices: the base map, every layer, the saved lists'
- * pins, and what the Driving layers draw (camera lists, RBT markers). Home draws this (it is the first screen, so
+ * pins, what the Driving layers draw (camera lists, RBT markers) and the rain radar's frames. Home draws this (it is the first screen, so
  * the stored choices reach the map at launch), and so does the
  * layers sheet while it is open.
  */
@@ -28,6 +28,7 @@ fun ApplyLayerChoices(map: MapController, settings: LayerSettings, places: Saved
     LaunchedEffect(map, choices.layers) {
         for (layer in MapLayer.entries) map.setLayerVisible(layer, choices.isOn(layer) && layer in LayersSheet.WORKING)
     }
+    ApplyRainRadar(map, choices.isOn(MapLayer.RAIN_RADAR))
     val withPlaces = remember(lists, all) { lists?.let { l -> all?.let { withPlaces(l, it) } } }
     LaunchedEffect(map, withPlaces, choices.savedPins) {
         withPlaces?.let { map.showSavedLists(it, choices.savedPins) }
