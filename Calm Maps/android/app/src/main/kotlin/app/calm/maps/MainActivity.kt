@@ -36,6 +36,20 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) open(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        // On screen: a download whose job was lost (an update, a stop) is scheduled again, and a plain job is made
+        // user-initiated (no 10-minute limit), which Android only allows while the app is visible (ADR 0005).
+        val ctx = applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val downloads = app.calm.maps.data.offline.CityDownloads.get(ctx)
+                downloads.reconcileJobs(onScreen = true)
+                app.calm.maps.data.index.HomeAddresses.get(ctx).reconcileJob(downloads.mobileDataAllowed.value, onScreen = true)
+            }.onFailure { android.util.Log.w("DownloadJobs", "Couldn't check download jobs", it) }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
