@@ -101,4 +101,32 @@ class DownloadsTextTest {
     fun placesAbroadHaveNoCameraLine() {
         assertEquals(null, DownloadsText.cameras(Bbox(-97.10, 32.60, -96.50, 33.10), enabled = setOf(AuState.VIC)))
     }
+
+    private fun withPart(c: CityWithParts, part: CityPart, state: PartState) = c.copy(
+        parts = c.parts.map { if (it.part == part) it.copy(state = state) else it },
+    )
+
+    @Test
+    fun onceTheMapIsInTheRowSaysWhichPartIsBeingBuilt() {
+        val all = city(map(PartState.RUNNING, done = 27_000_000, total = 27_000_000))
+        assertEquals(
+            "Building search",
+            DownloadsText.status(withPart(all, CityPart.SEARCH, PartState.RUNNING), false, today, zone),
+        )
+        assertEquals(
+            "Getting addresses",
+            DownloadsText.status(withPart(all, CityPart.ADDRESSES, PartState.RUNNING), false, today, zone),
+        )
+        val ready = city(map(PartState.READY, size = 27_000_000), updatedAt = millis(today))
+        assertEquals(
+            "Getting addresses",
+            DownloadsText.status(withPart(ready, CityPart.ADDRESSES, PartState.RUNNING), false, today, zone),
+        )
+    }
+
+    @Test
+    fun aMapStillArrivingKeepsItsMegabytes() {
+        val c = withPart(city(map(PartState.RUNNING, done = 12_000_000, total = 27_000_000)), CityPart.SEARCH, PartState.RUNNING)
+        assertEquals("Downloading · 12 of 27 MB", DownloadsText.status(c, false, today, zone))
+    }
 }

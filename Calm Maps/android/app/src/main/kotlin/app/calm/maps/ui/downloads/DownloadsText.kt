@@ -34,6 +34,15 @@ object DownloadsText {
     fun status(city: CityWithParts, mobileData: Boolean, today: LocalDate, zone: ZoneId): String {
         val map = city.part(CityPart.MAP) ?: return "Not started"
         val updating = city.city.updatedAt > 0
+        // Once the map's bytes are in, the job is on to the other parts: say which, not a frozen "27 of 27 MB".
+        val mapIn = map.state == PartState.READY || (map.totalBytes > 0 && map.doneBytes >= map.totalBytes)
+        val building = listOf(CityPart.SEARCH, CityPart.ADDRESSES, CityPart.ROUTES)
+            .firstOrNull { city.part(it)?.state == PartState.RUNNING }
+        if (mapIn && building != null) return when (building) {
+            CityPart.SEARCH -> "Building search"
+            CityPart.ADDRESSES -> "Getting addresses"
+            else -> "Building routes"
+        }
         return when (map.state) {
             PartState.RUNNING ->
                 if (map.totalBytes > 0) "${if (updating) "Updating" else "Downloading"} · ${mb(map.doneBytes)} of ${mb(map.totalBytes)} MB"
