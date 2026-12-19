@@ -112,6 +112,8 @@ fun DrivingDataContent(
     onBack: () -> Unit,
     onStateEnabled: (AuState, Boolean) -> Unit,
     onUpdateNow: (AuState) -> Unit,
+    mobileSiteAlerts: Boolean = true,
+    onMobileSiteAlerts: (Boolean) -> Unit = {},
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val c = M.colors
@@ -144,11 +146,34 @@ fun DrivingDataContent(
                 Text(it, style = M.type.small.copy(fontSize = 13.sp, lineHeight = 18.sp, color = c.ink),
                     modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 6.dp))
             }
+            MobileAlertsRow(mobileSiteAlerts, onMobileSiteAlerts)
             for (status in snapshot.states) {
                 StateRow(status, zone, onStateEnabled, onUpdateNow)
             }
             Spacer(Modifier.height(40.dp + navBottom))
         }
+    }
+}
+
+/** The user's switch for whether mobile camera sites raise the "Camera 400 m" chip while driving. */
+@Composable
+private fun MobileAlertsRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = M.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Alert for mobile cameras", style = M.type.chip.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink))
+            Text(
+                if (on) "Mobile sites on your route raise the camera chip, like fixed cameras"
+                else "Mobile sites show on the map only; fixed cameras still alert",
+                style = M.type.small.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Toggle(on = on, onChange = onChange)
     }
 }
 

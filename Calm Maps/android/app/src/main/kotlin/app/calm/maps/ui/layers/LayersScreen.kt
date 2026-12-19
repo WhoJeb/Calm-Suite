@@ -202,6 +202,8 @@ fun LayersScreen(navigator: Navigator) {
                     onBack = { showDrivingData = false },
                     onStateEnabled = driving::setStateEnabled,
                     onUpdateNow = driving.cameras::refreshLater,
+                    mobileSiteAlerts = driving.settings.mobileSiteAlerts.collectAsState().value,
+                    onMobileSiteAlerts = driving.settings::setMobileSiteAlerts,
                 )
             } else {
                 LayersSheetContent(

@@ -168,5 +168,10 @@ object ActiveDrive {
 /** A real drive's alerts ahead: the camera lists of the states that are on, plus the user's own RBT markers. */
 private fun realAlerts(context: Context): () -> List<app.calm.maps.core.driving.Alert> {
     val driving = DrivingData.get(context)
-    return { driving.cameras.current().alerts + driving.rbtMarkers.markers.value }
+    return {
+        app.calm.maps.core.driving.alertsForDrive(
+            driving.cameras.current().alerts + driving.rbtMarkers.markers.value,
+            mobileSiteAlerts = driving.settings.mobileSiteAlerts.value,
+        )
+    }
 }

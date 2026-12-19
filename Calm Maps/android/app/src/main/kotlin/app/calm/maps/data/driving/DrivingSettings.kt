@@ -17,6 +17,11 @@ interface DrivingSettings {
 
     fun setStateEnabled(state: AuState, enabled: Boolean)
 
+    /** Whether mobile camera sites raise alerts while driving (they draw on the map either way). On by default. */
+    val mobileSiteAlerts: StateFlow<Boolean>
+
+    fun setMobileSiteAlerts(on: Boolean)
+
     companion object {
         val DEFAULT_STATES: Set<AuState> = setOf(AuState.VIC)
     }
@@ -32,11 +37,20 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
         prefs.edit().putString(KEY, this.state.value.joinToString(",") { it.code }).apply()
     }
 
+    private val mobile = MutableStateFlow(prefs.getBoolean(KEY_MOBILE_ALERTS, true))
+    override val mobileSiteAlerts: StateFlow<Boolean> = mobile.asStateFlow()
+
+    override fun setMobileSiteAlerts(on: Boolean) {
+        mobile.value = on
+        prefs.edit().putBoolean(KEY_MOBILE_ALERTS, on).apply()
+    }
+
     private fun read(): Set<AuState> =
         prefs.getString(KEY, null)?.split(',')?.mapNotNull { AuState.fromCode(it) }?.toSet() ?: DrivingSettings.DEFAULT_STATES
 
     private companion object {
         const val KEY = "cameraStates"
+        const val KEY_MOBILE_ALERTS = "mobileSiteAlerts"
     }
 }
 
@@ -47,4 +61,11 @@ class InMemoryDrivingSettings(initial: Set<AuState> = DrivingSettings.DEFAULT_ST
 
     override fun setStateEnabled(state: AuState, enabled: Boolean) =
         this.state.update { if (enabled) it + state else it - state }
+
+    private val mobile = MutableStateFlow(true)
+    override val mobileSiteAlerts: StateFlow<Boolean> = mobile.asStateFlow()
+
+    override fun setMobileSiteAlerts(on: Boolean) {
+        mobile.value = on
+    }
 }
