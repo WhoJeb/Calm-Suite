@@ -24,7 +24,7 @@ import java.time.LocalDateTime
 
 /** Mockup 05's moment: 9:41, three routes to Marlowe & Finch, Avoid motorways on. The map is a flat ground colour. */
 @Composable
-internal fun MockupRoutePreview(colors: MeridianColors, stops: List<StopRow> = MOCKUP_STOPS) {
+internal fun MockupRoutePreview(colors: MeridianColors, stops: List<StopRow> = MOCKUP_STOPS, save: SaveState? = null) {
     val departure = LocalDateTime.of(2026, 12, 21, 9, 41)
     val trip = Trip(listOf(Stop(FakeRouteProvider.DESTINATION)), avoid = setOf(Avoid.MOTORWAYS))
     val routes = runBlocking { FakeRouteProvider().routes(FakeRouteProvider.ORIGIN, trip, departure) }
@@ -43,6 +43,7 @@ internal fun MockupRoutePreview(colors: MeridianColors, stops: List<StopRow> = M
                 is24h = false,
                 sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF)),
                 actions = RoutePreviewActions(),
+                save = save,
             )
         }
     }
@@ -62,5 +63,10 @@ private fun RoutePreviewLight() = MockupRoutePreview(MeridianDay)
 @Composable
 private fun RoutePreviewTwoStops() = MockupRoutePreview(
     MeridianNight,
-    listOf(StopRow("Your location", here = true), StopRow("Hollow Oak Books, 201 King St"), StopRow("Marlowe & Finch, 12 Smith St")),
+    listOf(
+        StopRow("Your location", here = true),
+        StopRow("Hollow Oak Books, 201 King St", legLine = "850 m · 3 min"),
+        StopRow("Marlowe & Finch, 12 Smith St", legLine = "1.1 km · 4 min"),
+    ),
+    save = SaveState(),
 )

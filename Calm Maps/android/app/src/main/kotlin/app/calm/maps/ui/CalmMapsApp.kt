@@ -29,6 +29,7 @@ import app.calm.maps.ui.map.MapLibreMapView
 import app.calm.maps.ui.map.rememberMapLibreController
 import app.calm.maps.ui.navigation.NavigationScreen
 import app.calm.maps.ui.placecard.PlaceCardScreen
+import app.calm.maps.ui.routepreview.ResumeTripPrompt
 import app.calm.maps.ui.routepreview.RoutePreviewScreen
 import app.calm.maps.ui.savedlists.SavedListsScreen
 import app.calm.maps.ui.search.SearchScreen
@@ -84,7 +85,10 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
         Box(Modifier.fillMaxSize()) {
             MapLibreMapView(map, Modifier.fillMaxSize())
             when (screen) {
-                Screen.Home -> HomeScreen(viewModel)
+                Screen.Home -> {
+                    HomeScreen(viewModel)
+                    ResumeTripPrompt(viewModel)
+                }
                 is Screen.Search -> SearchScreen(screen, viewModel)
                 is Screen.PlaceCard -> PlaceCardScreen(screen, viewModel)
                 is Screen.DroppedPin -> DroppedPinScreen(screen, viewModel)

@@ -12,8 +12,11 @@ sealed interface Screen {
     /** Mockup 01 (and 09 in the light palette). */
     data object Home : Screen
 
-    /** Mockup 02. [query] is the text in the box when the screen opens (a pasted link, a chip's word). */
-    data class Search(val query: String = "") : Screen
+    /**
+     * Mockup 02. [query] is the text in the box when the screen opens (a pasted link, a chip's word). With
+     * [pickStop], it was opened by the route preview's "+ Stop": the chosen result joins the trip being planned.
+     */
+    data class Search(val query: String = "", val pickStop: Boolean = false) : Screen
 
     /** Mockup 03. */
     data class PlaceCard(val place: Place) : Screen
@@ -21,7 +24,10 @@ sealed interface Screen {
     /** Mockup 04. */
     data class DroppedPin(val point: LatLng) : Screen
 
-    /** Mockup 05. */
+    /**
+     * Mockup 05. [trip] is where to go: its stops, starting from "Your location", unless it has a
+     * [app.calm.maps.core.trip.Stop.isHere] stop of its own (a saved or resumed plan), which then stays where it is.
+     */
     data class RoutePreview(val trip: Trip) : Screen
 
     /** Mockup 06. */

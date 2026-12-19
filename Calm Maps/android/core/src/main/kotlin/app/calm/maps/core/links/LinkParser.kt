@@ -21,6 +21,7 @@ object LinkParser {
             parseLink(trimmed)?.let { return it }
             if (isMapLink(trimmed)) return null
         }
+        labelledShareText(trimmed)?.let { return it }
         for (match in LINK.findAll(trimmed)) {
             val link = trimLinkEnd(match.value)
             parseLink(link)?.let { return it }
@@ -36,6 +37,18 @@ object LinkParser {
         if (point != null) return LinkTarget.Coordinate(point)
         if (lines.size > 1) lines.firstOrNull { ADDRESS_LINE.containsMatchIn(it) }?.let { return LinkTarget.Query(it) }
         return LinkTarget.Query(rest)
+    }
+
+    /**
+     * [ShareLink]'s text: a lone label line, then an OpenStreetMap link and nothing else. The link carries no name of
+     * its own, so the label line is the place's name. Any other shape of message is read as usual.
+     */
+    private fun labelledShareText(text: String): LinkTarget.Coordinate? {
+        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size != 2 || LINK.containsMatchIn(lines[0]) || LINK.matchEntire(lines[1]) == null) return null
+        val url = WebUrl.parse(lines[1])?.takeIf { it.hostIs("openstreetmap.org", "osm.org") } ?: return null
+        val target = parseOsm(url) as? LinkTarget.Coordinate ?: return null
+        return target.copy(label = target.label ?: lines[0])
     }
 
     private val LINK = Regex("""(?i)\b(?:https?://|geo:)[^\s<>"]+""")

@@ -11,12 +11,25 @@ import java.time.LocalDateTime
  * record (a point tapped while planning). [place] is the search result, pin or saved place the stop came
  * from, so the arrival line and the stop list can name it.
  */
-data class Stop(val position: LatLng, val place: Place? = null) {
+data class Stop(
+    val position: LatLng,
+    val place: Place? = null,
+    /**
+     * "Your location": the phone's position when the trip is routed, not a fixed spot. While planning, the start is
+     * a stop like any other, so it can be dragged and reversed; [position] is the last fix (or the map centre).
+     */
+    val isHere: Boolean = false,
+) {
     /** A stop at [place]'s own point. */
     constructor(place: Place) : this(place.point, place)
 
     /** What to call the stop: the user's label ("Mum's"), else the place's name; null for a bare address or spot. */
     val name: String? get() = place?.label ?: place?.name
+
+    companion object {
+        /** "Your location", last known at [position]. */
+        fun here(position: LatLng) = Stop(position, isHere = true)
+    }
 }
 
 enum class TravelMode { DRIVING, WALKING, CYCLING }
@@ -61,6 +74,14 @@ data class Trip(
     }
 
     fun reverse(): Trip = copy(stops = stops.reversed())
+
+    /** "+ Stop": [stop] goes in just before the destination, or becomes it when there is only the start (or nothing). */
+    fun addStop(stop: Stop): Trip = add(stop, at = if (stops.size >= 2) stops.size - 1 else stops.size)
+
+    companion object {
+        /** A saved list as a trip: one stop per place, in the list's order (no "best order", ADR 0007 decision 3). */
+        fun fromPlaces(places: List<Place>, name: String? = null): Trip = Trip(places.map(::Stop), name = name)
+    }
 
     private fun checkIndex(index: Int) {
         if (index !in stops.indices) throw IndexOutOfBoundsException("No stop $index in a trip of ${stops.size} stops")

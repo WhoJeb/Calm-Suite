@@ -29,6 +29,50 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Opening map links from other apps (spec "Open anything, share anything"). No autoVerify: Calm Maps
+                 offers itself in the chooser and share sheet but never claims these links as their default. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
+            <!-- Map hosts where every path is a map. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="maps.google.com" />
+                <data android:host="maps.app.goo.gl" />
+                <data android:host="openstreetmap.org" />
+                <data android:host="www.openstreetmap.org" />
+                <data android:host="osm.org" />
+                <data android:host="www.osm.org" />
+                <data android:host="maps.apple.com" />
+            </intent-filter>
+            <!-- Google's own domains: only their /maps pages (and goo.gl's /maps short links). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="google.com" />
+                <data android:host="www.google.com" />
+                <data android:host="google.com.au" />
+                <data android:host="www.google.com.au" />
+                <data android:host="goo.gl" />
+                <data android:pathPrefix="/maps" />
+            </intent-filter>
+            <!-- Text shared from Messages, email and so on: an address, coordinates or a link in it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
 
         <!-- Schedules the daily camera list check (data/driving/DrivingData.kt) alongside WorkManager's own start-up. -->

@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.calm.maps.core.place.Place
+import app.calm.maps.core.trip.Stop
+import app.calm.maps.data.trips.TripPlanner
+import androidx.compose.ui.platform.LocalContext
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
@@ -90,11 +93,15 @@ import app.calm.maps.ui.theme.M
  * to half height. The empty box lists Home, Work and recents.
  *
  * Distances are from the user when the [LocalLocationProvider] knows where they are, else from the map centre.
+ *
+ * Opened by the route preview's "+ Stop" ([Screen.Search.pickStop]), it picks a stop instead: tapping a result adds it
+ * to the trip being planned ([TripPlanner]) and goes back to the preview, and there is no "Drop a pin instead".
  */
 @Composable
 fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     val map = LocalMapController.current
     val container = LocalAppContainer.current
+    val context = LocalContext.current
     val location = LocalLocationProvider.current
     val repository = container.savedPlaces
     val scope = rememberCoroutineScope()
@@ -127,8 +134,15 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     val focusManager = LocalFocusManager.current
     val peach = M.colors.accent
     var pinned by remember { mutableStateOf<List<Place>>(emptyList()) }
+    val planner = remember { TripPlanner.get(context) }
 
     fun open(place: Place) {
+        if (state.pickStop) {
+            // "+ Stop" on the route preview: the place joins the trip being planned, and the preview comes back.
+            planner.addStop(Stop(place))
+            navigator.back()
+            return
+        }
         // Back from the place card should find the same text in the box.
         navigator.replace(Screen.Search(model.field.text))
         navigator.open(Screen.PlaceCard(place))
@@ -161,8 +175,9 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
         },
         onBack = { navigator.back() },
         onClear = { if (model.field.text.isEmpty()) navigator.back() else { model.clear(); focus.requestFocus() } },
-        onDropPin = { navigator.replace(Screen.DroppedPin(model.origin)) },
+        onDropPin = if (state.pickStop) null else ({ navigator.replace(Screen.DroppedPin(model.origin)) }),
         onSearchKey = { keyboard?.hide() },
+        placeholder = if (state.pickStop) "Search for a stop" else "Search places or addresses",
         sheet = sheet,
         focusRequester = focus,
         onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) },
@@ -187,10 +202,11 @@ internal fun SearchSheet(
     onShowAll: () -> Unit,
     onBack: () -> Unit,
     onClear: () -> Unit,
-    onDropPin: () -> Unit,
+    onDropPin: (() -> Unit)?,
     sheet: SheetState,
     modifier: Modifier = Modifier,
     onSearchKey: () -> Unit = {},
+    placeholder: String = "Search places or addresses",
     focusRequester: FocusRequester = remember { FocusRequester() },
     keyboardPadding: Modifier = Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
     onVisibleHeight: (Dp) -> Unit = {},
@@ -216,11 +232,16 @@ internal fun SearchSheet(
                     when {
                         ui.groups.isNotEmpty() -> ResultList(ui, onOpen, onFill, onShowAll)
                         ui.needsSignal -> Notice("This short link needs signal to open.")
-                        ui.noMatch -> Notice("No match for \u2018${ui.text}\u2019", linkIcon = CalmIcons.Pin, link = "Drop a pin instead", onLink = onDropPin)
+                        ui.noMatch -> Notice(
+                            "No match for \u2018${ui.text}\u2019",
+                            linkIcon = CalmIcons.Pin,
+                            link = onDropPin?.let { "Drop a pin instead" },
+                            onLink = onDropPin ?: {},
+                        )
                     }
                 }
                 SearchBox(
-                    field, onFieldChange, onBack, onClear, onSearchKey, focusRequester,
+                    field, onFieldChange, onBack, onClear, onSearchKey, focusRequester, placeholder,
                     // Typing again from the half sheet brings the list back up above the keyboard.
                     onFocused = { if (sheet.target != SheetHeight.FULL) sheet.target = SheetHeight.FULL },
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
@@ -353,6 +374,7 @@ private fun SearchBox(
     onClear: () -> Unit,
     onSearchKey: () -> Unit,
     focusRequester: FocusRequester,
+    placeholder: String,
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -376,7 +398,7 @@ private fun SearchBox(
                 keyboardActions = KeyboardActions(onSearch = { onSearchKey() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { if (it.isFocused) onFocused() },
             )
-            if (field.text.isEmpty()) Text("Search places or addresses", style = M.type.search, maxLines = 1)
+            if (field.text.isEmpty()) Text(placeholder, style = M.type.search, maxLines = 1)
         }
         Box(
             Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClear),

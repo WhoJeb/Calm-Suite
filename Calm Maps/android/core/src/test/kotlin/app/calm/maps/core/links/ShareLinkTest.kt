@@ -49,6 +49,32 @@ class ShareLinkTest {
             LinkTarget.Coordinate(point, label = "Mum's (side gate)"),
             LinkParser.parse(ShareLink.build(point, "Mum's (side gate)").geoUri),
         )
-        assertEquals(LinkTarget.Coordinate(point, zoom = 17.0), LinkParser.parse(ShareLink.build(point, "Mum's").text))
+    }
+
+    @Test
+    fun sharedTextKeepsItsLabelWhenOpenedBack() {
+        val point = LatLng(-37.818271, 144.967062)
+        assertEquals(
+            LinkTarget.Coordinate(point, label = "Mum's", zoom = 17.0),
+            LinkParser.parse(ShareLink.build(point, "Mum's").text),
+        )
+        assertEquals(
+            LinkTarget.Coordinate(point, label = "Near 14 Church St", zoom = 17.0),
+            LinkParser.parse("  Near 14 Church St \n\n" + ShareLink.build(point).url + "\n"),
+        )
+    }
+
+    @Test
+    fun onlyALoneFirstLineAboveAnOsmLinkIsTakenAsTheLabel() {
+        val point = LatLng(-37.818271, 144.967062)
+        val url = ShareLink.build(point).url
+        // A chatty message around the link is not a label.
+        assertEquals(LinkTarget.Coordinate(point, zoom = 17.0), LinkParser.parse("Meet here\n$url\nsee you at 7"))
+        assertEquals(LinkTarget.Coordinate(point, zoom = 17.0), LinkParser.parse("Meet here $url"))
+        // Another map's link keeps its own name.
+        assertEquals(
+            LinkTarget.Coordinate(LatLng(-37.8179789, 144.9690576), label = "Federation Square", zoom = 17.0),
+            LinkParser.parse("Fed Square\nhttps://www.google.com/maps/place/Federation+Square/@-37.8179789,144.9690576,17z"),
+        )
     }
 }

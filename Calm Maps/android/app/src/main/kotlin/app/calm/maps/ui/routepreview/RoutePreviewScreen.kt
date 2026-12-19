@@ -23,9 +23,19 @@ import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.search.ResultLineFormatter
 import app.calm.maps.core.trip.Avoid
 import app.calm.maps.core.trip.Route
+import app.calm.maps.core.trip.RoutedPlan
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.core.trip.routed
+import app.calm.maps.core.trip.stopLegLines
+import app.calm.maps.core.trip.suggestedName
+import app.calm.maps.core.trip.withHereAt
+import app.calm.maps.data.trips.TripPlanner
+import app.calm.maps.data.trips.TripRepository
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import app.calm.maps.data.routing.RoutingException
 import app.calm.maps.data.routing.routeChoices
 import app.calm.maps.data.routing.wholeMinutes
@@ -48,12 +58,14 @@ import kotlin.math.cos
 import kotlin.math.pow
 
 /**
- * Mockup screen 05 ("05 · Route preview"): the trip's stops at the top (add, drag to reorder, reverse), travel mode
- * chips, then a sheet of route choices led by time, the avoid chips, Later (depart at) and Start.
+ * Mockup screen 05 ("05 · Route preview"): the trip's stops at the top (add, drag to reorder, remove, reverse), travel
+ * mode chips, then a sheet of route choices led by time, the avoid chips, Later (depart at) and Start.
  *
- * The stops list includes the start ("Your location"), so reversing a one-stop trip swaps the ends. `:core`'s [Trip]
- * has no start of its own, so the screen keeps the start as the first entry of a [Trip] and routes the rest; "here"
- * is a marker [Stop] recognised by identity.
+ * The plan includes the start ("Your location", a [Stop.isHere] stop), so reversing a one-stop trip swaps the ends;
+ * the router is asked for the route from the plan's first stop through the rest ([routed]). The plan is kept by the
+ * [TripPlanner], not the screen: "+ Stop" opens search to pick a stop, which joins the plan before the destination,
+ * and every change is kept on the phone for "Resume trip?". A trip of several stops has one route (no alternatives,
+ * ADR 0007), shows the distance and time of each leg under its stop, and can be saved with a name.
  *
  * "Your location" is the phone's position (asked for on the way in). Until there is a fix it is the map's centre,
  * labelled so; the first good fix replaces it and the routes are asked for again. Routes come from online Valhalla;
@@ -72,10 +84,12 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     val context = LocalContext.current
     val is24h = DateFormat.is24HourFormat(context)
     val c = M.colors
+    val planner = remember { TripPlanner.get(context) }
+    val trips = remember { TripRepository.get(context) }
+    val scope = rememberCoroutineScope()
 
     // The start: the phone's last known position, else the map's centre until a fix comes.
     val known = remember { container.location.lastKnown()?.position }
-    var here by remember { mutableStateOf(Stop(known ?: map.camera.value.target)) }
     var hereIsFix by remember { mutableStateOf(known != null) }
     var hasPermission by remember { mutableStateOf(container.location.hasPermission()) }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -83,54 +97,60 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     }
     LaunchedEffect(Unit) { if (!hasPermission) askLocation.launch(PlatformLocationSource.PERMISSIONS) }
 
-    // The whole plan, with the start as its first entry.
-    var plan by remember(state.trip) { mutableStateOf(state.trip.add(here, at = 0)) }
+    // The whole plan, start included. Coming back from picking a stop, the planner still has this screen's plan.
+    val opened = remember(state) { planner.open(state) { initialPlan(state.trip, known ?: map.camera.value.target) } }
+    val active by planner.active.collectAsState()
+    val plan = active?.takeUnless { it.driving }?.trip ?: opened
+    val here = plan.stops.firstOrNull { it.isHere }?.position
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
         val fix = container.location.fixes.first { (it.accuracyMetres ?: 0.0) <= GOOD_FIX_METRES }
-        if (hereIsFix && Geo.distanceMetres(fix.position, here.position) < MOVED_METRES) return@LaunchedEffect
-        val moved = Stop(fix.position)
-        plan = plan.copy(stops = plan.stops.map { if (it === here) moved else it })
-        here = moved
+        val current = planner.active.value?.trip?.stops?.firstOrNull { it.isHere }?.position
+        if (hereIsFix && current != null && Geo.distanceMetres(fix.position, current) < MOVED_METRES) return@LaunchedEffect
+        planner.edit { it.withHereAt(fix.position) }
         hereIsFix = true
     }
-    LaunchedEffect(here, hereIsFix) { map.setUserLocation(if (hereIsFix) UserLocation(here.position) else null) }
+    LaunchedEffect(here, hereIsFix) { map.setUserLocation(if (hereIsFix && here != null) UserLocation(here) else null) }
     var retries by remember { mutableIntStateOf(0) }
-    val start = plan.stops.first().position
-    val trip = plan.copy(stops = plan.stops.drop(1))
+    val routed = plan.routed()
+    val departAt = plan.departure
 
     var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
+    var routesFor by remember { mutableStateOf<RoutedPlan?>(null) }
     var selected by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val modeMinutes = remember { mutableStateMapOf<TravelMode, Int>() }
-    var departAt by remember { mutableStateOf(state.trip.departure) }
     var pickingTime by remember { mutableStateOf(false) }
-    val routedTrip = trip.copy(departure = departAt)
+    var naming by remember { mutableStateOf<String?>(null) }
+    var savedAs by remember(plan.stops) { mutableStateOf<String?>(null) }
     val departure = departAt ?: LocalDateTime.now(clock)
 
     // Ask for routes whenever the trip changes: the chosen mode with its choices, then a time for the other modes.
-    LaunchedEffect(routedTrip, start, retries) {
+    LaunchedEffect(routed, retries) {
         loading = true
         error = null
         modeMinutes.clear()
         val leaving = departAt ?: LocalDateTime.now(clock)
+        val ask = routed
         try {
-            routes = if (routedTrip.stops.isEmpty()) emptyList() else provider.routes(start, routedTrip, leaving)
+            routes = if (ask == null) emptyList() else provider.routes(ask.start, ask.trip, leaving)
+            routesFor = ask
             selected = 0
-            routes.minOfOrNull { it.durationSeconds }?.let { modeMinutes[routedTrip.mode] = wholeMinutes(it) }
+            routes.minOfOrNull { it.durationSeconds }?.let { modeMinutes[plan.mode] = wholeMinutes(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: RoutingException) {
             routes = emptyList()
+            routesFor = null
             error = e.message
         } finally {
             loading = false
         }
-        for (mode in TravelMode.entries - routedTrip.mode) {
-            if (routedTrip.stops.isEmpty()) break
+        if (ask == null) return@LaunchedEffect
+        for (mode in TravelMode.entries - ask.trip.mode) {
             try {
-                provider.routes(start, routedTrip.copy(mode = mode), leaving, choices = false).firstOrNull()
+                provider.routes(ask.start, ask.trip.copy(mode = mode), leaving, choices = false).firstOrNull()
                     ?.let { modeMinutes[mode] = wholeMinutes(it.durationSeconds) }
             } catch (e: RoutingException) {
                 // That mode's chip just shows no time.
@@ -143,11 +163,11 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         val lines = routes.mapIndexed { i, r -> RouteLine("route-$i", r.geometry, i == selected) }
         map.setRoutes(lines.sortedBy { it.selected })
     }
-    LaunchedEffect(routes, plan) {
+    LaunchedEffect(routes, plan.stops) {
         map.setPins(
             PinGroups.STOPS,
             plan.stops.mapIndexedNotNull { i, stop ->
-                if (stop === here) null else MapPin("stop-$i", stop.position, c.accent, stop.name)
+                if (stop.isHere) null else MapPin("stop-$i", stop.position, c.accent, stop.name)
             },
         )
         map.fitBounds(routes.flatMap { it.geometry }.ifEmpty { plan.stops.map { it.position } })
@@ -169,15 +189,18 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         }
     }
 
+    // Legs under the stops only for the route that came back for this very plan.
+    val legLines = stopLegLines(plan.stops.size, routes.getOrNull(selected)?.takeIf { routesFor == routed })
+    val multiStop = plan.stops.count { !it.isHere } >= 2
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF))
     RoutePreviewContent(
-        stops = plan.stops.map { stop ->
-            if (stop === here) StopRow(if (hereIsFix) "Your location" else "Map centre (no GPS fix yet)", here = true)
-            else StopRow(stopLabel(stop))
+        stops = plan.stops.mapIndexed { i, stop ->
+            if (stop.isHere) StopRow(if (hereIsFix) "Your location" else "Map centre (no GPS fix yet)", here = true, legLine = legLines[i])
+            else StopRow(stopLabel(stop), legLine = legLines[i])
         },
-        mode = routedTrip.mode,
+        mode = plan.mode,
         modeMinutes = modeMinutes,
-        avoid = routedTrip.avoid,
+        avoid = plan.avoid,
         choices = routeChoices(routes, departure),
         selected = selected,
         departAt = departAt,
@@ -185,28 +208,33 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         error = error,
         is24h = is24h,
         sheet = sheet,
+        save = if (multiStop) SaveState(savedAs) else null,
         actions = RoutePreviewActions(
             onBack = { navigator.back() },
-            onReverse = { plan = plan.reverse() },
-            // TODO(search): pick a stop from search; until then the map's centre becomes a stop before the destination.
-            onAddStop = { plan = plan.add(Stop(map.camera.value.target), at = plan.stops.size - 1) },
-            onRemoveStop = { i -> if (plan.stops.size > 2 && plan.stops[i] !== here) plan = plan.remove(i) },
-            onMoveStop = { from, to -> plan = plan.move(from, to) },
-            onMode = { mode -> plan = plan.copy(mode = mode) },
-            onToggleAvoid = { a -> plan = plan.copy(avoid = if (a in plan.avoid) plan.avoid - a else plan.avoid + a) },
+            onReverse = { planner.edit { it.reverse() } },
+            onAddStop = { navigator.open(Screen.Search(pickStop = true)) },
+            onRemoveStop = { i -> planner.edit { p -> if (p.stops.size > 2 && !p.stops[i].isHere) p.remove(i) else p } },
+            onMoveStop = { from, to -> planner.edit { it.move(from, to) } },
+            onMode = { mode -> planner.edit { it.copy(mode = mode) } },
+            onToggleAvoid = { a -> planner.edit { p -> p.copy(avoid = if (a in p.avoid) p.avoid - a else p.avoid + a) } },
             onSelect = { selected = it },
             onLater = { pickingTime = true },
+            onSave = { naming = plan.name ?: plan.suggestedName() },
             onStart = {
+                val ask = routed
                 routes.getOrNull(selected)?.let { route ->
-                    ActiveDrive.start(context, routedTrip, route)
-                    navigator.replace(Screen.Navigation(routedTrip))
+                    if (ask == null) return@let
+                    ActiveDrive.start(context, ask.trip, route)
+                    navigator.replace(Screen.Navigation(ask.trip))
                 }
             },
             onStartDemo = if (BuildConfig.DEBUG) {
                 {
+                    val ask = routed
                     routes.getOrNull(selected)?.let { route ->
-                        ActiveDrive.start(context, routedTrip, route, demo = true)
-                        navigator.replace(Screen.Navigation(routedTrip))
+                        if (ask == null) return@let
+                        ActiveDrive.start(context, ask.trip, route, demo = true)
+                        navigator.replace(Screen.Navigation(ask.trip))
                     }
                 }
             } else {
@@ -222,17 +250,40 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         DepartAtDialog(
             initial = departAt ?: LocalDateTime.now(clock),
             is24h = is24h,
-            onLeaveNow = { departAt = null; pickingTime = false },
+            onLeaveNow = { planner.edit { it.copy(departure = null) }; pickingTime = false },
             onPick = { time ->
                 val now = LocalDateTime.now(clock)
                 val today = now.toLocalDate().atTime(time)
-                departAt = if (today.isBefore(now)) today.plusDays(1) else today
+                planner.edit { it.copy(departure = if (today.isBefore(now)) today.plusDays(1) else today) }
                 pickingTime = false
             },
             onDismiss = { pickingTime = false },
         )
     }
+    naming?.let { name ->
+        SaveTripDialog(
+            name = name,
+            onName = { naming = it },
+            onSave = {
+                val toSave = plan
+                naming = null
+                scope.launch {
+                    val saved = trips.save(name, toSave)
+                    planner.edit { it.copy(name = saved.name) }
+                    savedAs = saved.name
+                }
+            },
+            onDismiss = { naming = null },
+        )
+    }
 }
+
+/**
+ * The plan a route preview opens with: [trip] as it is when it has a "Your location" stop of its own (a saved or
+ * resumed plan, moved to [here]); else "Your location" at [here], then [trip]'s stops.
+ */
+internal fun initialPlan(trip: Trip, here: LatLng): Trip =
+    if (trip.stops.any { it.isHere }) trip.withHereAt(here) else trip.add(Stop.here(here), at = 0)
 
 /** A fix this sharp is good enough to route from. */
 private const val GOOD_FIX_METRES = 100.0
@@ -259,8 +310,11 @@ private fun nearestRoute(routes: List<Route>, point: LatLng, zoom: Double): Int?
         ?.first
 }
 
-/** One row of the stops list. */
-internal data class StopRow(val name: String, val here: Boolean = false)
+/** One row of the stops list; [legLine] ("2.1 km · 6 min") is the leg that reaches it, on trips of several stops. */
+internal data class StopRow(val name: String, val here: Boolean = false, val legLine: String? = null)
+
+/** "Save trip" under the route, on trips of several stops; [savedAs] once saved. */
+internal data class SaveState(val savedAs: String? = null)
 
 /** Everything the route preview can be asked to do. */
 internal data class RoutePreviewActions(
@@ -273,6 +327,8 @@ internal data class RoutePreviewActions(
     val onToggleAvoid: (Avoid) -> Unit = {},
     val onSelect: (Int) -> Unit = {},
     val onLater: () -> Unit = {},
+    /** Save the trip with a name (trips of several stops). */
+    val onSave: () -> Unit = {},
     val onStart: () -> Unit = {},
     /** Debug builds only: start the demo drive (long-press Start). */
     val onStartDemo: (() -> Unit)? = null,

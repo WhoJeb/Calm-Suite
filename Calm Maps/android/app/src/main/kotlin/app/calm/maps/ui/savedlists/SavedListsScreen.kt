@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.calm.maps.core.place.Categories
 import app.calm.maps.core.place.Place
+import app.calm.maps.core.trip.Trip
+import app.calm.maps.data.trips.SavedTrip
+import app.calm.maps.data.trips.TripRepository
 import app.calm.maps.data.places.ListWithPlaces
 import app.calm.maps.data.places.MockupSeed
 import app.calm.maps.data.places.withPlaces
@@ -92,6 +95,9 @@ enum class PlaceAction(val label: String) { RENAME("Rename"), MOVE("Move to anot
  * place to show its places (address line and the user's note) and narrows the map strip above to just its pins;
  * the ⋮ menu shows or hides a list on the map without deleting it. Tapping a place (or its pin) opens its place
  * card; a long-press renames it, moves it to other lists or deletes it. "New list" makes a list (name, colour, icon).
+ *
+ * Not in the mockup: the ⋮ menu's "Make a trip" opens the route preview with the list's places as stops, in the
+ * list's order; saved trips are listed under "Trips" after the lists, and open on the route preview.
  */
 @Composable
 fun SavedListsScreen(navigator: Navigator) {
@@ -110,6 +116,8 @@ fun SavedListsScreen(navigator: Navigator) {
     val home by repository.home.collectAsState(initial = null)
     val work by repository.work.collectAsState(initial = null)
     val all = remember(lists, places) { withPlaces(lists, places) }
+    val tripRepository = remember { TripRepository.get(context) }
+    val trips by tripRepository.saved.collectAsState(initial = emptyList())
     var newList by remember { mutableStateOf<NewListDraft?>(null) }
     var editing by remember { mutableStateOf<Pair<Place, PlaceAction>?>(null) }
     var picker by remember { mutableStateOf<ListPickerState?>(null) }
@@ -144,6 +152,11 @@ fun SavedListsScreen(navigator: Navigator) {
                 onPlace = { navigator.open(Screen.PlaceCard(it)) },
                 onShownOnMap = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
                 onNewList = { newList = NewListDraft.next(lists) },
+                trips = trips,
+                onTrip = { navigator.open(Screen.RoutePreview(it.trip)) },
+                onDeleteTrip = { trip -> scope.launch { tripRepository.delete(trip.id) } },
+                // No "best order" (ADR 0007 decision 3): the stops go in the list's order, to be dragged as wanted.
+                onMakeTrip = { item -> navigator.open(Screen.RoutePreview(Trip.fromPlaces(item.places, name = item.list.name))) },
                 onPlaceAction = { place, action ->
                     when (action) {
                         PlaceAction.DELETE -> place.id?.let { id -> scope.launch { repository.delete(id) } }
@@ -219,6 +232,10 @@ fun SavedListsContent(
     onShownOnMap: (String, Boolean) -> Unit,
     onNewList: () -> Unit,
     onPlaceAction: (Place, PlaceAction) -> Unit = { _, _ -> },
+    trips: List<SavedTrip> = emptyList(),
+    onTrip: (SavedTrip) -> Unit = {},
+    onDeleteTrip: (SavedTrip) -> Unit = {},
+    onMakeTrip: (ListWithPlaces) -> Unit = {},
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
@@ -245,15 +262,63 @@ fun SavedListsContent(
         var afterOpen = false
         for (item in lists) {
             if (item.list.id == openId) {
-                OpenList(item, onToggle = { onList(item.list.id) }, onPlace = onPlace, onShownOnMap = onShownOnMap, onPlaceAction = onPlaceAction)
+                OpenList(
+                    item, onToggle = { onList(item.list.id) }, onPlace = onPlace, onShownOnMap = onShownOnMap,
+                    onPlaceAction = onPlaceAction, onMakeTrip = { onMakeTrip(item) },
+                )
                 afterOpen = true
             } else {
                 ListRow(item, Modifier.padding(top = if (afterOpen) 4.dp else 0.dp)) { onList(item.list.id) }
                 afterOpen = false
             }
         }
+        if (trips.isNotEmpty()) {
+            Text("TRIPS", style = M.type.eyebrow, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp))
+            for (trip in trips) TripRow(trip, onClick = { onTrip(trip) }, onDelete = { onDeleteTrip(trip) })
+        }
         Spacer(Modifier.height(24.dp + navBottom))
     }
+}
+
+/**
+ * A saved trip, in the list rows' style (not in mockup 08): a peach tile with the directions icon, the trip's name
+ * and its stops. Tapping opens it on the route preview; a long-press offers Delete.
+ */
+@Composable
+private fun TripRow(trip: SavedTrip, onClick: () -> Unit, onDelete: () -> Unit) {
+    val c = M.colors
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = "Delete")
+                .padding(horizontal = 20.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(42.dp).background(c.accent, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                Icon(CalmIcons.Directions, null, tint = c.accentInk, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(trip.name, style = listTitle.copy(color = c.ink), maxLines = 1)
+                Text(tripLine(trip.trip), style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(top = 2.dp), maxLines = 1)
+            }
+            Icon(CalmIcons.Chevron, "Open", tint = c.ink2, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
+            DropdownMenuItem(
+                text = { Text("Delete", style = M.type.chip.copy(color = ListColours.Rose)) },
+                onClick = { menu = false; onDelete() },
+            )
+        }
+    }
+}
+
+/** "3 stops · Servo, Work, Mum's": how many stops, then their names in order ("Your location" left out). */
+internal fun tripLine(trip: Trip): String {
+    val stops = trip.stops.filterNot { it.isHere }
+    val count = if (stops.size == 1) "1 stop" else "${stops.size} stops"
+    val names = stops.mapNotNull { it.name ?: it.place?.address?.street }.joinToString(", ")
+    return if (names.isEmpty()) count else "$count \u00B7 $names"
 }
 
 /** `.chip` with a peach edge: "+ New list". */
@@ -294,6 +359,7 @@ private fun OpenList(
     onPlace: (Place) -> Unit,
     onShownOnMap: (String, Boolean) -> Unit,
     onPlaceAction: (Place, PlaceAction) -> Unit,
+    onMakeTrip: () -> Unit,
 ) {
     val c = M.colors
     var menu by remember { mutableStateOf(false) }
@@ -317,6 +383,12 @@ private fun OpenList(
                         text = { Text(if (shown) "Hide on map" else "Show on map", style = M.type.chip) },
                         onClick = { menu = false; onShownOnMap(item.list.id, !shown) },
                     )
+                    if (item.places.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("Make a trip", style = M.type.chip) },
+                            onClick = { menu = false; onMakeTrip() },
+                        )
+                    }
                 }
             }
             Icon(CalmIcons.ChevronDown, "Close list", tint = c.ink, modifier = Modifier.size(18.dp))

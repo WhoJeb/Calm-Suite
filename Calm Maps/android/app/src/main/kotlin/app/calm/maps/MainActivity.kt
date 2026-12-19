@@ -1,15 +1,29 @@
 package app.calm.maps
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import app.calm.maps.data.search.PlaceSearch
+import app.calm.maps.links.HttpShortLinks
+import app.calm.maps.links.IncomingLinks
 import app.calm.maps.ui.CalmMapsApp
+import app.calm.maps.ui.MapsViewModel
 import app.calm.maps.ui.theme.CalmTheme
+import kotlinx.coroutines.launch
 
-/** The one activity: the app shell over the shared map. */
+/**
+ * The one activity: the app shell over the shared map. It also opens what other apps hand it (map links, `geo:`
+ * links, shared text; see the manifest), on a cold start and while running (single top).
+ */
 class MainActivity : ComponentActivity() {
+    /** The same view model the app shell uses (activity-scoped), so a link can open a screen on its back stack. */
+    private val viewModel: MapsViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -17,6 +31,42 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(0x00000000, 0x00000000),
         )
         val container = (application as CalmMapsApplication).container
-        setContent { CalmTheme { CalmMapsApp(container) } }
+        setContent { CalmTheme { CalmMapsApp(container, viewModel) } }
+        // Not again after a rotation: the screen it opened is already on the back stack.
+        if (savedInstanceState == null) open(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        open(intent)
+    }
+
+    private fun open(intent: Intent?) {
+        intent ?: return
+        val text = IncomingLinks.text(
+            action = intent.action,
+            data = intent.dataString,
+            type = intent.type,
+            extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+            extraSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
+        ) ?: return
+        val container = (application as CalmMapsApplication).container
+        val search = PlaceSearch(container.search, container.localSearch, container.onlineSearch)
+        lifecycleScope.launch {
+            val screen = IncomingLinks.screenFor(
+                text,
+                expand = HttpShortLinks.expander(USER_AGENT),
+                addressAt = { point ->
+                    search.nearestAddress(point, PlaceSearch.AT_ADDRESS_METRES, useOnline = true)?.place?.address
+                },
+            ) ?: return@launch
+            viewModel.open(screen)
+        }
+    }
+
+    private companion object {
+        /** Names the app and nothing else (ADR 0006 decision 9: short links are followed without cookies). */
+        const val USER_AGENT = "CalmMaps/${BuildConfig.VERSION_NAME}"
     }
 }

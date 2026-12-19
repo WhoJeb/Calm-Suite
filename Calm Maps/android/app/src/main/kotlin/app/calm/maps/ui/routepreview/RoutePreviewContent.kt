@@ -18,7 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -91,6 +97,7 @@ internal fun RoutePreviewContent(
     is24h: Boolean,
     sheet: SheetState,
     actions: RoutePreviewActions,
+    save: SaveState? = null,
     onSheetHeight: (Dp) -> Unit = {},
     onTopHeight: (Dp) -> Unit = {},
 ) {
@@ -115,7 +122,7 @@ internal fun RoutePreviewContent(
         }
 
         CalmBottomSheet(sheet, halfFraction = ROUTE_SHEET_FRACTION, onVisibleHeight = onSheetHeight) {
-            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, actions)
+            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, actions)
         }
     }
 }
@@ -123,6 +130,9 @@ internal fun RoutePreviewContent(
 // ---------------------------------------------------------------- stops card
 
 private val ROW_HEIGHT = 38.dp
+
+/** Rows with a leg line under the name (trips of several stops; not in the mockup, which has one stop). */
+private val LEG_ROW_HEIGHT = 48.dp
 
 @Composable
 private fun StopsCard(stops: List<StopRow>, actions: RoutePreviewActions) {
@@ -148,11 +158,15 @@ private fun StopsCard(stops: List<StopRow>, actions: RoutePreviewActions) {
     }
 }
 
-/** The stops, start first. Long-press a row and drag it to reorder; with three or more, each stop can be removed. */
+/**
+ * The stops, start first. Long-press a row and drag it to reorder; with three or more, each stop can be removed. On a
+ * trip of several stops each row also says how far the stop is from the one before, and how long it takes.
+ */
 @Composable
 private fun StopList(stops: List<StopRow>, actions: RoutePreviewActions, modifier: Modifier) {
     val c = M.colors
-    val pitch = with(LocalDensity.current) { (ROW_HEIGHT + 1.dp).toPx() }
+    val rowHeight = if (stops.any { it.legLine != null }) LEG_ROW_HEIGHT else ROW_HEIGHT
+    val pitch = with(LocalDensity.current) { (rowHeight + 1.dp).toPx() }
     var dragging by remember { mutableIntStateOf(-1) }
     var dragY by remember { mutableFloatStateOf(0f) }
     val currentStops by rememberUpdatedState(stops)
@@ -162,7 +176,7 @@ private fun StopList(stops: List<StopRow>, actions: RoutePreviewActions, modifie
             if (i > 0) Box(Modifier.padding(start = 22.dp).fillMaxWidth().height(1.dp).background(c.hairline))
             val isDragged = i == dragging
             Row(
-                Modifier.fillMaxWidth().height(ROW_HEIGHT)
+                Modifier.fillMaxWidth().height(rowHeight)
                     .zIndex(if (isDragged) 1f else 0f)
                     .graphicsLayer { translationY = if (isDragged) dragY else 0f }
                     .then(if (isDragged) Modifier.background(c.surface2, RoundedCornerShape(10.dp)) else Modifier)
@@ -183,13 +197,22 @@ private fun StopList(stops: List<StopRow>, actions: RoutePreviewActions, modifie
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 StopMarker(stop, last = i == stops.lastIndex)
-                Text(
-                    stop.name,
-                    style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = c.ink),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stop.name,
+                        style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = c.ink),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    stop.legLine?.let { leg ->
+                        Text(
+                            leg,
+                            style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 15.sp, color = c.ink2),
+                            maxLines = 1,
+                            modifier = Modifier.padding(top = 1.dp),
+                        )
+                    }
+                }
                 if (stops.size > 2 && !stop.here) {
                     Box(Modifier.size(28.dp).clip(CircleShape).clickable { actions.onRemoveStop(i) }, contentAlignment = Alignment.Center) {
                         Icon(RoutePreviewIcons.Close, "Remove ${stop.name}", tint = c.ink2, modifier = Modifier.size(15.dp))
@@ -247,6 +270,7 @@ private fun RouteSheet(
     loading: Boolean,
     error: String?,
     is24h: Boolean,
+    save: SaveState?,
     actions: RoutePreviewActions,
 ) {
     val c = M.colors
@@ -296,6 +320,8 @@ private fun RouteSheet(
             }
         }
 
+        if (save != null && choices.isNotEmpty()) SaveTripRow(save, actions.onSave)
+
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // `.btn-out` at 54dp: Later, or the departure time once one is set.
             val outline = RoundedCornerShape(27.dp)
@@ -329,6 +355,63 @@ private fun RouteSheet(
             }
         }
     }
+}
+
+/**
+ * Not in the mockup (it has one stop): under the one route of a trip of several stops, "Save trip" in peach, like
+ * search's "Show all" link; once saved, "Saved as Sunday run" with a check.
+ */
+@Composable
+private fun SaveTripRow(save: SaveState, onSave: () -> Unit) {
+    val c = M.colors
+    val saved = save.savedAs
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = saved == null, onClick = onSave).padding(horizontal = 28.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(if (saved == null) RoutePreviewIcons.Plus else RoutePreviewIcons.Check, null, tint = c.accent, modifier = Modifier.size(18.dp))
+        Text(
+            if (saved == null) "Save trip" else "Saved as $saved",
+            style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 17.sp, color = if (saved == null) c.accent else c.ink2),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Save trip: a name, offered from the stops ("To Mum's via Servo"). Not in the mockup. */
+@Composable
+internal fun SaveTripDialog(name: String, onName: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
+    val c = M.colors
+    val buttonText = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    val shape = RoundedCornerShape(16.dp)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        title = {
+            Text("Save trip", style = TextStyle(fontFamily = Inter.display, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = c.ink))
+        },
+        text = {
+            BasicTextField(
+                value = name,
+                onValueChange = onName,
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.ink),
+                cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave() }),
+                modifier = Modifier.fillMaxWidth().background(c.surface2, shape).border(1.dp, c.accent, shape)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onSave, enabled = name.isNotBlank()) { Text("Save", style = buttonText.copy(color = c.accent)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", style = buttonText.copy(color = c.ink2)) }
+        },
+    )
 }
 
 /** `.chip` at 30dp, 12sp: off is outlined with a peach icon; on is peach with a check. */
