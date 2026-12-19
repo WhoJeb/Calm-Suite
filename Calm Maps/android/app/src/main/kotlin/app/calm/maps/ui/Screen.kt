@@ -41,6 +41,9 @@ sealed interface Screen {
 
     /** Offline maps: city downloads (not in the mockups; built from their parts). From Layers and Home's profile button. */
     data object Downloads : Screen
+
+    /** Driver mode (ADR 0009): pick a course, confirm it's closed, then the calls. From the Layers sheet's Driving group. */
+    data object DriverMode : Screen
 }
 
 /** How screens move between each other, without knowing about [MapsViewModel]. */

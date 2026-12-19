@@ -20,7 +20,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.calm.maps.AppContainer
 import app.calm.maps.service.ActiveDrive
+import app.calm.maps.drivermode.DriverMode
 import app.calm.maps.ui.downloads.DownloadsScreen
+import app.calm.maps.ui.drivermode.DriverModeScreen
 import app.calm.maps.ui.droppedpin.DroppedPinScreen
 import app.calm.maps.ui.home.HomeScreen
 import app.calm.maps.ui.layers.LayersScreen
@@ -52,7 +54,7 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
     // Long-press drops a pin from any screen with the map in view, except while driving.
     LaunchedEffect(map) {
         map.events.collect { event ->
-            if (event is MapEvent.LongPress && viewModel.backStack.value.last() !is Screen.Navigation) {
+            if (event is MapEvent.LongPress && viewModel.backStack.value.last().let { it !is Screen.Navigation && it != Screen.DriverMode }) {
                 val top = viewModel.backStack.value.last()
                 if (top is Screen.DroppedPin) viewModel.replace(Screen.DroppedPin(event.point))
                 else viewModel.open(Screen.DroppedPin(event.point))
@@ -62,6 +64,7 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
     // A drive still running when the app is reopened (from its notification) goes straight back to its screen.
     LaunchedEffect(Unit) {
         ActiveDrive.drive.value?.let { if (viewModel.backStack.value.last() !is Screen.Navigation) viewModel.open(Screen.Navigation(it.trip)) }
+        if (DriverMode.run.value != null && viewModel.backStack.value.last() != Screen.DriverMode) viewModel.open(Screen.DriverMode)
     }
     // "You are here": while the app is on screen and location is allowed, the dot follows the phone on every
     // screen but Navigation, which draws its own driving arrow. Waits quietly until permission is given.
@@ -98,6 +101,7 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
                 Screen.Layers -> LayersScreen(viewModel)
                 Screen.SavedLists -> SavedListsScreen(viewModel)
                 Screen.Downloads -> DownloadsScreen(viewModel)
+                Screen.DriverMode -> DriverModeScreen(viewModel)
             }
         }
     }

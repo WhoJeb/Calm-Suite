@@ -12,9 +12,10 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * The drive's voice: Android's own [TextToSpeech] in Australian English (falling back to British, then any English),
  * as navigation guidance, so music and podcasts dip while it speaks. What it says comes from `:core`
- * (GuidanceText.spokenLine); when, from [DriveSession].
+ * (GuidanceText.spokenLine); when, from [DriveSession]. Driver mode speaks its pace notes through it a little faster
+ * ([speechRate], ADR 0009 decision 7).
  */
-class VoiceGuide(context: Context) {
+class VoiceGuide(context: Context, private val speechRate: Float = 1f) {
     private val appContext = context.applicationContext
     private val audio = appContext.getSystemService(AudioManager::class.java)
     private val attributes = AudioAttributes.Builder()
@@ -37,6 +38,7 @@ class VoiceGuide(context: Context) {
     private fun onReady(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
         pickVoice()
+        tts.setSpeechRate(speechRate)
         tts.setAudioAttributes(attributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
