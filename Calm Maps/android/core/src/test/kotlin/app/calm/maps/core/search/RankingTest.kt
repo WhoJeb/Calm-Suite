@@ -248,6 +248,13 @@ class RankingTest {
     }
 
     @Test
+    fun servoNearMeIsJustServo() {
+        val servos = listOf("United Petroleum", "Ampol Foodary Newtown")
+        assertEquals(servos, rank("servo near me", everything).map { it.place.name })
+        assertEquals(servos, rank("nearest servo nearby", everything).map { it.place.name })
+    }
+
+    @Test
     fun servoWithAToiletOnlyFindsServosWithToilets() {
         assertEquals(listOf("Ampol Foodary Newtown"), rank("servo with a toilet", everything).map { it.place.name })
     }

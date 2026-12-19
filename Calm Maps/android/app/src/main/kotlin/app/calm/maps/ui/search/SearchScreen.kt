@@ -90,6 +90,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.TextRange
 import app.calm.maps.core.search.Normalise
+import app.calm.maps.core.search.BuiltInAliases
+import app.calm.maps.core.search.UserAlias
+import app.calm.maps.core.search.VoiceQuery
+import app.calm.maps.data.voice.PhoneVoiceInput
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 
 /**
@@ -105,6 +114,10 @@ import kotlinx.coroutines.launch
  *
  * Opened by the route preview's "+ Stop" ([Screen.Search.pickStop]), it picks a stop instead: tapping a result adds it
  * to the trip being planned ([TripPlanner]) and goes back to the preview, and there is no "Drop a pin instead".
+ *
+ * The mic in the box (or Home's, which opens this screen with [Screen.Search.voice]) searches by voice
+ * ([VoiceSearch]): what was heard is cleaned up (`VoiceQuery`) and put in the box, so it is searched exactly like
+ * typed text.
  */
 @Composable
 fun SearchScreen(state: Screen.Search, navigator: Navigator) {
@@ -151,6 +164,29 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     var pinned by remember { mutableStateOf<List<Place>>(emptyList()) }
     val planner = remember { TripPlanner.get(context) }
 
+    // Voice search. Names the recogniser may split ("chad stone") are joined back when the app knows them: the
+    // Australian words, the user's own words and their saved places.
+    var knownWords by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(aliases) { knownWords = knownWords(aliases.orEmpty(), repository.allStored()) }
+    val voice = remember {
+        VoiceSearch(
+            input = PhoneVoiceInput.get(context),
+            scope = scope,
+            clean = { heard -> VoiceQuery.clean(heard) { it in knownWords } },
+            onHeard = { text -> model.field = TextFieldValue(text, TextRange(text.length)) },
+        )
+    }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) voice.start() else voice.refused()
+    }
+    fun startVoice() {
+        keyboard?.hide()
+        focusManager.clearFocus()
+        if (sheet.target != SheetHeight.FULL) sheet.target = SheetHeight.FULL
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) voice.start() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
     fun open(place: Place) {
         (teaching as? TeachStep.PickPlace)?.let { step ->
             // Teaching a word for a particular place: it is stored (so the word has an id to stand for), then taught.
@@ -174,8 +210,12 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     }
 
     LaunchedEffect(Unit) {
-        focus.requestFocus()
-        keyboard?.show()
+        if (state.voice) {
+            startVoice()
+        } else {
+            focus.requestFocus()
+            keyboard?.show()
+        }
     }
     LaunchedEffect(sheet) { snapshotFlow { sheet.target }.collect { if (it != SheetHeight.FULL) focusManager.clearFocus() } }
     LaunchedEffect(map) {
@@ -185,13 +225,25 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     }
     DisposableEffect(Unit) { onDispose { map.setInsets(MapInsets.NONE); map.setPins(PinGroups.SEARCH, emptyList()) } }
 
-    BackHandler(enabled = teaching != null || yourWords) {
+    BackHandler(enabled = voice.active) { voice.cancel() }
+    BackHandler(enabled = !voice.active && (teaching != null || yourWords)) {
         val step = teaching
         if (step is TeachStep.PickPlace) model.field = TextFieldValue(step.term, TextRange(step.term.length))
         teaching = null
         yourWords = false
     }
     val panel: (@Composable () -> Unit)? = when {
+        voice.active -> {
+            {
+                VoicePanel(
+                    ui = voice.ui,
+                    onTap = voice::tap,
+                    onDownload = voice::download,
+                    onRetry = ::startVoice,
+                    onClose = { voice.cancel(); focus.requestFocus(); keyboard?.show() },
+                )
+            }
+        }
         yourWords -> {
             {
                 val stored by produceState(emptyMap<String, Place>(), aliases) {
@@ -243,7 +295,10 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     SearchSheet(
         ui = model.ui,
         field = model.field,
-        onFieldChange = { model.field = it },
+        onFieldChange = {
+            if (voice.active) voice.cancel()
+            model.field = it
+        },
         onFilter = { model.filter = it },
         onOpen = { open(it.place) },
         onFill = { model.fill(it); focus.requestFocus() },
@@ -280,7 +335,20 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
         onYourWords = if (teaching == null) ({ yourWords = true; keyboard?.hide(); focusManager.clearFocus() }) else null,
         focusRequester = focus,
         onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) },
+        onVoice = ::startVoice,
+        listening = voice.ui is VoiceUi.Listening,
     )
+}
+
+/** Words voice search may join back together, in [Normalise.compact] form. */
+private fun knownWords(aliases: List<UserAlias>, places: List<Place>): Set<String> = buildSet {
+    addAll(BuiltInAliases.table.keys)
+    aliases.forEach { add(Normalise.compact(it.term)) }
+    places.forEach { p ->
+        val name = p.name ?: return@forEach
+        add(Normalise.compact(name))
+        addAll(Normalise.words(name))
+    }
 }
 
 /** Rows the list shows at most before "Show all N results on the map" (ADR 0006 decision 5: "about 8"). */
@@ -317,6 +385,10 @@ internal fun SearchSheet(
     focusRequester: FocusRequester = remember { FocusRequester() },
     keyboardPadding: Modifier = Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
     onVisibleHeight: (Dp) -> Unit = {},
+    /** The mic in the box; null hides it. */
+    onVoice: (() -> Unit)? = null,
+    /** Voice search is listening: the mic shows in peach. */
+    listening: Boolean = false,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val full = maxHeight - SheetDefaults.FullTopGap
@@ -354,7 +426,7 @@ internal fun SearchSheet(
                     }
                 }
                 SearchBox(
-                    field, onFieldChange, onBack, onClear, onSearchKey, focusRequester, placeholder,
+                    field, onFieldChange, onBack, onClear, onSearchKey, focusRequester, placeholder, onVoice, listening,
                     // Typing again from the half sheet brings the list back up above the keyboard.
                     onFocused = { if (sheet.target != SheetHeight.FULL) sheet.target = SheetHeight.FULL },
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
@@ -508,6 +580,8 @@ private fun SearchBox(
     onSearchKey: () -> Unit,
     focusRequester: FocusRequester,
     placeholder: String,
+    onVoice: (() -> Unit)?,
+    listening: Boolean,
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -532,6 +606,15 @@ private fun SearchBox(
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { if (it.isFocused) onFocused() },
             )
             if (field.text.isEmpty()) Text(placeholder, style = M.type.search, maxLines = 1)
+        }
+        if (onVoice != null) {
+            // Home's search bar has the same mic (mockup 01); peach while listening.
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onVoice),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(CalmIcons.Mic, "Voice search", tint = if (listening) c.accentIcon else c.ink2, modifier = Modifier.size(22.dp))
+            }
         }
         Box(
             Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClear),

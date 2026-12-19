@@ -18,6 +18,17 @@
     <!-- "Save parking when the phone leaves my car's Bluetooth" (data/parking): off by default, asked for only when
          the user turns it on. It lists paired devices to pick the car and hears the car disconnect. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Voice search (data/voice): the mic in the search bar. Asked for the first time it's tapped. The speech is
+         turned into text on the phone, and no audio is kept. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Voice search asks whether the phone has a speech recogniser (SpeechRecognizer.isRecognitionAvailable);
+         Android 11+ hides other apps' services unless they're named here. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:name=".CalmMapsApplication"

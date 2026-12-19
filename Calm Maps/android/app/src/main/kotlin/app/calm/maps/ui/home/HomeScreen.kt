@@ -127,6 +127,7 @@ fun HomeScreen(navigator: Navigator) {
         onPlace = { navigator.open(Screen.PlaceCard(it)) },
         onQuery = { navigator.open(Screen.Search(it)) },
         onSearch = { navigator.open(Screen.Search()) },
+        onVoice = { navigator.open(Screen.Search(voice = true)) },
         onSavedLists = { navigator.open(Screen.SavedLists) },
         onLayers = { navigator.open(Screen.Layers) },
         onLocate = locate,
@@ -169,6 +170,8 @@ fun HomeContent(
     onDismissAddressesTip: () -> Unit = {},
     parkedCar: String? = null,
     onParkedCar: () -> Unit = {},
+    /** The search bar's mic: opens Search listening. */
+    onVoice: () -> Unit = {},
 ) {
     val c = M.colors
     // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
@@ -228,6 +231,7 @@ fun HomeContent(
         SearchBar(
             onClick = onSearch,
             onSavedLists = onSavedLists,
+            onVoice = onVoice,
             modifier = Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = bottom),
         )
     }

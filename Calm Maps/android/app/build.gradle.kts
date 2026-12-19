@@ -25,6 +25,15 @@ android {
         }
     }
 
+    // Voice search's JNI layer over Vosk (native/vosk). AGP's default NDK, named so the build doesn't guess.
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild {
+        cmake {
+            path = file("../native/vosk/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -84,6 +93,10 @@ dependencies {
     implementation("androidx.room:room-runtime:$room")
     implementation("androidx.room:room-ktx:$room")
     ksp("androidx.room:room-compiler:$room")
+
+    // Voice search where the phone has no speech recogniser (GrapheneOS): Vosk (Apache-2.0), offline. Only its
+    // prebuilt libvosk.so is used, through native/vosk's JNI; its JNA-based Java classes (and JNA) are left out.
+    implementation("com.alphacephei:vosk-android:0.3.75") { isTransitive = false }
 
     testImplementation("junit:junit:4.13.2")
     // The search index's SQL on the JVM: a real SQLite with FTS4, like Android's (ADR 0006 decision 8).
