@@ -1,0 +1,89 @@
+package app.calm.maps.data.driving
+
+import android.content.Context
+import androidx.startup.Initializer
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkManagerInitializer
+import androidx.work.WorkerParameters
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.io.File
+import java.time.Clock
+import java.util.concurrent.TimeUnit
+
+/**
+ * The process-wide driving data: camera lists, which states are on, and RBT markers.
+ * TODO(AppContainer): own these there once the shell takes repositories; screens and the worker reach them through
+ * here until then (as [app.calm.maps.data.settings.LayerSettings.get] does).
+ */
+class DrivingData private constructor(context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val dir = File(context.filesDir, "driving")
+
+    val settings: DrivingSettings = SharedPreferencesDrivingSettings(
+        context.getSharedPreferences("calm_maps_driving", Context.MODE_PRIVATE),
+    )
+
+    val cameras = CameraListRepository(
+        store = CameraListStore(dir),
+        http = UrlConnectionFeedHttp(),
+        settings = settings,
+        clock = Clock.systemDefaultZone(),
+        scope = scope,
+    )
+
+    val rbtMarkers = RbtMarkerRepository(File(dir, "rbt-markers.json"), Clock.systemDefaultZone())
+
+    init {
+        scope.launch { cameras.load() }
+    }
+
+    /** Turns a state's lists on or off; turning one on fetches it now if it's due. */
+    fun setStateEnabled(state: app.calm.maps.core.geo.AuState, enabled: Boolean) {
+        settings.setStateEnabled(state, enabled)
+        if (enabled) scope.launch { cameras.refreshDue() }
+    }
+
+    companion object {
+        @Volatile private var shared: DrivingData? = null
+
+        fun get(context: Context): DrivingData = shared ?: synchronized(this) {
+            shared ?: DrivingData(context.applicationContext).also { shared = it }
+        }
+    }
+}
+
+/** The once-a-day check (ADR 0008 point 2): fetches whatever enabled state's lists are due. Failures are recorded as stale, not retried. */
+class CameraRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        DrivingData.get(applicationContext).cameras.refreshDue()
+        return Result.success()
+    }
+
+    companion object {
+        const val WORK_NAME = "calm-maps-camera-lists"
+    }
+}
+
+/**
+ * Schedules [CameraRefreshWorker] daily, on any network, at app start (androidx.startup, from the manifest).
+ * KEEP: an existing schedule stays as it is; the first run happens as soon as the phone is online.
+ */
+class DrivingDataInitializer : Initializer<Unit> {
+    override fun create(context: Context) {
+        val request = PeriodicWorkRequestBuilder<CameraRefreshWorker>(1, TimeUnit.DAYS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniquePeriodicWork(CameraRefreshWorker.WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    override fun dependencies(): List<Class<out Initializer<*>>> = listOf(WorkManagerInitializer::class.java)
+}

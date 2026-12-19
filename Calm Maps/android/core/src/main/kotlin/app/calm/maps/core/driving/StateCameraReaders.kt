@@ -26,7 +26,7 @@ private fun streetInSuburb(descriptor: String): AlertShape.StreetInSuburb {
  * lost its decimal point (an ACT row gives `-35292233` for -35.292233) is read with the point put back after
  * Australia's usual two latitude or three longitude digits.
  */
-private fun coordinate(lat: String, lng: String): LatLng? {
+internal fun coordinate(lat: String, lng: String): LatLng? {
     val la = axis(lat, integerDigits = 2, limit = 90.0) ?: return null
     val ln = axis(lng, integerDigits = 3, limit = 180.0) ?: return null
     return LatLng.orNull(la, ln)

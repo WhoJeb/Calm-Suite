@@ -81,7 +81,7 @@ class MapLibreController(
             val target = p.target ?: return@addOnCameraIdleListener
             cameraState.value = CameraState(target.toCore(), p.zoom, p.bearing, p.tilt)
         }
-        map.addOnMapClickListener { point -> eventFlow.tryEmit(pinAt(point) ?: MapEvent.Tap(point.toCore())); true }
+        map.addOnMapClickListener { point -> eventFlow.tryEmit(pinAt(point) ?: alertAt(point) ?: MapEvent.Tap(point.toCore())); true }
         map.addOnMapLongClickListener { point -> eventFlow.tryEmit(MapEvent.LongPress(point.toCore())); true }
         // Pins, markers and POI discs are drawn on first use, in the loaded style's colours.
         view.addOnStyleImageMissingListener { id ->
@@ -236,6 +236,7 @@ class MapLibreController(
             Feature.fromGeometry(geometry).apply {
                 addStringProperty(PROP_ID, alert.id)
                 addStringProperty(PROP_TYPE, alert.type.name)
+                addStringProperty(PROP_LAYER, layer.name)
                 if (alert.type == AlertType.RBT_MARKER) addNumberProperty(PROP_OPACITY, rbtMarkerOpacity(alert, now))
             }
         }
@@ -260,6 +261,23 @@ class MapLibreController(
         return MapEvent.PinTap(group, id)
     }
 
+    /** A Driving layer marker drawn near [point] (a finger-sized box, as the markers are small), if any. */
+    private fun alertAt(point: MlLatLng): MapEvent.AlertTap? {
+        val m = map ?: return null
+        if (style == null) return null
+        val screen = m.projection.toScreenLocation(point)
+        val r = TAP_SLOP_DP * density
+        val box = android.graphics.RectF(screen.x - r, screen.y - r, screen.x + r, screen.y + r)
+        val layers = arrayOf(
+            layerId(MapLayer.RBT_MARKERS), layerId(MapLayer.SPEED_CAMERAS), layerId(MapLayer.ROAD_HAZARDS),
+            layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS) + "-sites",
+        )
+        val feature = m.queryRenderedFeatures(box, *layers).firstOrNull() ?: return null
+        val layer = feature.getStringProperty(PROP_LAYER)?.let { name -> MapLayer.entries.firstOrNull { it.name == name } } ?: return null
+        val id = feature.getStringProperty(PROP_ID) ?: return null
+        return MapEvent.AlertTap(layer, id)
+    }
+
     private fun px(dp: Float): Int = (dp * density).toInt()
 
     companion object {
@@ -279,6 +297,10 @@ class MapLibreController(
         private const val PROP_SELECTED = "selected"
         private const val PROP_TYPE = "type"
         private const val PROP_OPACITY = "opacity"
+        private const val PROP_LAYER = "layer"
+
+        /** How far from a Driving marker a tap still counts as on it. */
+        private const val TAP_SLOP_DP = 14f
 
         /** The style layer id a [MapLayer] uses; its GeoJSON source has the same id, and its other layers start with it. */
         fun layerId(layer: MapLayer) = "calm-layer-" + layer.name.lowercase().replace('_', '-')

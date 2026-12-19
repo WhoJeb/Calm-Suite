@@ -1,5 +1,6 @@
 package app.calm.maps.ui.layers
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +66,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import app.calm.maps.data.driving.DrivingData
+import app.calm.maps.data.driving.DrivingDataSnapshot
 import app.calm.maps.data.places.ListWithPlaces
 import app.calm.maps.data.places.MockupSeed
 import app.calm.maps.data.places.SavedPlacesRepository
@@ -93,6 +96,7 @@ import app.calm.maps.ui.theme.MeridianDay
 import app.calm.maps.ui.theme.MeridianNight
 import app.calm.maps.ui.theme.MeridianPalette
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import kotlin.math.abs
 
 /** Sizes and rules of the layers sheet. */
@@ -125,6 +129,11 @@ fun LayersScreen(navigator: Navigator) {
     val lists by repository.lists.collectAsState(initial = emptyList())
     val places by repository.places.collectAsState(initial = emptyList())
     val withPlaces = remember(lists, places) { withPlaces(lists, places) }
+    val driving = remember { DrivingData.get(context) }
+    val drivingData by driving.cameras.data.collectAsState(initial = DrivingDataSnapshot.EMPTY)
+    // "Driving data" opens inside the sheet; back returns to the layers.
+    var showDrivingData by remember { mutableStateOf(false) }
+    BackHandler(enabled = showDrivingData) { showDrivingData = false }
 
     Box(Modifier.fillMaxSize()) {
         TopScrim(Modifier.align(Alignment.TopCenter))
@@ -133,16 +142,28 @@ fun LayersScreen(navigator: Navigator) {
             halfFraction = LayersSheet.HALF_FRACTION,
             onVisibleHeight = { visible = it; map.setInsets(MapInsets(bottom = it.value)) },
         ) {
-            LayersSheetContent(
-                choices = choices,
-                lists = withPlaces,
-                visibleHeight = visible,
-                onClose = { navigator.back() },
-                onBaseMap = { settings.setBaseMap(it); map.setBaseMap(it) },
-                onLayer = { layer, on -> settings.setLayer(layer, on); map.setLayerVisible(layer, on) },
-                onSavedPins = { settings.setSavedPins(it) },
-                onListShown = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
-            )
+            if (showDrivingData) {
+                DrivingDataContent(
+                    snapshot = drivingData,
+                    visibleHeight = visible,
+                    onBack = { showDrivingData = false },
+                    onStateEnabled = driving::setStateEnabled,
+                    onUpdateNow = driving.cameras::refreshLater,
+                )
+            } else {
+                LayersSheetContent(
+                    choices = choices,
+                    lists = withPlaces,
+                    visibleHeight = visible,
+                    onClose = { navigator.back() },
+                    onBaseMap = { settings.setBaseMap(it); map.setBaseMap(it) },
+                    onLayer = { layer, on -> settings.setLayer(layer, on); map.setLayerVisible(layer, on) },
+                    onSavedPins = { settings.setSavedPins(it) },
+                    onListShown = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
+                    driving = drivingData,
+                    onDrivingData = { showDrivingData = true },
+                )
+            }
         }
     }
 }
@@ -158,6 +179,8 @@ fun LayersSheetContent(
     onLayer: (MapLayer, Boolean) -> Unit,
     onSavedPins: (Boolean) -> Unit,
     onListShown: (String, Boolean) -> Unit,
+    driving: DrivingDataSnapshot = DrivingDataSnapshot.EMPTY,
+    onDrivingData: () -> Unit = {},
 ) {
     val c = M.colors
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -207,11 +230,19 @@ fun LayersSheetContent(
             DrivingRow(MapLayer.SPEED_CAMERAS, MoreIcons.Camera, c.accent.copy(alpha = 0.16f), c.accentIcon,
                 "Speed cameras", "Fixed and red-light cameras", choices, onLayer)
             DrivingRow(MapLayer.MOBILE_CAMERA_HOTSPOTS, MoreIcons.Hotspot, ListColours.Terracotta.copy(alpha = 0.18f), ListColours.Terracotta,
-                "Mobile camera hotspots", "Roads where mobile cameras often park", choices, onLayer)
+                "Mobile camera hotspots", unmatchedLine(driving.unmatchedCount) ?: "Roads where mobile cameras often park", choices, onLayer)
             DrivingRow(MapLayer.ROAD_HAZARDS, MoreIcons.Hazard, c.surface2, c.ink2,
                 "Road hazards", "Roadworks, closures, crashes", choices, onLayer)
             DrivingRow(MapLayer.RBT_MARKERS, MoreIcons.Flag, ListColours.Violet.copy(alpha = 0.18f), ListColours.Violet,
                 "My RBT markers", "Spots you've marked yourself", choices, onLayer)
+            // Not in mockup 07: which states' camera lists are downloaded, and how fresh they are.
+            LayerRow(
+                icon = MoreIcons.Note, tileFill = c.surface2, tileTint = c.ink2,
+                title = "Driving data", subtitle = drivingDataSummary(driving, ZoneId.systemDefault()),
+                modifier = Modifier.clickable(onClick = onDrivingData),
+            ) {
+                Icon(MoreIcons.Chevron, "Open driving data", tint = c.ink2, modifier = Modifier.size(20.dp))
+            }
 
             // Not in mockup 07: the spec's "More weather (later)" row, under the drawn rows so they stay where drawn.
             SectionLabel("Weather", top = 12.dp)

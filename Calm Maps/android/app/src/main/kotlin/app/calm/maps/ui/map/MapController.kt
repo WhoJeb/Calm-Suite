@@ -78,6 +78,9 @@ sealed interface MapEvent {
 
     /** A pin from [setPins][MapController.setPins] was tapped. */
     data class PinTap(val group: String, val pinId: String) : MapEvent
+
+    /** A Driving layer's marker (a camera, a mobile site, a hazard, an RBT marker) was tapped: [alertId] is its Alert's id. */
+    data class AlertTap(val layer: MapLayer, val alertId: String) : MapEvent
 }
 
 /**

@@ -64,6 +64,9 @@ dependencies {
     // The map: MapLibre Native (OpenGL ES). Turn-by-turn (Ferrostar) comes later.
     implementation("org.maplibre.gl:android-sdk:13.8.0")
 
+    // The once-a-day check for new camera lists (ADR 0008 point 2).
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }

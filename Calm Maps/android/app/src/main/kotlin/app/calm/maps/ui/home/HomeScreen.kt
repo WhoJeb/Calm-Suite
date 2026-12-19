@@ -57,6 +57,8 @@ import app.calm.maps.ui.components.SquareButton
 import app.calm.maps.ui.components.TopScrim
 import app.calm.maps.ui.components.floatShadow
 import app.calm.maps.ui.layers.ApplyLayerChoices
+import app.calm.maps.ui.layers.DrivingAlertCardHost
+import app.calm.maps.ui.layers.rememberMarkRbtAction
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
 import app.calm.maps.ui.savedlists.color
@@ -110,7 +112,10 @@ fun HomeScreen(navigator: Navigator) {
         onLayers = { navigator.open(Screen.Layers) },
         onLocate = locate,
         onProfile = { /* TODO(settings): profile and settings screen; not in the mockups yet. */ },
+        onMarkRbt = rememberMarkRbtAction(map),
     )
+    // A tapped camera or RBT marker's card, over Home.
+    DrivingAlertCardHost(map)
 }
 
 /** Everything Home draws over the map, positioned as in the 412×892 mockup and moved clear of the system bars. */
@@ -128,6 +133,7 @@ fun HomeContent(
     onLayers: () -> Unit,
     onLocate: () -> Unit,
     onProfile: () -> Unit,
+    onMarkRbt: () -> Unit = {},
 ) {
     val c = M.colors
     // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
@@ -148,12 +154,14 @@ fun HomeContent(
         }
         RoundButton(MoreIcons.User, "Profile and settings", onProfile, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = top))
 
-        // Right: layers, then locate (190dp up in the mockup: 152dp above the search bar's foot).
+        // Right: layers, then locate (190dp up in the mockup: 152dp above the search bar's foot). Not in the mockup:
+        // "RBT here" above them, one tap to mark a breath test at your location or the map's centre (ADR 0008 point 6).
         Column(
             Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 152.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            SquareButton(MoreIcons.Flag, "Mark RBT here", onClick = onMarkRbt, tint = ListColours.Violet)
             SquareButton(CalmIcons.Layers, "Layers", onClick = onLayers)
             SquareButton(CalmIcons.Locate, "Show my location", onClick = onLocate, fab = true, tint = c.teal)
         }

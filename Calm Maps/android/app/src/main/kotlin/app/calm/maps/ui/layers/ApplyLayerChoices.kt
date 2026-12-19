@@ -13,8 +13,9 @@ import app.calm.maps.ui.map.MapLayer
 import app.calm.maps.ui.savedlists.showSavedLists
 
 /**
- * Keeps the shared map in step with the stored layer choices: the base map, every layer, and the saved lists'
- * pins. Home draws this (it is the first screen, so the stored choices reach the map at launch), and so does the
+ * Keeps the shared map in step with the stored layer choices: the base map, every layer, the saved lists'
+ * pins, and what the Driving layers draw (camera lists, RBT markers). Home draws this (it is the first screen, so
+ * the stored choices reach the map at launch), and so does the
  * layers sheet while it is open.
  */
 @Composable
@@ -31,4 +32,5 @@ fun ApplyLayerChoices(map: MapController, settings: LayerSettings, places: Saved
     LaunchedEffect(map, withPlaces, choices.savedPins) {
         withPlaces?.let { map.showSavedLists(it, choices.savedPins) }
     }
+    ApplyDrivingLayers(map)
 }
