@@ -1,0 +1,82 @@
+<!doctype html><html class="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="meridian.css">
+<style>
+.pad { padding: 0 20px; }
+.runc { margin: 4px 20px 0; background: var(--surface); border-radius: 22px; padding: 18px 20px; }
+.big { font-size: 64px; font-weight: 900; letter-spacing: -.045em; line-height: 1; color: var(--peach); font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 20px 0; }
+.stat { background: var(--surface); border-radius: 14px; padding: 10px 12px; }
+.stat .v { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.gp { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--grid); font-size: 14px; line-height: 1.45; }
+.gp b { width: 44px; flex: none; font-variant-numeric: tabular-nums; }
+.vt { position: relative; margin: 6px 20px 0 64px; height: 640px; border-left: 1px solid var(--line); }
+.hr { position: absolute; left: -50px; font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.hl { position: absolute; left: 0; right: 0; height: 1px; background: var(--grid); }
+.blk { position: absolute; left: 8px; right: 92px; border-radius: 9px; padding: 6px 10px; font-size: 13px; font-weight: 600; color: var(--on-swatch); overflow: hidden; }
+.blk small { display: block; font-weight: 500; opacity: .8; }
+.cal { position: absolute; right: 0; width: 84px; border-radius: 9px; border: 1.5px solid var(--line); padding: 5px 8px; font-size: 12px; color: var(--ink2); }
+.gapb { position: absolute; left: 8px; right: 92px; border-radius: 9px; background: repeating-linear-gradient(135deg, rgba(217,96,127,.3) 0 6px, transparent 6px 12px); border: 1px solid rgba(217,96,127,.55); font-size: 12.5px; font-weight: 700; color: #F0A2B6; padding: 5px 10px; }
+.nowl { position: absolute; left: -6px; right: 0; height: 2px; background: var(--now); }
+.nowl::before { content: ""; position: absolute; left: -4px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--now); }
+</style></head><body>
+<div class="stage">
+
+<div class="phone">
+  <div class="sb"><span>02:48</span><span>▾ ▴ ■</span></div>
+  <div class="ph"><div><div class="eyebrow sm">Friday's shift</div><div class="title">Tonight</div></div>
+    <div class="icons"><span class="ib" style="font-size:13px;color:var(--ink2);width:auto;gap:6px;display:flex;align-items:center"><span class="dot"></span>02:47</span></div></div>
+  <div class="runc">
+    <div class="eyebrow sm peach" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:var(--peach)"></span>Running since 01:58</div>
+    <div style="display:flex;align-items:flex-end;gap:14px;margin-top:8px"><div class="big">0:50</div><div style="padding-bottom:6px"><div style="font-size:17px;font-weight:800">Dashboard design read</div><div class="mute" style="font-size:13px;margin-top:2px">Calm Suite · not billable</div></div></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="eyebrow sm">Tracked</div><div class="v">7:10</div></div>
+    <div class="stat"><div class="eyebrow sm">Untracked</div><div class="v" style="color:var(--rose)">5:58</div></div>
+    <div class="stat"><div class="eyebrow sm">Billable</div><div class="v">A$383</div></div>
+  </div>
+  <div class="pad">
+    <div style="display:flex;justify-content:space-between;margin:18px 0 2px"><span class="eyebrow sm">Next</span></div>
+    <div class="row"><span class="bar" style="background:var(--violet)"></span><div><div class="t">Reading · 30 min</div><div class="s">03:30 · in 42 min</div></div></div>
+    <div class="eyebrow sm" style="margin:12px 0 0">Gaps</div>
+    <div class="gp"><b style="color:var(--rose)">2:03</b><span>23:55–01:58, longest. YouTube ran 48m inside it.</span></div>
+    <div class="gp"><b>1:45</b><span>17:20–19:00.</span></div>
+    <div class="gp" style="border:0"><b style="color:var(--ochre)">9:12</b><span>Thu overnight timer, held out until you check it.</span></div>
+  </div>
+  <div class="nav">
+    <span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>Tonight</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M7 7h10M7 12h7M7 17h9"/></svg>Shift</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Week</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3l-5.2 2.8 1-5.8L3.5 9.2l5.9-.9z"/></svg>Streaks</span>
+  </div>
+  <div class="gb"></div>
+</div>
+
+<div class="phone">
+  <div class="sb"><span>02:48</span><span>▾ ▴ ■</span></div>
+  <div class="ph"><div><div class="eyebrow sm">13:30 → 06:00</div><div class="title">Shift</div></div></div>
+  <!-- 19:00 → 04:00 shown, 9h over 640px = 71px/h -->
+  <div class="vt">
+    <span class="hr" style="top:-7px">19:00</span><span class="hl" style="top:0"></span>
+    <span class="hr" style="top:135px">21:00</span><span class="hl" style="top:142px"></span>
+    <span class="hr" style="top:277px">23:00</span><span class="hl" style="top:284px"></span>
+    <span class="hr" style="top:419px">01:00</span><span class="hl" style="top:426px"></span>
+    <span class="hr" style="top:561px">03:00</span><span class="hl" style="top:568px"></span>
+    <div class="cal" style="top:0;height:36px">Pachinko</div>
+    <div class="cal" style="top:142px;height:36px">Mikkel</div>
+    <div class="cal" style="top:604px;height:36px;border-style:dashed;border-color:var(--violet);color:var(--violet)">Reading</div>
+    <div class="blk" style="top:0;height:105px;background:var(--blue)">Review + deploy<small>Fjord Labs · 1:30</small></div>
+    <div class="gapb" style="top:108px;height:112px">1:35 untracked</div>
+    <div class="blk" style="top:223px;height:124px;background:var(--terra)">Tower deploy fix<small>Calm Suite · 1:45</small></div>
+    <div class="gapb" style="top:350px;height:143px;border-color:var(--rose);background:repeating-linear-gradient(135deg, rgba(217,96,127,.5) 0 6px, transparent 6px 12px)">2:03 · longest<br><span style="font-weight:500">YouTube 0:48</span></div>
+    <div class="blk" style="top:496px;height:58px;background:repeating-linear-gradient(135deg,var(--terra) 0 8px,#B85A42 8px 16px)">Dashboard design read<small>running · 0:50</small></div>
+    <div class="nowl" style="top:554px"></div>
+  </div>
+  <div class="nav">
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>Tonight</span>
+    <span class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3v18M7 7h10M7 12h7M7 17h9"/></svg>Shift</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Week</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3l-5.2 2.8 1-5.8L3.5 9.2l5.9-.9z"/></svg>Streaks</span>
+  </div>
+  <div class="gb"></div>
+</div>
+
+</div></body></html>

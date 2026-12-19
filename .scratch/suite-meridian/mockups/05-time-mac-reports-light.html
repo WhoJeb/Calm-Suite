@@ -1,0 +1,71 @@
+<!doctype html><html class="light"><head><meta charset="utf-8"><link rel="stylesheet" href="meridian.css">
+<style>
+.main { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--line); }
+.left { flex: 1; padding: 22px 28px 0; overflow: hidden; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.tile { background: var(--surface); border-radius: 16px; padding: 16px 18px; }
+.tile .v { font-size: 30px; font-weight: 900; letter-spacing: -.03em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 13px; color: var(--ink2); margin-top: 2px; }
+.chart { background: var(--surface); border-radius: 16px; padding: 18px 20px 14px; margin-top: 14px; position: relative; }
+.cols { position: relative; height: 270px; display: flex; align-items: flex-end; gap: 26px; padding: 0 12px; border-bottom: 1px solid var(--line); margin-top: 14px; }
+.col { flex: 1; display: flex; flex-direction: column-reverse; gap: 3px; }
+.col i { display: block; border-radius: 6px; }
+.goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--peach-text); opacity: .55; }
+.goal span { position: absolute; right: 0; top: -22px; font-size: 12px; color: var(--peach-text); font-weight: 600; opacity: 1; }
+.days { display: flex; gap: 26px; padding: 8px 12px 0; }
+.days span { flex: 1; text-align: center; font-size: 13px; color: var(--ink2); }
+.days span b { display: block; color: var(--ink); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.panel { width: 340px; flex: none; border-left: 1px solid var(--line); padding: 22px 22px; }
+.pj { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.pj .top { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; }
+.pj .top .sw { width: 10px; height: 10px; border-radius: 3px; }
+.pj .top .v { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pj .track { height: 6px; margin: 8px 0 5px; }
+.pj .s { font-size: 12.5px; color: var(--ink2); display: flex; justify-content: space-between; }
+</style></head><body>
+<div class="win">
+  <div class="tb"><span class="l" style="background:#FF5F57"></span><span class="l" style="background:#FEBC2E"></span><span class="l" style="background:#28C840"></span>
+    <span class="app">Calm Time</span><span class="sync"><span class="dot"></span>Synced with Tower</span></div>
+  <div class="hdr">
+    <div class="head" style="width:300px"><div class="eyebrow">Reports · Week 51</div><div class="title">14–20 Dec</div></div>
+    <div style="display:flex;gap:6px"><span class="ib" style="border:1px solid var(--line)">‹</span><span class="ib" style="border:1px solid var(--line)">›</span></div>
+    <div class="seg" style="margin-left:auto"><span>Day</span><span class="on">Week</span><span>Month</span><span>Year</span></div>
+    <span class="btn ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export</span>
+  </div>
+  <div class="main">
+    <div class="left">
+      <div class="tiles">
+        <div class="tile"><div class="eyebrow sm">Tracked</div><div class="v">37:40</div><div class="s">of 40:00 goal</div></div>
+        <div class="tile"><div class="eyebrow sm">Billable</div><div class="v">19:10</div><div class="s">51% of tracked</div></div>
+        <div class="tile"><div class="eyebrow sm">Earned</div><div class="v">A$1,917</div><div class="s">at A$100/h</div></div>
+        <div class="tile"><div class="eyebrow sm">Untracked</div><div class="v" style="color:#B8324F">5:58</div><div class="s">gaps over 15 min</div></div>
+      </div>
+      <div class="chart">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow sm">By day</span>
+          <span style="display:flex;gap:14px;font-size:12.5px;color:var(--ink2)"><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--blue)"></i> Fjord Labs</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--terra)"></i> Calm Suite</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--green)"></i> Norsk</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--violet)"></i> Reading</span></span></div>
+        <div class="cols">
+          <div class="goal" style="bottom:200px"><span>8:00 a day</span></div>
+          <div class="col"><i style="height:80px;background:var(--blue)"></i><i style="height:45px;background:var(--terra)"></i><i style="height:17px;background:var(--green)"></i></div>
+          <div class="col"><i style="height:105px;background:var(--blue)"></i><i style="height:60px;background:var(--terra)"></i><i style="height:16px;background:var(--green)"></i></div>
+          <div class="col"><i style="height:62px;background:var(--blue)"></i><i style="height:72px;background:var(--terra)"></i><i style="height:18px;background:var(--violet)"></i></div>
+          <div class="col"><i style="height:95px;background:var(--blue)"></i><i style="height:50px;background:var(--terra)"></i><i style="height:17px;background:var(--green)"></i></div>
+          <div class="col"><i style="height:70px;background:var(--blue)"></i><i style="height:66px;background:var(--terra)"></i><i style="height:18px;background:var(--green)"></i></div>
+          <div class="col"><i style="height:63px;background:var(--blue)"></i><i style="height:66px;background:var(--terra)"></i><i style="height:21px;background:var(--green)"></i></div>
+          <div class="col"><i style="height:2px;background:var(--line)"></i></div>
+        </div>
+        <div class="days"><span>Mon<b>5:40</b></span><span>Tue<b>7:15</b></span><span>Wed<b>6:05</b></span><span>Thu<b>6:30</b></span><span>Fri<b>6:10</b></span><span style="color:var(--peach-text);font-weight:700">Today<b>6:00</b></span><span>Sun<b>–</b></span></div>
+      </div>
+    </div>
+    <aside class="panel">
+      <div class="eyebrow sm" style="margin-bottom:4px">Projects</div>
+      <div class="pj"><div class="top"><span class="sw" style="background:var(--blue)"></span>Fjord Labs<span class="v">19:10</span></div><div class="track"><i style="width:51%;background:var(--blue)"></i></div><div class="s"><span>Invoice export · 26:40 of 30:00 est</span><span>A$1,917</span></div></div>
+      <div class="pj"><div class="top"><span class="sw" style="background:var(--terra)"></span>Calm Suite<span class="v">12:20</span></div><div class="track"><i style="width:33%;background:var(--terra)"></i></div><div class="s"><span style="color:#B8324F">Calm Notes · 158% of estimate</span><span>—</span></div></div>
+      <div class="pj"><div class="top"><span class="sw" style="background:var(--green)"></span>Norsk<span class="v">3:05</span></div><div class="track"><i style="width:8%;background:var(--green)"></i></div><div class="s"><span>Streak 23 days</span><span>—</span></div></div>
+      <div class="pj" style="border:0"><div class="top"><span class="sw" style="background:var(--violet)"></span>Reading<span class="v">0:45</span></div><div class="track"><i style="width:2%;background:var(--violet)"></i></div><div class="s"><span>Planned 3:30 · 3 days off</span><span>—</span></div></div>
+      <div class="hair" style="margin:14px 0 14px"></div>
+      <div class="eyebrow sm" style="margin-bottom:8px">Share</div>
+      <div style="display:flex;gap:8px"><span class="chip">PDF</span><span class="chip">HTML</span><span class="chip">CSV</span></div>
+    </aside>
+  </div>
+</div>
+</body></html>

@@ -1,18 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Calm Time app icon: the 24-hour day dial at night. Ticks for each hour,
-       stretches of tracked work, the running time in signal orange, and a hand
-       pointing at now. macOS grid: 824 px rounded square centred in 1024. -->
-  <defs>
-    <linearGradient id="ano" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26292C"/><stop offset="1" stop-color="#0B0C0D"/></linearGradient>
-    <radialGradient id="face" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#202325"/><stop offset="1" stop-color="#141617"/></radialGradient>
-  </defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ano)"/>
-  <circle cx="512" cy="512" r="370" fill="none" stroke="#ECEDEA" stroke-opacity=".8" stroke-width="30" stroke-dasharray="8 88.87" stroke-dashoffset="4" transform="rotate(-90 512 512)"/>
-  <circle cx="512" cy="512" r="290" fill="none" stroke="#2A2D30" stroke-width="80"/>
-  <circle cx="512" cy="512" r="290" fill="none" stroke="#6F9BE0" stroke-width="80" stroke-dasharray="253 1822" stroke-dashoffset="-759" transform="rotate(-90 512 512)"/>
-  <circle cx="512" cy="512" r="290" fill="none" stroke="#5FB585" stroke-width="80" stroke-dasharray="76 1822" stroke-dashoffset="-1037" transform="rotate(-90 512 512)"/>
-  <circle cx="512" cy="512" r="290" fill="none" stroke="#FF6A2E" stroke-width="80" stroke-dasharray="304 1822" stroke-dashoffset="-1139" transform="rotate(-90 512 512)"/>
-  <circle cx="512" cy="512" r="204" fill="url(#face)"/>
-  <line x1="512" y1="512" x2="512" y2="236" stroke="#ECEDEA" stroke-width="26" stroke-linecap="round" transform="rotate(285 512 512)"/>
-  <circle cx="512" cy="512" r="36" fill="#FF6A2E" stroke="#0B0C0D" stroke-width="14"/>
+  <g transform="translate(100,100) scale(6.86667)">
+    <rect width="120" height="120" rx="27" fill="#0B1420"/>
+    <circle cx="60.00" cy="24.00" r="5" fill="#FFB99F"/>
+    <circle cx="78.00" cy="28.82" r="5" fill="#FFB99F"/>
+    <circle cx="91.18" cy="42.00" r="5" fill="#FFB99F"/>
+    <circle cx="96.00" cy="60.00" r="5" fill="#FFB99F"/>
+    <circle cx="91.18" cy="78.00" r="5" fill="#FFB99F"/>
+    <circle cx="78.00" cy="91.18" r="5" fill="#293A4B"/>
+    <circle cx="60.00" cy="96.00" r="5" fill="#293A4B"/>
+    <circle cx="42.00" cy="91.18" r="5" fill="#293A4B"/>
+    <circle cx="28.82" cy="78.00" r="5" fill="#293A4B"/>
+    <circle cx="24.00" cy="60.00" r="5" fill="#293A4B"/>
+    <circle cx="28.82" cy="42.00" r="5" fill="#293A4B"/>
+    <circle cx="42.00" cy="28.82" r="5" fill="#293A4B"/>
+    <line x1="60" y1="60" x2="79.05" y2="71.00" stroke="#FFB99F" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="60" cy="60" r="10" fill="#FFB99F"/>
+  </g>
 </svg>

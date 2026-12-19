@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g transform="translate(100,100) scale(6.86667)">
+    <rect width="120" height="120" rx="27" fill="#0B1420"/>
+    <circle cx="60.00" cy="24.00" r="5" fill="#FFB99F"/>
+    <circle cx="78.00" cy="28.82" r="5" fill="#FFB99F"/>
+    <circle cx="91.18" cy="42.00" r="5" fill="#FFB99F"/>
+    <circle cx="96.00" cy="60.00" r="5" fill="#FFB99F"/>
+    <circle cx="91.18" cy="78.00" r="5" fill="#FFB99F"/>
+    <circle cx="78.00" cy="91.18" r="5" fill="#293A4B"/>
+    <circle cx="60.00" cy="96.00" r="5" fill="#293A4B"/>
+    <circle cx="42.00" cy="91.18" r="5" fill="#293A4B"/>
+    <circle cx="28.82" cy="78.00" r="5" fill="#293A4B"/>
+    <circle cx="24.00" cy="60.00" r="5" fill="#293A4B"/>
+    <circle cx="28.82" cy="42.00" r="5" fill="#293A4B"/>
+    <circle cx="42.00" cy="28.82" r="5" fill="#293A4B"/>
+    <line x1="60" y1="60" x2="79.05" y2="71.00" stroke="#FFB99F" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="60" cy="60" r="10" fill="#FFB99F"/>
+  </g>
+</svg>

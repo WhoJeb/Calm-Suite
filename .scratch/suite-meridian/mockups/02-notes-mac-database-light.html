@@ -1,0 +1,75 @@
+<!doctype html><html class="light"><head><meta charset="utf-8"><link rel="stylesheet" href="meridian.css">
+<style>
+.main { flex: 1; display: flex; min-width: 0; }
+.body { flex: 1; padding: 0 28px; overflow: hidden; }
+.filters { display: flex; gap: 8px; align-items: center; margin: 2px 0 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+th { text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .2em; color: var(--ink2); padding: 10px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 0 10px; height: 46px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td.name { font-weight: 600; }
+td .lb { display: inline-block; width: 4px; height: 26px; border-radius: 2px; vertical-align: -8px; margin-right: 12px; }
+tr.grp td { height: 52px; border-bottom: 1px solid var(--line); }
+tr.sel td { background: var(--seg-on); }
+.over { color: #B8324F; font-weight: 600; }
+.foot td { color: var(--ink2); font-size: 13px; border: 0; }
+.cnt { font-size: 13px; color: var(--ink2); margin-left: 8px; letter-spacing: 0; }
+</style></head><body>
+<div class="win">
+  <div class="tb"><span class="l" style="background:#FF5F57"></span><span class="l" style="background:#FEBC2E"></span><span class="l" style="background:#28C840"></span>
+    <span class="app">Calm Notes</span><span class="sync"><span class="dot"></span>Synced with Tower</span></div>
+  <div class="main">
+    <aside class="side">
+      <div class="qa" style="height:40px;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Search or command<span class="k" style="margin-left:auto">⌘K</span></div>
+      <div class="sec eyebrow sm">Favourites</div>
+      <div class="it"><span class="g" style="background:var(--peach)"></span>Today · Sat 19 Dec</div>
+      <div class="it"><span class="g" style="background:var(--blue)"></span>Inbox<span class="c">12</span></div>
+      <div class="it"><span class="g" style="background:var(--violet)"></span>Calm roadmap</div>
+      <div class="sec eyebrow sm">Pages</div>
+      <div class="it"><span class="mute" style="width:10px">▸</span>Work</div>
+      <div class="it"><span class="mute" style="width:10px">▸</span>Home</div>
+      <div class="it"><span class="mute" style="width:10px">▸</span>Reading</div>
+      <div class="it"><span class="mute" style="width:10px">▸</span>Daily notes<span class="c">341</span></div>
+      <div class="sec eyebrow sm">Databases</div>
+      <div class="it on"><span class="g" style="background:var(--terra)"></span>Tasks<span class="c">148</span></div>
+      <div class="it"><span class="g" style="background:var(--ochre)"></span>Reading list<span class="c">61</span></div>
+      <div class="it"><span class="g" style="background:var(--leaf)"></span>Plantings<span class="c">27</span></div>
+      <div class="it"><span class="g" style="background:var(--rose)"></span>Recipes<span class="c">90</span></div>
+    </aside>
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+      <div class="hdr" style="padding:0 28px">
+        <div class="head"><div class="eyebrow">Database · 148 rows</div><div class="title">Tasks</div></div>
+        <div class="seg" style="margin-left:auto"><span class="on">Table</span><span>Board</span><span>Calendar</span><span>Timeline</span><span>List</span></div>
+        <div class="icons">
+          <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></span>
+          <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"/></svg></span>
+        </div>
+      </div>
+      <div class="body">
+        <div class="filters">
+          <span class="chip">Status <b style="font-weight:600">is not Done</b></span>
+          <span class="chip">Due <b style="font-weight:600">before 31 Dec</b></span>
+          <span class="chip">Project <b style="font-weight:600">is Calm Notes, Calm Time</b></span>
+          <span class="chip mute">+ Filter</span>
+          <span style="margin-left:auto" class="chip mute">Sort: Due ↑</span>
+          <span class="chip mute">Group: Status</span>
+          <span class="btn" style="height:34px;padding:0 14px;font-size:13.5px">+ New</span>
+        </div>
+        <table>
+          <tr><th style="width:42%">NAME</th><th>STATUS</th><th>DUE</th><th>PROJECT</th><th>EFFORT</th><th>TAGS</th></tr>
+          <tr class="grp"><td colspan="6"><span class="eyebrow sm" style="color:var(--ink)">Doing</span><span class="cnt">3</span></td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--green)"></span>Quiet sync indicator</td><td><span class="pill" style="background:var(--peach)">Doing</span></td><td class="over">Sat 12 Dec</td><td>Calm Notes</td><td class="num">3</td><td class="mute">design, sync</td></tr>
+          <tr class="sel"><td class="name"><span class="lb" style="background:var(--green)"></span>Board grouping by status</td><td><span class="pill" style="background:var(--peach)">Doing</span></td><td>Sun 20 Dec</td><td>Calm Notes</td><td class="num">2</td><td class="mute">design</td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--blue)"></span>Weekly review template</td><td><span class="pill" style="background:var(--peach)">Doing</span></td><td>Mon 21 Dec</td><td>Home</td><td class="num">1</td><td class="mute">ritual</td></tr>
+          <tr class="grp"><td colspan="6"><span class="eyebrow sm" style="color:var(--ink)">To do</span><span class="cnt">9</span></td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--green)"></span>Icon set for page types</td><td><span class="pill" style="background:#E3DDD3">To do</span></td><td>Mon 21 Dec</td><td>Calm Notes</td><td class="num">1</td><td class="mute">design</td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--violet)"></span>Pair Pixel with Tower</td><td><span class="pill" style="background:#E3DDD3">To do</span></td><td>Tue 22 Dec</td><td>Calm Time</td><td class="num">1</td><td class="mute">sync</td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--green)"></span>Import Notion export</td><td><span class="pill" style="background:#E3DDD3">To do</span></td><td>Wed 23 Dec</td><td>Calm Notes</td><td class="num">5</td><td class="mute">data</td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--green)"></span>Meridian theme tokens</td><td><span class="pill" style="background:#E3DDD3">To do</span></td><td>Thu 24 Dec</td><td>Calm Notes</td><td class="num">2</td><td class="mute">design</td></tr>
+          <tr><td class="name"><span class="lb" style="background:var(--blue)"></span>Back up Tower appdata</td><td><span class="pill" style="background:#E3DDD3">To do</span></td><td>Mon 28 Dec</td><td>Home</td><td class="num">1</td><td class="mute">server</td></tr>
+          <tr class="foot"><td>12 rows</td><td>3 doing · 9 to do</td><td>earliest Sat 12 Dec</td><td>3 projects</td><td class="num">Σ 24</td><td></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

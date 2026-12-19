@@ -1,0 +1,103 @@
+<!doctype html><html class="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="meridian.css">
+<style>
+.pad { padding: 0 20px; }
+.fav { display: flex; gap: 8px; overflow: hidden; padding: 4px 20px 18px; }
+.lrow { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grid); }
+.lrow .g { width: 36px; height: 36px; border-radius: 10px; background: var(--surface); display: grid; place-items: center; flex: none; }
+.lrow .g i { width: 10px; height: 10px; border-radius: 3px; display: block; }
+.lrow .t { font-size: 16px; font-weight: 600; }
+.lrow .s { font-size: 13px; color: var(--ink2); margin-top: 2px; }
+.lrow .r { margin-left: auto; font-size: 13px; color: var(--ink2); }
+.fabpos { position: absolute; right: 20px; bottom: 104px; }
+.doc p { font-size: 16px; line-height: 1.6; margin-bottom: 12px; }
+.doc h2 { font-size: 20px; font-weight: 800; margin: 16px 0 8px; }
+.todo { display: flex; gap: 12px; align-items: center; font-size: 16px; padding: 6px 0; }
+.todo.done span:last-child { color: var(--ink2); text-decoration: line-through; }
+.fmt { position: absolute; left: 0; right: 0; bottom: 330px; height: 52px; background: var(--surface); border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-around; font-weight: 700; color: var(--ink); font-size: 16px; }
+.kb { position: absolute; left: 0; right: 0; bottom: 0; height: 330px; background: #1A2433; padding: 12px 5px 40px; display: grid; grid-template-rows: repeat(4, 1fr); gap: 10px; }
+.kb div { display: flex; gap: 5px; justify-content: center; }
+.kb span { flex: 0 0 34px; height: 52px; border-radius: 8px; background: #2B374A; display: grid; place-items: center; font-size: 19px; color: #E8E6E3; }
+.card2 { background: var(--surface); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; margin-bottom: 10px; }
+.colh { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.tabs { display: flex; gap: 8px; padding: 0 20px 16px; }
+</style></head><body>
+<div class="stage">
+
+<!-- Home -->
+<div class="phone">
+  <div class="sb"><span>9:41</span><span>▾ ▴ ■</span></div>
+  <div class="ph"><div><div class="eyebrow">Sat 19 Dec</div><div class="title">Notes</div></div>
+    <div class="icons"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></span><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"/></svg></span></div></div>
+  <div class="fav"><span class="chip"><span class="sw" style="background:var(--peach)"></span>Today</span><span class="chip"><span class="sw" style="background:var(--blue)"></span>Inbox 12</span><span class="chip"><span class="sw" style="background:var(--violet)"></span>Calm roadmap</span></div>
+  <div class="pad">
+    <div class="eyebrow sm" style="margin-bottom:4px">Recent</div>
+    <div class="lrow"><span class="g"><i style="background:var(--green)"></i></span><div><div class="t">Design review</div><div class="s">Work · Calm Notes</div></div><span class="r">14:02</span></div>
+    <div class="lrow"><span class="g"><i style="background:var(--blue)"></i></span><div><div class="t">Daily note · Fri 18 Dec</div><div class="s">Daily notes</div></div><span class="r">Yesterday</span></div>
+    <div class="lrow"><span class="g"><i style="background:var(--terra)"></i></span><div><div class="t">Quiet sync indicator</div><div class="s">Tasks · Doing</div></div><span class="r">Thu</span></div>
+    <div class="eyebrow sm" style="margin:22px 0 4px">Databases</div>
+    <div class="lrow"><span class="g"><i style="background:var(--terra)"></i></span><div><div class="t">Tasks</div><div class="s">3 doing · 9 to do</div></div><span class="r">148</span></div>
+    <div class="lrow"><span class="g"><i style="background:var(--ochre)"></i></span><div><div class="t">Reading list</div><div class="s">2 reading now</div></div><span class="r">61</span></div>
+    <div class="lrow" style="border:0"><span class="g"><i style="background:var(--leaf)"></i></span><div><div class="t">Plantings</div><div class="s">Next: tomatoes out</div></div><span class="r">27</span></div>
+  </div>
+  <div class="fab fabpos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></div>
+  <div class="nav">
+    <span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 10.5 12 4l8 6.5V20H4z"/></svg>Home</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h8l4 4v13H6z M14 3.5v4h4"/></svg>Pages</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M9.5 9.5V20"/></svg>Databases</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Inbox</span>
+  </div>
+  <div class="gb"></div>
+</div>
+
+<!-- Page editing -->
+<div class="phone">
+  <div class="sb"><span>9:41</span><span>▾ ▴ ■</span></div>
+  <div style="display:flex;align-items:center;padding:8px 10px 0"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></span>
+    <span style="margin-left:auto" class="ib"><svg viewBox="0 0 24 24" fill="var(--peach)" stroke="var(--peach)" stroke-width="1.6" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z"/></svg></span>
+    <span class="ib"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></div>
+  <div class="pad" style="padding-top:8px">
+    <div class="eyebrow sm">Work · Calm Notes</div>
+    <div class="title" style="font-size:32px;margin-top:2px">Design review</div>
+    <div style="display:flex;gap:8px;margin:14px 0 16px;flex-wrap:wrap"><span class="pill" style="background:var(--peach)">Doing</span><span class="chip" style="height:26px;font-size:12.5px">Due Tue 22 Dec</span><span class="chip" style="height:26px;font-size:12.5px"><span class="sw" style="background:var(--green)"></span>Calm Notes</span></div>
+    <div class="doc">
+      <h2>Decisions</h2>
+      <div class="todo done"><span class="check on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A1A14" stroke-width="4"><path d="m5 12 5 5 9-10"/></svg></span><span>Inter only, heavy titles</span></div>
+      <div class="todo"><span class="check"></span><span>Board cards get a left bar<span style="display:inline-block;width:2px;height:19px;background:var(--peach);vertical-align:-4px;margin-left:1px"></span></span></div>
+    </div>
+  </div>
+  <div class="fmt"><span>Aa</span><span>☐</span><span>•</span><span>B</span><span><i>I</i></span><span>@</span><span>#</span><span class="peach">↵</span></div>
+  <div class="kb">
+    <div><span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span></div>
+    <div><span>a</span><span>s</span><span>d</span><span>f</span><span>g</span><span>h</span><span>j</span><span>k</span><span>l</span></div>
+    <div><span>⇧</span><span>z</span><span>x</span><span>c</span><span>v</span><span>b</span><span>n</span><span>m</span><span>⌫</span></div>
+    <div><span style="font-size:14px;flex-basis:52px">?123</span><span style="flex:0 0 220px"></span><span>.</span><span style="background:var(--peach);color:var(--on-peach)">↵</span></div>
+  </div>
+  <div class="gb"></div>
+</div>
+
+<!-- Database as board -->
+<div class="phone">
+  <div class="sb"><span>9:41</span><span>▾ ▴ ■</span></div>
+  <div class="ph"><div><div class="eyebrow">Database</div><div class="title">Tasks</div></div>
+    <div class="icons"><span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span></div></div>
+  <div class="tabs"><span class="chip">Table</span><span class="chip" style="background:var(--seg-on);border-color:var(--seg-on);color:var(--peach)">Board</span><span class="chip">Calendar</span><span class="chip">List</span></div>
+  <div class="pad">
+    <div class="colh"><span class="eyebrow sm" style="color:var(--ink)">Doing</span><span class="mute" style="font-size:13px">3</span></div>
+    <div class="card2"><span class="bar" style="background:var(--green)"></span><div><div style="font-weight:600">Quiet sync indicator</div><div style="font-size:13px;color:var(--rose);margin-top:3px">Overdue · Sat 12 Dec</div></div></div>
+    <div class="card2"><span class="bar" style="background:var(--green)"></span><div><div style="font-weight:600">Board grouping by status</div><div class="mute" style="font-size:13px;margin-top:3px">Sun 20 Dec · Calm Notes</div></div></div>
+    <div class="card2"><span class="bar" style="background:var(--blue)"></span><div><div style="font-weight:600">Weekly review template</div><div class="mute" style="font-size:13px;margin-top:3px">Mon 21 Dec · Home</div></div></div>
+    <div class="colh" style="margin-top:18px"><span class="eyebrow sm" style="color:var(--ink)">To do</span><span class="mute" style="font-size:13px">9</span></div>
+    <div class="card2"><span class="bar" style="background:var(--green)"></span><div><div style="font-weight:600">Icon set for page types</div><div class="mute" style="font-size:13px;margin-top:3px">Mon 21 Dec · Calm Notes</div></div></div>
+    <div class="card2"><span class="bar" style="background:var(--violet)"></span><div><div style="font-weight:600">Pair Pixel with Tower</div><div class="mute" style="font-size:13px;margin-top:3px">Tue 22 Dec · Calm Time</div></div></div>
+  </div>
+  <div class="fab fabpos"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></div>
+  <div class="nav">
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10.5 12 4l8 6.5V20H4z"/></svg>Home</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h8l4 4v13H6z M14 3.5v4h4"/></svg>Pages</span>
+    <span class="on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 4h13a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>Databases</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Inbox</span>
+  </div>
+  <div class="gb"></div>
+</div>
+
+</div></body></html>

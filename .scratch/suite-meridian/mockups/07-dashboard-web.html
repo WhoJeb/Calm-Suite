@@ -1,0 +1,126 @@
+<!doctype html><html class="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="meridian.css">
+<style>
+body { width: 1440px; height: 830px; overflow: hidden; }
+.top { display: flex; align-items: flex-end; gap: 18px; padding: 26px 36px 18px; }
+.links { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+.hero { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; padding: 0 36px; }
+.run { background: var(--surface); border-radius: 22px; padding: 22px 26px; display: flex; gap: 28px; align-items: center; }
+.big { font-size: 104px; font-weight: 900; letter-spacing: -.05em; line-height: .9; font-variant-numeric: tabular-nums; color: var(--peach); }
+.next { background: var(--surface); border-radius: 22px; padding: 22px 24px; }
+.tl { margin: 18px 36px 0; position: relative; }
+.lanes { position: relative; height: 196px; border-radius: 16px; background: var(--band); border: 1px solid var(--line); overflow: hidden; }
+.lane { position: absolute; left: 0; right: 0; height: 1px; background: var(--grid); }
+.lbl { position: absolute; right: 12px; font-size: 10.5px; font-weight: 700; letter-spacing: .2em; color: var(--ink3); }
+.ev { position: absolute; height: 32px; border-radius: 8px; padding: 0 9px; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; color: var(--on-swatch); }
+.cal { background: none; border: 1.5px solid var(--line); color: var(--ink2); }
+.gap { position: absolute; height: 22px; border-radius: 6px; background: repeating-linear-gradient(135deg, rgba(217,96,127,.32) 0 6px, transparent 6px 12px); border: 1px solid rgba(217,96,127,.5); font-size: 11.5px; font-weight: 700; color: #F0A2B6; display: flex; align-items: center; padding-left: 6px; }
+.scr { position: absolute; height: 10px; border-radius: 3px; }
+.now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--now); }
+.hours { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink2); padding: 6px 2px 0; font-variant-numeric: tabular-nums; }
+.nowtag { position: absolute; top: 200px; transform: translateX(-50%); background: var(--peach); color: var(--on-peach); font-size: 12px; font-weight: 800; border-radius: 6px; padding: 2px 7px; }
+.cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 22px 36px 0; }
+.box { background: var(--surface); border-radius: 18px; padding: 16px 18px; height: 248px; overflow: hidden; }
+.box .h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.pr { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; }
+.pr .sw { width: 10px; height: 10px; border-radius: 3px; }
+.pr .v { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nb { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 4px 0; }
+.nb .d { width: 30px; color: var(--ink2); }
+.nb .tr { flex: 1; height: 10px; border-radius: 5px; background: var(--line); position: relative; overflow: visible; }
+.nb .tr i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--ink3); }
+.nb .tr .g { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); left: 80%; }
+.nb .v { width: 38px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gp { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.gp b { width: 42px; flex: none; font-variant-numeric: tabular-nums; }
+</style></head><body>
+<div class="top">
+  <div><div class="eyebrow">Friday's shift · 13:30 → 06:00</div><div class="title" style="font-size:48px">Tonight</div></div>
+  <div class="links">
+    <span class="chip">Time ↗</span><span class="chip">Calendar ↗</span><span class="chip">Notes ↗</span>
+    <span class="sync" style="display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink2);margin:0 8px 0 10px"><span class="dot"></span>Synced 02:47 · <span style="color:var(--ochre)">Notes stale</span></span>
+    <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"/></svg></span>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="run">
+    <div class="big">0:50</div>
+    <div>
+      <div class="eyebrow sm peach" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:var(--peach)"></span>Running since 01:58</div>
+      <div style="font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:8px">Dashboard design read</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><span class="chip"><span class="sw" style="background:var(--terra)"></span>Calm Suite</span><span class="chip mute">Not billable</span><span class="chip mute">Tonight 7:10 of 8:00</span></div>
+    </div>
+  </div>
+  <div class="next">
+    <div class="eyebrow sm">Next on the calendar</div>
+    <div style="display:flex;align-items:baseline;gap:10px;margin-top:10px"><span style="font-size:44px;font-weight:900;letter-spacing:-.03em" class="num">03:30</span><span class="mute" style="font-size:17px">in 42 min</span></div>
+    <div class="row" style="padding-bottom:4px"><span class="bar" style="background:var(--violet)"></span><div><div class="t" style="font-size:17px">Reading · 30 min</div><div class="s">Shift ends 06:00 · 3h12 to go</div></div></div>
+  </div>
+</div>
+
+<div class="tl">
+  <div class="lanes">
+    <span class="lane" style="top:49px"></span><span class="lane" style="top:98px"></span><span class="lane" style="top:147px"></span>
+    <span class="lbl" style="top:8px">CALENDAR</span><span class="lbl" style="top:57px">TRACKED</span><span class="lbl" style="top:106px">UNTRACKED</span><span class="lbl" style="top:155px">PIXEL SCREEN</span>
+    <!-- 13:30→06:00 = 16.5h across 1368px: 82.9px/h -->
+    <div class="ev cal" style="top:8px;left:0;width:83px">Norsk</div>
+    <div class="ev cal" style="top:8px;left:456px;width:70px">Pachinko</div>
+    <div class="ev cal" style="top:8px;left:622px;width:60px">Mikkel</div>
+    <div class="ev cal" style="top:8px;left:1160px;width:44px;border-style:dashed;border-color:var(--violet);color:var(--violet)">Read</div>
+    <div class="ev" style="top:57px;left:14px;width:62px;background:var(--green)">0:45</div>
+    <div class="ev" style="top:57px;left:124px;width:194px;background:var(--blue)">Invoice export endpoint · 2:20</div>
+    <div class="ev" style="top:57px;left:456px;width:124px;background:var(--blue)">Review · 1:30</div>
+    <div class="ev" style="top:57px;left:713px;width:145px;background:var(--terra)">Tower deploy fix · 1:45</div>
+    <div class="ev" style="top:57px;left:1028px;width:68px;background:repeating-linear-gradient(135deg,var(--terra) 0 8px,#B85A42 8px 16px)">0:50</div>
+    <div class="gap" style="top:111px;left:78px;width:44px">0:35</div>
+    <div class="gap" style="top:111px;left:320px;width:134px">1:45</div>
+    <div class="gap" style="top:111px;left:582px;width:129px">1:35</div>
+    <div class="gap" style="top:111px;left:860px;width:166px;background:repeating-linear-gradient(135deg, rgba(217,96,127,.55) 0 6px, transparent 6px 12px);border-color:var(--rose)">2:03 · longest</div>
+    <span class="scr" style="top:162px;left:96px;width:17px;background:var(--violet)"></span>
+    <span class="scr" style="top:162px;left:400px;width:33px;background:var(--rose)"></span>
+    <span class="scr" style="top:162px;left:880px;width:66px;background:var(--rose)"></span>
+    <span class="scr" style="top:162px;left:970px;width:18px;background:var(--violet)"></span>
+    <span class="now" style="left:1097px"></span>
+  </div>
+  <span class="nowtag" style="left:1098px">02:48</span>
+  <div class="hours"><span>14:00</span><span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span><span style="color:var(--ink)">00:00 Sat</span><span>02:00</span><span>04:00</span><span>06:00</span></div>
+</div>
+
+<div class="cols">
+  <div class="box">
+    <div class="h"><span class="eyebrow sm">Tonight</span><span class="mute" style="font-size:12.5px">by project</span></div>
+    <div class="pr"><span class="sw" style="background:var(--blue)"></span>Fjord Labs<span class="v">3:50</span></div>
+    <div class="pr"><span class="sw" style="background:var(--terra)"></span>Calm Suite<span class="v">2:35</span></div>
+    <div class="pr"><span class="sw" style="background:var(--green)"></span>Norsk<span class="v">0:45</span></div>
+    <div class="pr"><span class="sw" style="background:var(--violet)"></span>Reading<span class="v mute">0:00</span></div>
+    <div class="track" style="margin:12px 0 8px"><i style="width:48%;background:var(--blue)"></i><i style="width:32%;background:var(--terra)"></i><i style="width:9%;background:var(--green)"></i></div>
+    <div style="display:flex;justify-content:space-between;font-size:13px"><span class="mute">Goal 8:00 · 0:50 left</span><b>A$383</b></div>
+  </div>
+  <div class="box">
+    <div class="h"><span class="eyebrow sm">Five nights</span><span class="mute" style="font-size:12.5px">goal 40:00</span></div>
+    <div class="nb"><span class="d">Mon</span><span class="tr"><i style="width:77%"></i><span class="g"></span></span><span class="v">7:40</span></div>
+    <div class="nb"><span class="d">Tue</span><span class="tr"><i style="width:82%"></i><span class="g"></span></span><span class="v">8:15</span></div>
+    <div class="nb"><span class="d">Wed</span><span class="tr"><i style="width:61%"></i><span class="g"></span></span><span class="v">6:05</span></div>
+    <div class="nb"><span class="d">Thu</span><span class="tr"><i style="width:85%"></i><span class="g"></span></span><span class="v">8:30</span></div>
+    <div class="nb"><span class="d peach" style="font-weight:700">Fri</span><span class="tr"><i style="width:72%;background:var(--peach)"></i><span class="g"></span></span><span class="v">7:10</span></div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-top:12px"><span style="font-size:30px;font-weight:900;letter-spacing:-.03em" class="num">37:40</span><span class="mute" style="font-size:13px">2:20 left · A$1,917</span></div>
+  </div>
+  <div class="box">
+    <div class="h"><span class="eyebrow sm">Gaps</span><span class="mute" style="font-size:12.5px">what the night did</span></div>
+    <div class="gp"><b style="color:var(--rose)">2:03</b><span>Untracked 23:55–01:58. YouTube ran 48m inside it.</span></div>
+    <div class="gp"><b>0:00</b><span>Reading tracked at the 19:00 Pachinko slot.</span></div>
+    <div class="gp"><b style="color:var(--ochre)">9:12</b><span>Thu Fjord Labs timer ran overnight. Held out until you check it.</span></div>
+    <div class="gp" style="border:0"><b>+32%</b><span>YouTube this week, 6:50 vs 5:10.</span></div>
+  </div>
+  <div class="box">
+    <div class="h"><span class="eyebrow sm">Streaks</span></div>
+    <div class="pr">Norwegian<span class="v">23 days</span></div>
+    <div class="pr">Daily goal<span class="v">1 · best 9</span></div>
+    <div class="pr">Reading<span class="v" style="color:var(--rose)">3 days off</span></div>
+    <div class="hair" style="margin:10px 0 10px"></div>
+    <div class="h" style="margin-bottom:4px"><span class="eyebrow sm">Notes</span><span style="font-size:12px;color:var(--ochre);font-weight:600">showing 02:31</span></div>
+    <div class="pr"><span class="sw" style="background:var(--blue)"></span>Invoice export spec</div>
+    <div class="pr"><span class="sw" style="background:var(--green)"></span>Design review</div>
+  </div>
+</div>
+</body></html>
