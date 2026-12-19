@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import app.calm.maps.core.place.Place
+import app.calm.maps.data.index.HomeAddressState
+import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.ui.map.MapSources
 import app.calm.maps.ui.map.BaseMap
 import app.calm.maps.data.places.ListWithPlaces
@@ -101,6 +104,9 @@ fun HomeScreen(navigator: Navigator) {
     val suburb = remember(places, camera.target) { nearbyLocality(places, camera.target) }
     val locate = rememberLocateAction(map, M.colors.teal)
     SavedPinTaps { navigator.open(Screen.PlaceCard(it)) }
+    val addresses = remember { HomeAddresses.get(context) }
+    val tipPending by addresses.tipPending.collectAsState()
+    val addressStatus by addresses.status.collectAsState()
 
     HomeContent(
         suburb = suburb,
@@ -119,6 +125,14 @@ fun HomeScreen(navigator: Navigator) {
         // Until a profile and settings screen exists (not in the mockups), the profile button opens offline maps.
         onProfile = { navigator.open(Screen.Downloads) },
         onMarkRbt = rememberMarkRbtAction(map),
+        // Once, until tapped or dismissed: the home state's addresses are a big download the user chooses (ADR 0005).
+        addressesTip = "Get ${addresses.stateName}'s addresses for exact address search"
+            .takeIf { tipPending && addressStatus.state == HomeAddressState.NONE && !addressStatus.onPhone },
+        onAddressesTip = {
+            addresses.tipDone()
+            navigator.open(Screen.Downloads)
+        },
+        onDismissAddressesTip = addresses::tipDone,
     )
     // A tapped camera or RBT marker's card, over Home.
     DrivingAlertCardHost(map)
@@ -140,6 +154,9 @@ fun HomeContent(
     onLocate: () -> Unit,
     onProfile: () -> Unit,
     onMarkRbt: () -> Unit = {},
+    addressesTip: String? = null,
+    onAddressesTip: () -> Unit = {},
+    onDismissAddressesTip: () -> Unit = {},
 ) {
     val c = M.colors
     // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
@@ -159,6 +176,14 @@ fun HomeContent(
             )
         }
         RoundButton(CalmIcons.User, "Profile and settings", onProfile, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = top))
+
+        // A one-time tip under the top row (not in the mockups): the floats' card look, peach pin, a close cross.
+        if (addressesTip != null) {
+            Tip(
+                addressesTip, onAddressesTip, onDismissAddressesTip,
+                Modifier.align(Alignment.TopCenter).padding(start = 16.dp, end = 16.dp, top = top + 52.dp),
+            )
+        }
 
         // Right: layers, then locate (190dp up in the mockup: 152dp above the search bar's foot). Not in the mockup:
         // "RBT here" above them, one tap to mark a breath test at your location or the map's centre (ADR 0008 point 6).
@@ -227,6 +252,25 @@ private fun QuickChips(
             ListPillChip(list.name, list.colour.color, onClick = onSavedLists)
         }
         Spacer(Modifier.width(6.dp))
+    }
+}
+
+/** A dismissible tip card: tap it to act on it, or the cross to dismiss it. */
+@Composable
+private fun Tip(text: String, onClick: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
+    val c = M.colors
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier.fillMaxWidth().floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).clip(shape)
+            .clickable(onClick = onClick).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(CalmIcons.Pin, null, tint = c.accentIcon, modifier = Modifier.size(20.dp))
+        Text(text, style = M.type.chip, modifier = Modifier.weight(1f))
+        Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+            Icon(CalmIcons.Close, "Dismiss tip", tint = c.ink2, modifier = Modifier.size(16.dp))
+        }
     }
 }
 

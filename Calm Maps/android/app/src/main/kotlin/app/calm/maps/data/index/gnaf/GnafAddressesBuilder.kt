@@ -56,16 +56,29 @@ class GnafAddressesBuilder(
         return PartResult(out.length(), release.version)
     }
 
-    /** All of [state]'s addresses into [out] (`addresses/<state>/gnaf.sqlite`), using [work] for the staging file. */
-    suspend fun buildState(state: String, out: File, work: File, progress: (Float) -> Unit): PartResult = withContext(Dispatchers.IO) {
+    /**
+     * All of [state]'s addresses into [out] (`addresses/<state>/gnaf.sqlite`), using [work] for the staging file.
+     * [progress] gets thousandths; the build stops (with a cancellation) once [isStopped] turns true. The old file,
+     * if any, keeps working until the new one replaces it.
+     */
+    suspend fun buildState(
+        state: String,
+        out: File,
+        work: File,
+        progress: suspend (done: Long, total: Long) -> Unit,
+        isStopped: () -> Boolean = { false },
+    ): PartResult {
         val release = findRelease()
         try {
-            buildFile(state, null, state, release, out, work, progress)
+            runReporting(progress, isStopped) { report -> buildFile(state, null, state, release, out, work, report) }
         } finally {
-            work.deleteRecursively()
+            withContext(Dispatchers.IO) { work.deleteRecursively() }
         }
-        PartResult(out.length(), release.version)
+        return PartResult(out.length(), release.version)
     }
+
+    /** The newest release data.gov.au lists (or the one known to this build when it can't be asked). */
+    suspend fun newestRelease(): GnafRelease = findRelease()
 
     private fun buildFile(state: String, bbox: Bbox?, area: String, release: GnafRelease, out: File, work: File, progress: (Float) -> Unit) {
         work.mkdirs()

@@ -1,5 +1,8 @@
 package app.calm.maps.ui.downloads
 
+import app.calm.maps.data.index.HomeAddressState
+import app.calm.maps.data.index.HomeAddressStatus
+import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityWithParts
 import app.calm.maps.data.offline.PartState
@@ -55,6 +58,36 @@ object DownloadsText {
         if (later.isNotEmpty()) bits += "${join(later)} later"
         return bits.joinToString(" · ").replaceFirstChar(Char::uppercase)
     }
+
+    /** The home state's addresses row's second line: what it is, its progress, why it waits or failed, or its age. */
+    fun addresses(s: HomeAddressStatus, stateName: String, mobileData: Boolean, today: LocalDate, zone: ZoneId): String {
+        val charging = "best while charging"
+        return when (s.state) {
+            HomeAddressState.NONE -> "About ${size(HomeAddresses.ESTIMATED_BYTES)} · finds every street address in $stateName"
+            HomeAddressState.QUEUED -> "${s.error ?: if (mobileData) "Waiting for a connection" else "Waiting for Wi-Fi"} · $charging"
+            HomeAddressState.RUNNING -> {
+                val doing = if (s.onPhone) "Updating" else "Getting addresses"
+                val percent = if (s.total > 0) " · ${s.done * 100 / s.total}%" else ""
+                "$doing$percent · $charging"
+            }
+            HomeAddressState.FAILED -> s.error ?: "Didn't finish"
+            HomeAddressState.READY -> buildList {
+                add(size(s.sizeBytes))
+                s.version?.let { add("G-NAF ${release(it)}") }
+                if (s.updatedAt > 0) add("Updated ${day(s.updatedAt, today, zone)}")
+                s.newerRelease?.let { add("${release(it)} is out") }
+            }.joinToString(" · ")
+        }
+    }
+
+    /** How far the addresses have got, 0 to 1, while they build; null otherwise. */
+    fun addressesProgress(s: HomeAddressStatus): Float? =
+        if (s.state == HomeAddressState.RUNNING && s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else null
+
+    /** A G-NAF release, `2026-11`, as "Nov 2026". */
+    private fun release(version: String): String = runCatching {
+        java.time.YearMonth.parse(version).format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.UK))
+    }.getOrDefault(version)
 
     private fun join(parts: List<CityPart>): String {
         val names = parts.map { name(it) }

@@ -1,5 +1,6 @@
 package app.calm.maps.ui.downloads
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +55,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.offline.Bbox
+import app.calm.maps.data.index.HomeAddressState
+import app.calm.maps.data.index.HomeAddressStatus
+import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.data.offline.CityCandidate
 import app.calm.maps.data.offline.CityDownloadEntity
 import app.calm.maps.data.offline.CityDownloads
@@ -84,8 +88,10 @@ import app.calm.maps.ui.theme.MeridianColors
 import app.calm.maps.ui.theme.MeridianDay
 import app.calm.maps.ui.theme.MeridianNight
 import app.calm.maps.ui.theme.MeridianPalette
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -104,7 +110,10 @@ data class PendingDownload(val name: String, val detail: String, val area: Bbox,
  * place, take what's on screen, or one of the user's own list), with the size shown before anything downloads
  * (spec "Download screen", ADR 0005 decision 8). Not in the mockups; built from their parts in the layers sheet's
  * shape (mockup 07): the sheet, `.lrow` rows with tiles, chips, the toggle and the peach button.
- * Reached from Layers ("Offline maps") and Home's profile button.
+ * Reached from Layers ("Offline maps"), Home's profile button and Home's addresses tip.
+ *
+ * The home state's addresses ([HomeAddresses]) are the first row: nothing downloads until Get is tapped. "Credits" at
+ * the foot turns the sheet into the list of data credits ([DataCredits]).
  */
 @Composable
 fun DownloadsScreen(navigator: Navigator) {
@@ -124,6 +133,16 @@ fun DownloadsScreen(navigator: Navigator) {
     var searchNote by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<PendingDownload?>(null) }
     var freeBytes by remember { mutableStateOf(downloads.freeBytes()) }
+    val homeAddresses = remember { HomeAddresses.get(context) }
+    val addresses by homeAddresses.status.collectAsState()
+    var showCredits by remember { mutableStateOf(false) }
+    BackHandler(enabled = showCredits) { showCredits = false }
+
+    // A file built by the debug trigger, or one that went missing; then whether a newer G-NAF release is out.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { homeAddresses.refreshFromDisk() }
+        homeAddresses.checkForUpdate()
+    }
 
     // Typing pauses, then Photon is asked (the same fair use as search: 400 ms, 2+ characters).
     LaunchedEffect(query) {
@@ -163,8 +182,14 @@ fun DownloadsScreen(navigator: Navigator) {
             halfFraction = HALF_FRACTION,
             onVisibleHeight = { visible = it; map.setInsets(MapInsets(bottom = it.value)) },
         ) {
+            if (showCredits) {
+                CreditsSheetContent(visibleHeight = visible, onBack = { showCredits = false })
+                return@CalmBottomSheet
+            }
             DownloadsSheetContent(
                 cities = cities,
+                addresses = addresses,
+                stateName = homeAddresses.stateName,
                 freeBytes = freeBytes,
                 mobileData = mobileData,
                 query = query,
@@ -193,7 +218,13 @@ fun DownloadsScreen(navigator: Navigator) {
                 onUpdate = { id -> scope.launch { downloads.update(id) } },
                 onDelete = { id -> scope.launch { downloads.delete(id); freeBytes = downloads.freeBytes() } },
                 onShow = { c -> map.fitBounds(listOf(LatLng(c.city.south, c.city.west), LatLng(c.city.north, c.city.east))) },
-                onMobileData = { on -> scope.launch { downloads.setMobileDataAllowed(on) } },
+                onMobileData = { on ->
+                    scope.launch { downloads.setMobileDataAllowed(on) }
+                    homeAddresses.mobileDataChanged(on)
+                },
+                onGetAddresses = { homeAddresses.get(mobileData) },
+                onDeleteAddresses = { scope.launch { homeAddresses.delete(); freeBytes = downloads.freeBytes() } },
+                onCredits = { showCredits = true },
             )
         }
     }
@@ -203,6 +234,8 @@ fun DownloadsScreen(navigator: Navigator) {
 @Composable
 fun DownloadsSheetContent(
     cities: List<CityWithParts>,
+    addresses: HomeAddressStatus,
+    stateName: String,
     freeBytes: Long,
     mobileData: Boolean,
     query: String,
@@ -221,6 +254,9 @@ fun DownloadsSheetContent(
     onDelete: (String) -> Unit,
     onShow: (CityWithParts) -> Unit,
     onMobileData: (Boolean) -> Unit,
+    onGetAddresses: () -> Unit,
+    onDeleteAddresses: () -> Unit,
+    onCredits: () -> Unit,
     today: LocalDate = LocalDate.now(),
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
@@ -253,6 +289,9 @@ fun DownloadsSheetContent(
                     Icon(CalmIcons.Close, "Close", tint = c.ink, modifier = Modifier.size(18.dp))
                 }
             }
+
+            SectionLabel("Addresses", top = 14.dp)
+            AddressesRow(addresses, stateName, mobileData, today, zone, onGetAddresses, onDeleteAddresses)
 
             if (pending != null) PendingCard(pending, freeBytes, onConfirm, onCancel)
 
@@ -309,11 +348,130 @@ fun DownloadsSheetContent(
                 Toggle(on = mobileData, onChange = onMobileData)
             }
             Text(
-                "Search, addresses and directions for downloaded cities come in a later update. Maps come from Protomaps " +
-                    "(© OpenStreetMap contributors) and are cut on this phone.",
+                "A downloaded city's map and search work with no signal; directions come in a later update. Maps come " +
+                    "from Protomaps (© OpenStreetMap contributors) and are cut on this phone.",
                 style = rowSub.copy(color = c.ink2),
                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp),
             )
+            DownloadRow(
+                icon = DownloadsIcons.Info, tileFill = c.surface2, tileTint = c.ink2,
+                title = "Credits", subtitle = "Where the maps, addresses and camera lists come from",
+                modifier = Modifier.padding(top = 6.dp).clickable(onClick = onCredits),
+            ) {
+                Icon(CalmIcons.Chevron, null, tint = c.ink2, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.height(FADE_HEIGHT + navBottom))
+        }
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE_HEIGHT)
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.8f to c.surface)),
+        )
+    }
+}
+
+/**
+ * The home state's addresses: what they are and how big before anything downloads (Get), then progress, then size,
+ * release and age with Update and Delete.
+ */
+@Composable
+private fun AddressesRow(
+    s: HomeAddressStatus,
+    stateName: String,
+    mobileData: Boolean,
+    today: LocalDate,
+    zone: ZoneId,
+    onGet: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val c = M.colors
+    var confirmDelete by remember { mutableStateOf(false) }
+    val busy = s.state == HomeAddressState.QUEUED || s.state == HomeAddressState.RUNNING
+    Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Tile(
+                CalmIcons.Pin,
+                fill = if (s.onPhone) ListColours.Green.copy(alpha = 0.18f) else c.accent.copy(alpha = 0.16f),
+                tint = if (s.onPhone) ListColours.Green else c.accentIcon,
+            )
+            Column(Modifier.weight(1f)) {
+                Text("$stateName's addresses", style = rowTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    DownloadsText.addresses(s, stateName, mobileData, today, zone),
+                    style = rowSub.copy(color = if (s.state == HomeAddressState.FAILED) c.accentIcon else c.ink2),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            when {
+                s.state == HomeAddressState.NONE -> Chip("Get", style = ChipStyle.ON, icon = DownloadsIcons.Download, onClick = onGet)
+                s.state == HomeAddressState.FAILED -> Chip("Try again", style = ChipStyle.SOFT, onClick = onGet)
+                s.state == HomeAddressState.READY -> Chip("Update", style = ChipStyle.SOFT, icon = DownloadsIcons.Refresh, onClick = onGet)
+            }
+            if (s.onPhone || busy) {
+                Box(
+                    Modifier.size(34.dp).border(1.dp, c.hairline, CircleShape).clip(CircleShape).clickable { confirmDelete = !confirmDelete },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(DownloadsIcons.Trash, "Delete $stateName's addresses", tint = c.ink2, modifier = Modifier.size(17.dp))
+                }
+            }
+        }
+        DownloadsText.addressesProgress(s)?.let { fraction -> ProgressBar(fraction, Modifier.padding(start = 56.dp, top = 8.dp)) }
+        if (s.state == HomeAddressState.NONE) {
+            Text(
+                "Best while charging · ${if (mobileData) "uses any connection" else "waits for Wi-Fi"}",
+                style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2),
+                modifier = Modifier.padding(start = 56.dp, top = 4.dp),
+            )
+        }
+        if (confirmDelete) {
+            Row(
+                Modifier.padding(start = 56.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    if (busy && !s.onPhone) "Stop the download?" else "Delete? Search goes back to online addresses.",
+                    style = rowSub.copy(color = c.ink), modifier = Modifier.weight(1f),
+                )
+                Chip("Delete", style = ChipStyle.ON, onClick = { confirmDelete = false; onDelete() })
+                Chip("Keep", onClick = { confirmDelete = false })
+            }
+        }
+    }
+}
+
+/** The Credits sheet: every data source, what the app takes from it, and its credit and licence. */
+@Composable
+fun CreditsSheetContent(visibleHeight: Dp, onBack: () -> Unit) {
+    val c = M.colors
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxWidth().height((visibleHeight - HANDLE_HEIGHT).coerceAtLeast(0.dp))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("OFFLINE MAPS", style = M.type.eyebrow)
+                    Text("Credits", style = M.type.title.copy(fontSize = 26.sp, lineHeight = 29.sp), modifier = Modifier.padding(top = 3.dp))
+                    Text("The data Calm Maps uses, and who made it", style = rowSub.copy(color = c.ink2), modifier = Modifier.padding(top = 4.dp))
+                }
+                Box(
+                    Modifier.padding(top = 4.dp).size(36.dp).background(c.surface2, CircleShape).clip(CircleShape).clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(CalmIcons.Back, "Back to offline maps", tint = c.ink, modifier = Modifier.size(18.dp))
+                }
+            }
+            for (credit in DataCredits.all) {
+                Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp)) {
+                    Text(credit.source, style = rowTitle.copy(color = c.ink))
+                    Text(credit.use, style = rowSub.copy(color = c.ink2), modifier = Modifier.padding(top = 2.dp))
+                    Text(credit.line, style = rowSub.copy(color = c.ink), modifier = Modifier.padding(top = 4.dp))
+                    credit.licence?.let { Text(it, style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(top = 2.dp)) }
+                }
+            }
             Spacer(Modifier.height(FADE_HEIGHT + navBottom))
         }
         Box(
@@ -488,6 +646,7 @@ internal object DownloadsIcons {
     val Trash = CalmIcons.line("M5,7 h14 M10,7 V4.5 h4 V7", "M6.5,7 l1,13 h9 l1,-13", "M10.5,11 v5.5 M13.5,11 v5.5")
     val Frame = CalmIcons.line("M4,9 V4 h5 M15,4 h5 v5 M20,15 v5 h-5 M9,20 H4 v-5")
     val Signal = CalmIcons.line("M5,19 v-3 M10,19 v-6 M15,19 v-9 M20,19 V5")
+    val Info = CalmIcons.line(CalmIcons.circle(12f, 12f, 9f), "M12,11 v5.5 M12,7.6 v0.4")
 }
 
 private val rowTitle = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, lineHeight = 19.sp)
@@ -525,7 +684,7 @@ private fun DownloadsPreview(c: MeridianColors) {
             val sheet = rememberSheetState(SheetHeight.FULL, setOf(SheetHeight.HALF, SheetHeight.FULL))
             CalmBottomSheet(sheet, halfFraction = HALF_FRACTION) {
                 DownloadsSheetContent(
-                    cities = previewCities(), freeBytes = 41_200_000_000, mobileData = false, query = "", results = emptyList(),
+                    cities = previewCities(), addresses = HomeAddressStatus(), stateName = "Victoria", freeBytes = 41_200_000_000, mobileData = false, query = "", results = emptyList(),
                     searchNote = null,
                     pending = PendingDownload(
                         "Chongqing", "Central city, China", Bbox(106.25, 29.30, 106.85, 29.85), CityDownloads.KIND_LISTED,
@@ -533,6 +692,7 @@ private fun DownloadsPreview(c: MeridianColors) {
                     ),
                     visibleHeight = 846.dp, onClose = {}, onQuery = {}, onPick = {}, onPreset = {}, onOnScreen = {}, onConfirm = {},
                     onCancel = {}, onUpdate = {}, onDelete = {}, onShow = {}, onMobileData = {},
+                    onGetAddresses = {}, onDeleteAddresses = {}, onCredits = {},
                 )
             }
         }

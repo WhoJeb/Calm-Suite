@@ -19,12 +19,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Debug builds only: builds Melbourne's places (`cities/melbourne/search.sqlite`) and the home state's addresses
- * (`addresses/VIC/gnaf.sqlite`), so search can be tried on the phone without downloading Melbourne's map. Started by
+ * (`addresses/VIC/gnaf.sqlite`, the same file [HomeAddresses] downloads), so search can be tried on the phone without
+ * downloading Melbourne's map. Started by
  * a long press on the search list's "from map centre" note; progress comes as toasts.
  *
  * It runs in the app's process with no foreground service, so keep the app open (and the phone on Wi-Fi and power)
  * until both "done" toasts show. The real paths are the city download job (which runs [OsmSearchBuilder] as its SEARCH
- * part) and, still to come, a first-run job for the home state's addresses (ADR 0005 decision 5).
+ * part) and the Offline maps screen's addresses row ([HomeAddresses]).
  */
 object DebugIndexBuild {
     private const val CITY_ID = "melbourne"
@@ -63,15 +64,17 @@ object DebugIndexBuild {
                     "${result.sizeBytes / 1_000_000} MB, OSM of ${result.version}"
                 }
                 step(app, "${GnafStates.HOME} addresses") {
-                    val out = File(app.noBackupFilesDir, "addresses/${GnafStates.HOME}/${GnafAddressesBuilder.FILE_NAME}").apply { parentFile?.mkdirs() }
+                    val home = HomeAddresses.get(app)
+                    home.file.parentFile?.mkdirs()
                     var lastTenth = -1
-                    val result = GnafAddressesBuilder(AndroidSql).buildState(GnafStates.HOME, out, File(work, "gnaf")) { p ->
-                        val tenth = (p * 10).toInt()
+                    val result = GnafAddressesBuilder(AndroidSql).buildState(GnafStates.HOME, home.file, File(work, "gnaf"), { done, total ->
+                        val tenth = (done * 10 / total.coerceAtLeast(1)).toInt()
                         if (tenth != lastTenth) {
                             lastTenth = tenth
                             toast(app, "${GnafStates.HOME} addresses: ${tenth * 10}%")
                         }
-                    }
+                    })
+                    home.refreshFromDisk()
                     "${result.sizeBytes / 1_000_000} MB, G-NAF ${result.version}"
                 }
             } finally {
