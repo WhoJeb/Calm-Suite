@@ -33,11 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import app.calm.maps.core.place.Place
+import app.calm.maps.ui.map.MapSources
+import app.calm.maps.ui.map.BaseMap
 import app.calm.maps.data.places.ListWithPlaces
 import app.calm.maps.data.places.MockupSeed
 import app.calm.maps.data.places.SavedPlacesRepository
@@ -154,9 +157,11 @@ fun HomeContent(
             SquareButton(CalmIcons.Layers, "Layers", onClick = onLayers)
             SquareButton(CalmIcons.Locate, "Show my location", onClick = onLocate, fab = true, tint = c.teal)
         }
-        // The map data's credit (OpenFreeMap requires it; not in the mockup): just above the chips, on the right.
+        // The map data's credit (the sources require it; not in the mockup): just above the chips, on the right.
+        val creditBaseMap = if (LocalInspectionMode.current) BaseMap.SIMPLE
+        else LayerSettings.get(LocalContext.current).choices.collectAsState().value.baseMap
         Text(
-            "OpenFreeMap · © OpenMapTiles · © OpenStreetMap",
+            MapSources.attribution(creditBaseMap),
             style = M.type.fine,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 72.dp + 36.dp + 4.dp),
         )
