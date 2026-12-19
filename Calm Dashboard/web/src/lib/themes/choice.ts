@@ -5,7 +5,7 @@ import { localDate, localParts } from "../format";
 import { placeForZone, sunTimes } from "../sun";
 
 export const STORAGE_KEY = "calm-dashboard-theme";
-export const DEFAULT_THEME = "lantern";
+export const DEFAULT_THEME = "meridian";
 export const DAY_THEME = "logbook";
 export const NIGHT_THEME = "lantern";
 
@@ -22,7 +22,7 @@ export function isDaylight(now: number, tz: string): boolean {
 
 /**
  * The theme id to draw. `auto` is Logbook by daylight and Lantern otherwise;
- * a theme that isn't registered (yet) falls back to the default.
+ * a theme that isn't registered (yet) falls back to the default (Meridian).
  */
 export function resolveTheme(choice: ThemeChoice | null, available: string[], now: number, tz: string): string {
   const fallback = available.includes(DEFAULT_THEME) ? DEFAULT_THEME : available[0];

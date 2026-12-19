@@ -13,7 +13,7 @@
   const tz = $derived(feed.snapshot?.tz ?? browserZone() ?? "UTC");
   const theme = $derived(currentTheme.resolve(feed.now, tz));
   $effect(() => {
-    document.documentElement.setAttribute("style", tokenStyle(theme.tokens));
+    document.documentElement.setAttribute("style", tokenStyle(currentTheme.tokens(theme)));
     document.documentElement.dataset.theme = theme.id;
   });
 </script>

@@ -30,7 +30,15 @@ export interface Theme {
   name: string;
   /** Draws the whole page; `snapshot` is its only prop (spec §10). */
   component: Component<{ snapshot: Snapshot }>;
+  /** Dark (or only) tokens. */
   tokens: ThemeTokens;
+  /** Light tokens, for a theme that follows the system's light/dark preference (spec §10). */
+  light?: ThemeTokens;
+}
+
+/** The tokens to paint with: a theme's light set when it has one and the system prefers light. */
+export function tokensFor(theme: Theme, prefersLight: boolean): ThemeTokens {
+  return prefersLight && theme.light ? theme.light : theme.tokens;
 }
 
 /** The CSS custom properties for a theme, as a style string for the page root. */

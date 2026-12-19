@@ -2,7 +2,7 @@
 
 This is the contract every piece of Calm Dashboard is built against. If code, issues or the plan disagree with this file, this file wins; change it first, then the code.
 
-Background: `.scratch/calm-dashboard/design-read.md`, `build-plan.md`, `ui-concepts.md` and `mockups/` (in the main checkout). Look: **Lantern** is the default theme (`mockups/lantern.png`); **Logbook** and **Telemetry** are switchable themes.
+Background: `.scratch/calm-dashboard/design-read.md`, `build-plan.md`, `ui-concepts.md` and `mockups/` (in the main checkout). Look: **Meridian** (the suite's look, `.scratch/suite-meridian/mockups/07-dashboard-web.png` and `08-dashboard-phone.png`) is the default theme; **Lantern** (`mockups/lantern.png`), **Logbook** and **Telemetry** are switchable themes.
 
 ## 1. Shape
 
@@ -177,15 +177,17 @@ No auth (Tailnet is the boundary). Errors use calm-server's shape `{"error": {"k
 
 - `web/src/lib/snapshot.ts`: TypeScript types for §6, plus `fetchSnapshot()`. It refreshes every 30 s and keeps the last good snapshot when the dashboard itself can't be reached; the top strip then says "dashboard unreachable · showing 02:47".
 - `web/src/lib/format.ts`: the shared formatting (`h:mm` durations, `A$383`, clock times in the snapshot tz, "in 42 min"), unit-tested. Themes never format on their own.
-- `web/src/lib/themes/registry.ts`: `{id, name, component, tokens}` for `lantern` (default), `logbook`, `telemetry`. Choice is stored in `localStorage["calm-dashboard-theme"]`; values are a theme id or `auto`. `auto` = Logbook between local sunrise and sunset, Lantern otherwise, using the sun maths from `Calm Calendar/mac/src/lib/sun.ts` (copy it in, with its tests).
-- `web/src/lib/themes/<id>/Layout.svelte` takes `snapshot` as its only prop and draws the whole page at ≥1280×800 without page scroll at 1440×900. Shared pieces (the running clock, the switcher) live in `web/src/lib/components/`.
+- `web/src/lib/themes/registry.ts`: `{id, name, component, tokens, light?}` for `meridian` (default), `lantern`, `logbook`, `telemetry`. Choice is stored in `localStorage["calm-dashboard-theme"]`; values are a theme id or `auto`; no stored choice (or an unknown id) means Meridian. `auto` = Logbook between local sunrise and sunset, Lantern otherwise, using the sun maths from `Calm Calendar/mac/src/lib/sun.ts` (copy it in, with its tests).
+- A theme with `light` tokens (Meridian) follows the system's light/dark preference (`prefers-color-scheme`): `tokens` are its dark values, `light` its light ones, and the page switches live when the preference changes. Themes without `light` look the same either way.
+- **Meridian** draws project and calendar colours as the nearest of the suite's twelve Meridian swatches (a swatch maps to itself; greys map to grey), so every pill takes dark ink. Below 760 px wide it switches to a phone layout: four screens (Tonight, Shift, Week, Streaks) behind a bottom nav, chosen by the URL hash (`#shift`, `#week`, `#streaks`); the Shift screen is a vertical day-view of the shift. At 760 px and up it is the one-page desktop layout.
+- `web/src/lib/themes/<id>/Layout.svelte` takes `snapshot` as its only prop and draws the whole page at ≥1280×800 without page scroll at 1440×900 (Meridian's phone layout scrolls). Shared pieces (the running clock, the switcher) live in `web/src/lib/components/`.
 - **The running timer ticks in the browser** from `timer.start`, once a second; it never waits for a refresh.
-- **Every panel shows its source's freshness** (Lantern: a small dot plus "stale · 02:31" in the panel header). `not_connected` panels collapse to one quiet line ("Calendar not connected yet"), never an empty box or a spinner.
-- Fonts are bundled with `@fontsource/*` (Geist, Geist Mono, Literata, Atkinson Hyperlegible, Manrope as each theme needs). **No CDN, no Google Fonts, no third-party requests at all.**
+- **Every panel shows its source's freshness** (Lantern: a small dot plus "stale · 02:31" in the panel header; Meridian: "showing 02:31" in ochre). `not_connected` panels collapse to one quiet line ("Calendar not connected yet"), never an empty box or a spinner.
+- Fonts are bundled with `@fontsource/*` (Geist, Geist Mono, Literata, Atkinson Hyperlegible, Manrope as each theme needs) and `@fontsource-variable/inter` (Meridian). **No CDN, no Google Fonts, no third-party requests at all.**
 - Tone of every string: facts and numbers, one short line, never "you should".
-- The look of each theme is its mockup in `.scratch/calm-dashboard/mockups/` (`lantern.html`, `logbook.html`, `telemetry.html`); reuse their CSS freely.
+- The look of each theme is its mockup: Meridian's in `.scratch/suite-meridian/mockups/` (`07-dashboard-web.html`, `08-dashboard-phone.html`, `meridian.css`), the others in `.scratch/calm-dashboard/mockups/` (`lantern.html`, `logbook.html`, `telemetry.html`); reuse their CSS freely.
 - `/settings` page (plain, in the current theme's colours): the rollover hour, gap threshold, time zone override, sources on/off, top-strip links, and the commitments list (add/edit/remove: name, Calm Time project, day/week, target minutes, plan prefix).
-- Register the three themes in `design/tokens.json` under `themes` (`lantern`, `logbook`, `telemetry`) with their colours and fonts.
+- Register the three older themes in `design/tokens.json` under `themes` (`lantern`, `logbook`, `telemetry`) with their colours and fonts. Meridian is the suite's own `themes.meridian` entry: its `night` colours are the dashboard's dark tokens and its `day` colours the light ones (a test keeps them equal).
 
 ## 11. Demo data (`scripts/seed-demo.py`)
 

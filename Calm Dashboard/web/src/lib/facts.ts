@@ -12,6 +12,8 @@ export type Part = string | { b: string; tone?: "red" };
 export interface Fact {
   key: string;
   red: boolean;
+  /** What the fact is about, for themes that colour by kind. */
+  kind: "gap" | "missed" | "flag" | "screen" | "midnight";
   parts: Part[];
 }
 
@@ -38,7 +40,7 @@ function overlapText(g: Gap): Part[] {
 
 function gapFact(g: Gap, tz: string): Fact {
   const parts: Part[] = ["Untracked, ", { b: clockRange(g.start, g.end, tz) }, g.longest ? ". Longest tonight." : "."];
-  return { key: hm(g.seconds), red: g.longest, parts: [...parts, ...overlapText(g)] };
+  return { key: hm(g.seconds), red: g.longest, kind: "gap", parts: [...parts, ...overlapText(g)] };
 }
 
 /**
@@ -64,7 +66,7 @@ export function gapFacts(s: Snapshot, opts: { gaps?: boolean; max?: number } = {
         const when = c.period === "week" ? "This week" : "Today";
         parts.push(` ${when} planned `, { b: hm(c.planned) }, ", tracked ", { b: hm(c.tracked) }, ".");
       }
-      facts.push({ key: "0:00", red: false, parts });
+      facts.push({ key: "0:00", red: false, kind: "missed", parts });
     }
   }
 
@@ -82,7 +84,7 @@ export function gapFacts(s: Snapshot, opts: { gaps?: boolean; max?: number } = {
     }
     if (f.held_out) parts.push(" Flagged, held out of totals.");
     else parts.push(" Flagged.");
-    facts.push({ key: hm(f.seconds), red: true, parts });
+    facts.push({ key: hm(f.seconds), red: true, kind: "flag", parts });
   }
 
   if (s.screen && s.screen.apps.length) {
@@ -92,7 +94,7 @@ export function gapFacts(s: Snapshot, opts: { gaps?: boolean; max?: number } = {
       const parts: Part[] = [`${top.name} today, `, { b: hm(top.after_midnight) }, " after midnight."];
       const second = byToday[1];
       if (second && second.today > 0) parts.push(` ${second.name} `, { b: hm(second.today) }, ".");
-      facts.push({ key: hm(top.today), red: false, parts });
+      facts.push({ key: hm(top.today), red: false, kind: "screen", parts });
     }
     const byWeek = [...s.screen.apps].sort((a, b) => b.week - a.week)[0];
     const delta = byWeek ? change(byWeek.week, byWeek.last_week) : null;
@@ -100,6 +102,7 @@ export function gapFacts(s: Snapshot, opts: { gaps?: boolean; max?: number } = {
       facts.push({
         key: delta,
         red: false,
+        kind: "screen",
         parts: [`${byWeek.name} week `, { b: hm(byWeek.week) }, ` vs ${hm(byWeek.last_week)}. After midnight this week: `, { b: hm(s.totals.week.after_midnight) }, " work."],
       });
     }
@@ -107,6 +110,7 @@ export function gapFacts(s: Snapshot, opts: { gaps?: boolean; max?: number } = {
     facts.push({
       key: hm(s.totals.today.after_midnight),
       red: false,
+      kind: "midnight",
       parts: ["Tracked after midnight tonight. This week, ", { b: hm(s.totals.week.after_midnight) }, " after midnight."],
     });
   }
