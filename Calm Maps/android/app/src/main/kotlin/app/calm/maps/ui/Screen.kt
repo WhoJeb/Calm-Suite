@@ -38,6 +38,9 @@ sealed interface Screen {
 
     /** Mockup 08. */
     data object SavedLists : Screen
+
+    /** Offline maps: city downloads (not in the mockups; built from their parts). From Layers and Home's profile button. */
+    data object Downloads : Screen
 }
 
 /** How screens move between each other, without knowing about [MapsViewModel]. */

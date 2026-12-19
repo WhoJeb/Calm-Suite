@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.calm.maps.AppContainer
 import app.calm.maps.service.ActiveDrive
+import app.calm.maps.ui.downloads.DownloadsScreen
 import app.calm.maps.ui.droppedpin.DroppedPinScreen
 import app.calm.maps.ui.home.HomeScreen
 import app.calm.maps.ui.layers.LayersScreen
@@ -96,6 +97,7 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
                 is Screen.Navigation -> NavigationScreen(screen, viewModel)
                 Screen.Layers -> LayersScreen(viewModel)
                 Screen.SavedLists -> SavedListsScreen(viewModel)
+                Screen.Downloads -> DownloadsScreen(viewModel)
             }
         }
     }

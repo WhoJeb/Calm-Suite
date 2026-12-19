@@ -7,6 +7,13 @@ package app.calm.maps.ui.map
  */
 object MapSources {
     /**
+     * The Protomaps build itself, over HTTPS: city downloads cut their `map.pmtiles` from it by range requests
+     * (`data/offline`), the documented way to use a build (`pmtiles extract`). They fetch only a city's tiles, merged
+     * into few requests, once per download or monthly update: far less than browsing the same area online.
+     */
+    const val BUILD_URL = "https://build.protomaps.com/20260811.pmtiles"
+
+    /**
      * The simple map's tiles when no city download covers the area: Protomaps' basemap (OpenStreetMap, ODbL) as
      * one PMTiles archive, read by HTTP range requests through MapLibre Native's `pmtiles://` support.
      *
@@ -15,7 +22,13 @@ object MapSources {
      * build. Protomaps discourages hotlinking its builds, so this is a fallback for one phone, not a CDN: city
      * downloads (ADR 0005) are the real map, and a `pmtiles://file://...` URL for one goes here the same way.
      */
-    const val BASEMAP_URL = "pmtiles://https://build.protomaps.com/20260811.pmtiles"
+    const val BASEMAP_URL = "pmtiles://$BUILD_URL"
+
+    /** The build's date, recorded as the map part's version in each city download. */
+    val BUILD_VERSION: String = BUILD_URL.substringAfterLast('/').substringBefore('.')
+
+    /** The style's `protomaps` source for a downloaded city's map file. */
+    fun localBasemapUrl(path: String): String = "pmtiles://file://$path"
 
     /** The satellite base map: Esri World Imagery raster tiles (online only). Needs [SATELLITE_ATTRIBUTION] shown. */
     const val SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"

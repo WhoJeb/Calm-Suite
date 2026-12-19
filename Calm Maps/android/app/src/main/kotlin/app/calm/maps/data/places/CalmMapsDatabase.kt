@@ -9,18 +9,24 @@ import app.calm.maps.data.trips.ActiveTripEntity
 import app.calm.maps.data.trips.SavedTripEntity
 import app.calm.maps.data.trips.TripTablesMigration
 import app.calm.maps.data.trips.TripsDao
+import app.calm.maps.data.offline.CityDownloadEntity
+import app.calm.maps.data.offline.CityDownloadsDao
+import app.calm.maps.data.offline.CityDownloadsSchema
+import app.calm.maps.data.offline.CityPartEntity
 
 /**
  * The app's one Room database (ADR 0004 decision 7). Places, lists, Home and Work, recents and the user's aliases
- * now; trips since version 2 ([TripTablesMigration]); camera lists and settings join it later as new tables (and a new
- * version with a migration).
+ * now; trips since version 2 ([TripTablesMigration]); the city download registry since version 3
+ * ([CityDownloadsSchema]); camera lists and settings join it later as new tables (and a new version with a migration).
  */
 @Database(
     entities = [
         PlaceEntity::class, SavedListEntity::class, PlaceListEntity::class, PlaceRoleEntity::class, AliasEntity::class,
         SavedTripEntity::class, ActiveTripEntity::class,
+        // Version 3: the city download registry (ADR 0005), migration in CityDownloadsSchema.
+        CityDownloadEntity::class, CityPartEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class CalmMapsDatabase : RoomDatabase() {
@@ -28,12 +34,14 @@ abstract class CalmMapsDatabase : RoomDatabase() {
 
     abstract fun trips(): TripsDao
 
+    abstract fun cityDownloads(): CityDownloadsDao
+
     companion object {
         private const val FILE = "calm-maps.db"
 
         fun open(context: Context): CalmMapsDatabase =
             Room.databaseBuilder(context.applicationContext, CalmMapsDatabase::class.java, FILE)
-                .addMigrations(TripTablesMigration(1, 2))
+                .addMigrations(TripTablesMigration(1, 2), CityDownloadsSchema.MIGRATION_2_3)
                 .build()
     }
 }

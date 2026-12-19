@@ -2,6 +2,7 @@ package app.calm.maps.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -11,6 +12,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.calm.maps.data.offline.CityDownloads
 import app.calm.maps.ui.theme.LocalMeridian
 import org.maplibre.android.MapLibre
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -36,6 +38,10 @@ fun MapLibreMapView(controller: MapLibreController, modifier: Modifier = Modifie
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dark = LocalMeridian.current.dark
     SideEffect { controller.setDark(dark) }
+    // Downloaded cities draw from their own map files (ADR 0005 decision 4).
+    LaunchedEffect(controller) {
+        CityDownloads.get(context).readyMaps.collect(controller::setOfflineMaps)
+    }
     val mapView = remember {
         MapLibre.getInstance(context)
         val options = MapLibreMapOptions.createFromAttributes(context).localIdeographFontFamily("sans-serif")

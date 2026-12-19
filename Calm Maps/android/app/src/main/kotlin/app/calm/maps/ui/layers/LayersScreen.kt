@@ -76,6 +76,7 @@ import app.calm.maps.data.places.withPlaces
 import app.calm.maps.data.settings.LayerChoices
 import app.calm.maps.data.settings.LayerSettings
 import app.calm.maps.ui.Navigator
+import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.CalmBottomSheet
 import app.calm.maps.ui.components.SheetHeight
 import app.calm.maps.ui.components.Tag
@@ -163,6 +164,7 @@ fun LayersScreen(navigator: Navigator) {
                     onListShown = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
                     driving = drivingData,
                     onDrivingData = { showDrivingData = true },
+                    onOfflineMaps = { navigator.open(Screen.Downloads) },
                 )
             }
         }
@@ -182,6 +184,7 @@ fun LayersSheetContent(
     onListShown: (String, Boolean) -> Unit,
     driving: DrivingDataSnapshot = DrivingDataSnapshot.EMPTY,
     onDrivingData: () -> Unit = {},
+    onOfflineMaps: () -> Unit = {},
 ) {
     val c = M.colors
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -253,6 +256,14 @@ fun LayersSheetContent(
                 modifier = Modifier.alpha(DISABLED_ALPHA),
             ) {
                 Tag("Later", fill = c.accent.copy(alpha = 0.16f), ink = c.accentIcon)
+            }
+            // Not in mockup 07: city downloads, under the drawn rows.
+            LayerRow(
+                icon = CalmIcons.Map, tileFill = ListColours.Green.copy(alpha = 0.18f), tileTint = ListColours.Green,
+                title = "Offline maps", subtitle = "Cities kept on the phone", top = 12.dp,
+                modifier = Modifier.clickable(onClick = onOfflineMaps),
+            ) {
+                Icon(CalmIcons.Chevron, "Open offline maps", tint = c.ink2, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(FADE_HEIGHT + navBottom))
         }

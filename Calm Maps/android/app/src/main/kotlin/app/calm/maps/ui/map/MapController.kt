@@ -4,6 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.offline.Bbox
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -42,6 +43,9 @@ interface MapController {
      * A screen sets this as its sheet moves; the bottom inset is usually the sheet's height.
      */
     fun setInsets(insets: MapInsets)
+
+    /** The part of the map on screen ("Download what's on screen"), or null before the map is ready. */
+    fun visibleArea(): Bbox?
 
     /** Replaces the pins in [group] (e.g. [PinGroups.SEARCH]); other groups are untouched. Empty clears it. */
     fun setPins(group: String, pins: List<MapPin>)

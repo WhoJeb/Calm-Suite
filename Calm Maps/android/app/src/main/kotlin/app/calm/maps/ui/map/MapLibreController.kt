@@ -1,6 +1,11 @@
 package app.calm.maps.ui.map
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -9,6 +14,9 @@ import app.calm.maps.core.driving.AlertShape
 import app.calm.maps.core.driving.AlertType
 import app.calm.maps.core.driving.rbtMarkerOpacity
 import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.offline.Bbox
+import app.calm.maps.core.offline.OfflineMap
+import app.calm.maps.core.offline.OfflineMapChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +56,12 @@ import org.maplibre.android.geometry.LatLng as MlLatLng
  * (`calm-routes`, `calm-pins`, `calm-layer-*`), empty, in the right order; this class only fills them, switches
  * Driving layers on and off, and draws the images they name ([MapIcons]) when the map first asks for them.
  *
+ * Offline (ADR 0005 decision 4): the simple map's `protomaps` source is either the online Protomaps build or one
+ * downloaded city's `map.v<N>.pmtiles`, chosen by [OfflineMapChoice] each time the camera stops and whenever the
+ * phone goes on or off line. A change of choice reloads the style (pins, routes and layers are put back as after any
+ * style reload). MapLibre Native 13.8 reads `pmtiles://file://` itself, and the labels' glyphs are in the app's
+ * assets, so a downloaded city draws in full in airplane mode.
+ *
  * Created once by the app shell and attached to the one [MapView]; see [MapLibreMapView].
  */
 class MapLibreController(
@@ -77,6 +91,13 @@ class MapLibreController(
     private var userLocation: UserLocation? = null
     private var locationImages: LocationMarker? = null
 
+    private var offlineMaps: List<OfflineMap> = emptyList()
+    /** The downloaded map the loaded style draws from; null for the online build. */
+    private var localMap: OfflineMap? = null
+    private var online = true
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val main = Handler(Looper.getMainLooper())
+
     /** Called once the MapView's map is ready. */
     internal fun attach(view: MapView, map: MapLibreMap) {
         this.map = map
@@ -91,6 +112,7 @@ class MapLibreController(
             val p = map.cameraPosition
             val target = p.target ?: return@addOnCameraIdleListener
             cameraState.value = CameraState(target.toCore(), p.zoom, p.bearing, p.tilt)
+            reconsiderBasemap()
         }
         map.addOnMapClickListener { point -> eventFlow.tryEmit(pinAt(point) ?: alertAt(point) ?: MapEvent.Tap(point.toCore())); true }
         map.addOnMapLongClickListener { point -> eventFlow.tryEmit(MapEvent.LongPress(point.toCore())); true }
@@ -101,10 +123,13 @@ class MapLibreController(
             val m = meridian ?: return@addOnStyleImageMissingListener
             icons?.draw(id, m)?.let { s.addImage(id, it) } ?: Log.w(TAG, "No map image called $id")
         }
+        watchNetwork(view.context)
         loadStyle()
     }
 
     internal fun detach() {
+        networkCallback?.let { cb -> context?.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) }
+        networkCallback = null
         map = null
         style = null
         context = null
@@ -187,6 +212,24 @@ class MapLibreController(
         applyLayers()
     }
 
+    override fun visibleArea(): Bbox? {
+        val m = map ?: return null
+        val b = m.projection.visibleRegion.latLngBounds
+        val west = b.longitudeWest.coerceIn(-180.0, 180.0)
+        val east = b.longitudeEast.coerceIn(-180.0, 180.0)
+        val south = b.latitudeSouth.coerceIn(-85.0, 85.0)
+        val north = b.latitudeNorth.coerceIn(-85.0, 85.0)
+        // A view across the antimeridian, or a degenerate one, has no box here.
+        return if (west < east && south < north) Bbox(west, south, east, north) else null
+    }
+
+    /** The downloaded cities' finished maps, from [app.calm.maps.data.offline.CityDownloads.readyMaps]. */
+    internal fun setOfflineMaps(maps: List<OfflineMap>) {
+        if (maps == offlineMaps) return
+        offlineMaps = maps
+        reconsiderBasemap()
+    }
+
     override fun setLayerAlerts(layer: MapLayer, alerts: List<Alert>) {
         if (layer == MapLayer.RAIN_RADAR) {
             Log.w(TAG, "Rain radar has no alerts")
@@ -198,11 +241,45 @@ class MapLibreController(
 
     // --- Applying state to the map ---
 
+    /** The downloaded map the camera should draw from now, or null for the online build. */
+    private fun chooseLocalMap(): OfflineMap? =
+        OfflineMapChoice.choose(offlineMaps, visibleArea(), cameraState.value.target, online)
+
+    /** Reloads the style when the camera or the network calls for a different map file. */
+    private fun reconsiderBasemap() {
+        if (map == null) return
+        val wanted = chooseLocalMap()
+        if (wanted != localMap) loadStyle()
+    }
+
+    /** Follows whether the phone has a working connection; losing it can switch the map to a downloaded city. */
+    private fun watchNetwork(ctx: Context) {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return
+        fun usable(caps: NetworkCapabilities?) = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        online = usable(cm.getNetworkCapabilities(cm.activeNetwork))
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = post(usable(caps))
+            override fun onLost(network: Network) = post(usable(cm.getNetworkCapabilities(cm.activeNetwork)))
+            private fun post(now: Boolean) {
+                main.post {
+                    if (now == online) return@post
+                    online = now
+                    reconsiderBasemap()
+                }
+            }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(callback) }.onSuccess { networkCallback = callback }
+    }
+
     private fun loadStyle() {
         val m = map ?: return
         val ctx = context ?: return
         style = null
-        val loaded = MeridianStyle.load(ctx.assets, baseMap, dark)
+        val local = chooseLocalMap()
+        localMap = local
+        val basemap = local?.let { MapSources.localBasemapUrl(it.path) } ?: MapSources.BASEMAP_URL
+        val loaded = MeridianStyle.load(ctx.assets, baseMap, dark, basemapUrl = basemap)
         meridian = loaded
         m.setStyle(Style.Builder().fromJson(loaded.json)) { s ->
             style = s

@@ -116,7 +116,8 @@ fun HomeScreen(navigator: Navigator) {
         onSavedLists = { navigator.open(Screen.SavedLists) },
         onLayers = { navigator.open(Screen.Layers) },
         onLocate = locate,
-        onProfile = { /* TODO(settings): profile and settings screen; not in the mockups yet. */ },
+        // Until a profile and settings screen exists (not in the mockups), the profile button opens offline maps.
+        onProfile = { navigator.open(Screen.Downloads) },
         onMarkRbt = rememberMarkRbtAction(map),
     )
     // A tapped camera or RBT marker's card, over Home.

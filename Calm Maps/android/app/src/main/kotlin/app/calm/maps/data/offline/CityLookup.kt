@@ -1,0 +1,119 @@
+package app.calm.maps.data.offline
+
+import app.calm.maps.core.geo.LatLng
+import app.calm.maps.core.offline.Bbox
+import app.calm.maps.data.search.OnlineUnavailable
+import app.calm.maps.data.search.PhotonCandidateSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** A place that can be downloaded: its name, where it is, and the area to cut. */
+data class CityCandidate(val name: String, val detail: String, val center: LatLng, val area: Bbox)
+
+/**
+ * Finds a city, region or state by name for "Add a city", on the same Photon service as online search
+ * ([PhotonCandidateSource]'s host and User-Agent, the same fair use). Unlike search it asks only for areas (cities,
+ * counties, states, districts) and keeps Photon's `extent`, the place's bounding box. A place without one gets a
+ * box of a size that suits its kind.
+ */
+class CityLookup(
+    private val get: suspend (url: String) -> String = ::httpGet,
+) {
+    suspend fun find(name: String): List<CityCandidate> {
+        val q = name.trim()
+        if (q.length < 2) return emptyList()
+        val url = buildString {
+            append(PhotonCandidateSource.BASE_URL).append("/api?q=").append(URLEncoder.encode(q, "UTF-8"))
+            append("&lang=en&limit=").append(LIMIT)
+            for (layer in LAYERS) append("&layer=").append(layer)
+        }
+        return parse(get(url))
+    }
+
+    companion object {
+        private const val LIMIT = 8
+        private val LAYERS = listOf("city", "county", "state", "district", "locality")
+        private const val TIMEOUT_MS = 8_000
+
+        /** Box sizes (metres each way) for places Photon gives no extent for. */
+        private fun radiusFor(type: String?): Double = when (type) {
+            "state" -> 200_000.0
+            "county" -> 40_000.0
+            "city" -> 15_000.0
+            "district", "locality" -> 4_000.0
+            else -> 10_000.0
+        }
+
+        fun parse(body: String): List<CityCandidate> {
+            val features = Json.parseToJsonElement(body).jsonObject["features"]?.jsonArray ?: return emptyList()
+            return features.mapNotNull { f ->
+                val obj = f.jsonObject
+                val p = obj["properties"]?.jsonObject ?: return@mapNotNull null
+                val name = p.text("name") ?: return@mapNotNull null
+                val coords = obj["geometry"]?.jsonObject?.get("coordinates")?.jsonArray ?: return@mapNotNull null
+                val center = LatLng.orNull(
+                    coords.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null,
+                    coords.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null,
+                ) ?: return@mapNotNull null
+                val area = extent(p) ?: Bbox.around(center, radiusFor(p.text("type")))
+                val detail = listOfNotNull(p.text("state")?.takeIf { it != name }, p.text("country")?.takeIf { it != name }).joinToString(", ")
+                CityCandidate(name, detail, center, area)
+            }
+        }
+
+        /** Photon's `extent` is `[west, north, east, south]`; take min and max so either order works. */
+        private fun extent(p: JsonObject): Bbox? {
+            val e = p["extent"]?.jsonArray?.mapNotNull { it.jsonPrimitive.doubleOrNull } ?: return null
+            if (e.size != 4) return null
+            return runCatching { Bbox(minOf(e[0], e[2]), minOf(e[1], e[3]), maxOf(e[0], e[2]), maxOf(e[1], e[3])) }.getOrNull()
+        }
+
+        private fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull?.trim()?.ifEmpty { null }
+
+        private suspend fun httpGet(url: String): String = withContext(Dispatchers.IO) {
+            val connection = try {
+                URL(url).openConnection() as HttpURLConnection
+            } catch (e: IOException) {
+                throw OnlineUnavailable("Can't reach Photon", e)
+            }
+            try {
+                connection.connectTimeout = TIMEOUT_MS
+                connection.readTimeout = TIMEOUT_MS
+                connection.setRequestProperty("User-Agent", PhotonCandidateSource.USER_AGENT)
+                connection.setRequestProperty("Accept", "application/json")
+                val code = connection.responseCode
+                if (code !in 200..299) throw OnlineUnavailable("Photon answered $code")
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } catch (e: IOException) {
+                throw OnlineUnavailable("Can't reach Photon", e)
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+}
+
+/** The user's own list of places to keep (spec Q2), with areas worked out from the real Protomaps build sizes. */
+object CityPresets {
+    data class Preset(val name: String, val detail: String, val area: Bbox, val estimateMb: Int)
+
+    /** Sizes to zoom 15, planned against the 20260811 build on 2026-12-19 (`RealExtractCheck`). */
+    val ALL = listOf(
+        Preset("Melbourne", "Metro area, Victoria", Bbox(144.50, -38.20, 145.50, -37.50), estimateMb = 98),
+        Preset("Sydney", "Metro area, New South Wales", Bbox(150.50, -34.20, 151.35, -33.55), estimateMb = 61),
+        Preset("Chongqing", "Central city, China", Bbox(106.25, 29.30, 106.85, 29.85), estimateMb = 19),
+        Preset("Dallas", "City and inner suburbs, Texas", Bbox(-97.10, 32.60, -96.50, 33.10), estimateMb = 75),
+        Preset("Tennessee", "Whole state, USA", Bbox(-90.31, 34.98, -81.65, 36.68), estimateMb = 367),
+    )
+}

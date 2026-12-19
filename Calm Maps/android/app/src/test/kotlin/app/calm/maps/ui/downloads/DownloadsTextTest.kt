@@ -1,0 +1,77 @@
+package app.calm.maps.ui.downloads
+
+import app.calm.maps.data.offline.CityDownloadEntity
+import app.calm.maps.data.offline.CityPart
+import app.calm.maps.data.offline.CityPartEntity
+import app.calm.maps.data.offline.CityWithParts
+import app.calm.maps.data.offline.PartState
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+
+class DownloadsTextTest {
+    private val zone = ZoneId.of("Australia/Melbourne")
+    private val today = LocalDate.of(2026, 12, 19)
+    private fun millis(date: LocalDate) = date.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
+
+    private fun city(map: CityPartEntity, updatedAt: Long = 0) = CityWithParts(
+        CityDownloadEntity("melbourne-1", "Melbourne", "listed", 144.5, -38.2, 145.5, -37.5, 15, 0, updatedAt),
+        listOf(map) + listOf(CityPart.SEARCH, CityPart.ADDRESSES, CityPart.ROUTES).map {
+            CityPartEntity("melbourne-1", it, PartState.NOT_STARTED, 0, null, 0, 0, null, 0)
+        },
+    )
+
+    private fun map(state: PartState, size: Long = 0, done: Long = 0, total: Long = 0, error: String? = null) =
+        CityPartEntity("melbourne-1", CityPart.MAP, state, size, "20260811", done, total, error, 0)
+
+    @Test
+    fun sizesReadAsMegabytesThenGigabytes() {
+        assertEquals("98 MB", DownloadsText.size(97_900_000))
+        assertEquals("1 MB", DownloadsText.size(300_000))
+        assertEquals("1.4 GB", DownloadsText.size(1_390_000_000))
+    }
+
+    @Test
+    fun aFinishedDownloadShowsItsSizeAndWhenItWasUpdated() {
+        val c = city(map(PartState.READY, size = 97_900_000), updatedAt = millis(today.minusDays(3)))
+        assertEquals("98 MB · Updated 16 Dec", DownloadsText.status(c, mobileData = false, today = today, zone = zone))
+    }
+
+    @Test
+    fun todayAndYesterdayAreSaidInWords() {
+        val c = city(map(PartState.READY, size = 97_900_000), updatedAt = millis(today))
+        assertEquals("98 MB · Updated today", DownloadsText.status(c, false, today, zone))
+    }
+
+    @Test
+    fun aRunningDownloadShowsHowFarItsGot() {
+        val c = city(map(PartState.RUNNING, done = 45_000_000, total = 97_900_000))
+        assertEquals("Downloading · 45 of 98 MB", DownloadsText.status(c, false, today, zone))
+        assertEquals(0.46f, DownloadsText.progress(c)!!, 0.01f)
+    }
+
+    @Test
+    fun aQueuedDownloadSaysWhatItsWaitingFor() {
+        assertEquals("Waiting for Wi-Fi", DownloadsText.status(city(map(PartState.QUEUED)), mobileData = false, today, zone))
+        assertEquals("Waiting for a connection", DownloadsText.status(city(map(PartState.QUEUED)), mobileData = true, today, zone))
+    }
+
+    @Test
+    fun anUpdateInProgressKeepsSayingTheOldCopyWorks() {
+        val c = city(map(PartState.RUNNING, size = 97_900_000, done = 10_000_000, total = 99_000_000), updatedAt = millis(today))
+        assertEquals("Updating · 10 of 99 MB", DownloadsText.status(c, false, today, zone))
+    }
+
+    @Test
+    fun aFailureShowsWhy() {
+        val c = city(map(PartState.FAILED, error = "Needs 98 MB free; the phone has 40 MB"))
+        assertEquals("Needs 98 MB free; the phone has 40 MB", DownloadsText.status(c, false, today, zone))
+    }
+
+    @Test
+    fun thePartsLineSaysWhatWorksOfflineYet() {
+        val c = city(map(PartState.READY, size = 1))
+        assertEquals("Map offline · search, addresses and routes later", DownloadsText.parts(c))
+    }
+}
