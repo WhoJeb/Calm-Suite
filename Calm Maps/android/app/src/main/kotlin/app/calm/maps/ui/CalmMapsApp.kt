@@ -5,6 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import app.calm.maps.ui.map.UserLocation
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import app.calm.maps.data.search.LocalLocationProvider
+import app.calm.maps.data.search.LocationProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -54,9 +61,26 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
     LaunchedEffect(Unit) {
         ActiveDrive.drive.value?.let { if (viewModel.backStack.value.last() !is Screen.Navigation) viewModel.open(Screen.Navigation(it.trip)) }
     }
+    // "You are here": while the app is on screen and location is allowed, the dot follows the phone on every
+    // screen but Navigation, which draws its own driving arrow. Waits quietly until permission is given.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val driving = screen is Screen.Navigation
+    LaunchedEffect(map, driving) {
+        if (driving) return@LaunchedEffect
+        while (!container.location.hasPermission()) delay(3_000)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            container.location.lastKnown()?.let { map.setUserLocation(UserLocation(it.position, it.bearingDegrees)) }
+            container.location.fixes.collect { map.setUserLocation(UserLocation(it.position, it.bearingDegrees)) }
+        }
+    }
     BackHandler(enabled = stack.size > 1) { viewModel.back() }
 
-    CompositionLocalProvider(LocalMapController provides map, LocalAppContainer provides container) {
+    CompositionLocalProvider(
+        LocalMapController provides map,
+        LocalAppContainer provides container,
+        // Search measures distances from where the phone is, once there's a fix (ADR 0006 decision 5).
+        LocalLocationProvider provides LocationProvider { container.location.lastKnown()?.position },
+    ) {
         Box(Modifier.fillMaxSize()) {
             MapLibreMapView(map, Modifier.fillMaxSize())
             when (screen) {

@@ -2,6 +2,7 @@ package app.calm.maps.service
 
 import android.content.Context
 import app.calm.maps.CalmMapsApplication
+import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.Trip
@@ -63,7 +64,9 @@ object ActiveDrive {
             text = GuidanceText(container.hookTurns),
             clock = container.clock,
             fixedLimits = demoDrive?.limits,
-            alerts = { listOfNotNull(demoDrive?.camera) },
+            // The demo uses its own made-up camera; a real drive looks ahead through the camera lists of the states
+            // that are on, plus the user's own RBT markers (ADR 0008).
+            alerts = demoDrive?.let { d -> { listOfNotNull(d.camera) } } ?: realAlerts(app),
             demo = demo,
         )
         val guide = voice ?: VoiceGuide(app).also { voice = it }
@@ -98,4 +101,10 @@ object ActiveDrive {
         job?.cancel()
         job = null
     }
+}
+
+/** A real drive's alerts ahead: the camera lists of the states that are on, plus the user's own RBT markers. */
+private fun realAlerts(context: Context): () -> List<app.calm.maps.core.driving.Alert> {
+    val driving = DrivingData.get(context)
+    return { driving.cameras.current().alerts + driving.rbtMarkers.markers.value }
 }

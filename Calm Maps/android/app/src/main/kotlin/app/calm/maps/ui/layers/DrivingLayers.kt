@@ -13,7 +13,7 @@ import app.calm.maps.core.driving.RBT_MARKER_LIFETIME
 import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.data.driving.DrivingDataSnapshot
 import app.calm.maps.data.settings.LayerSettings
-import app.calm.maps.ui.home.DeviceLocation
+import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.map.MapController
 import app.calm.maps.ui.map.MapLayer
 import kotlinx.coroutines.delay
@@ -71,10 +71,11 @@ fun ApplyDrivingLayers(map: MapController) {
 @Composable
 fun rememberMarkRbtAction(map: MapController): () -> Unit {
     val context = LocalContext.current
+    val location = LocalAppContainer.current.location
     return remember(map) {
         {
             val driving = DrivingData.get(context)
-            val at = DeviceLocation(context).recent() ?: map.camera.value.target
+            val at = location.lastKnown()?.position ?: map.camera.value.target
             driving.rbtMarkers.add(at)
             val layers = LayerSettings.get(context)
             if (!layers.choices.value.isOn(MapLayer.RBT_MARKERS)) {
