@@ -6,7 +6,8 @@ import app.calm.maps.core.offline.Bbox
 
 /**
  * Camera lists come with a city download: every Australian state its area touches ([AreaStates]) has its camera
- * list turned on, if the phone can read one ([readable]). A download outside Australia brings none.
+ * list turned on, if the phone can read one ([readable]), and the download job fetches those states' lists and camera
+ * usage files itself ([toFetch], `CityDownloadRun`). A download outside Australia brings none.
  *
  * Deleting the last download in a state turns that state off again, but only if a download turned it on (the user
  * never switched it on by hand) and Home isn't in it.
@@ -20,6 +21,12 @@ object DownloadCameras {
 
     /** The states whose camera lists come with a download of [area]. */
     fun statesFor(area: Bbox): Set<AuState> = AreaStates.of(area).filterTo(LinkedHashSet(), ::readable)
+
+    /**
+     * The states whose driving data a download of [area] fetches as part of the download (ADR 0008 amendment
+     * 2026-12-20): those [statesFor] gives that are on in Driving data. A state the user turned off stays unfetched.
+     */
+    fun toFetch(area: Bbox, enabled: Set<AuState>): Set<AuState> = statesFor(area).filterTo(LinkedHashSet()) { it in enabled }
 
     /**
      * @param cities every download on the phone (or on its way), by id.

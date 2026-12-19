@@ -49,6 +49,9 @@ class DrivingData private constructor(context: Context) {
         unmetered = { onUnmeteredNetwork(context) },
         // SA's yearly camera offence reports are about 10 MB zipped; data.sa.gov.au is sent only this User-Agent.
         usageHttp = UrlConnectionFeedHttp(maxBytes = 40L * 1024 * 1024, readTimeoutMs = 120_000, userAgent = "CalmMaps/0.1 (Android)"),
+        // OpenStreetMap's Overpass API (SA's fixed cameras): the same plain User-Agent as Driver mode's circuit search,
+        // and longer than the query's own 90 s limit to wait, since the free service queues requests when busy.
+        overpassHttp = UrlConnectionFeedHttp(maxBytes = 10L * 1024 * 1024, readTimeoutMs = 120_000, userAgent = "CalmMaps/0.1 (Android)"),
     )
 
     val rbtMarkers = RbtMarkerRepository(File(dir, "rbt-markers.json"), Clock.systemDefaultZone())

@@ -12,6 +12,18 @@ sealed interface FeedRequest {
 
     /** A file whose address changes with each issue: fetch [pageUrl], find the link with [findLink], then fetch that. */
     data class LinkedFrom(val pageUrl: String, val findLink: (page: ByteArray) -> String?) : FeedRequest
+
+    /**
+     * An Overpass API query (OpenStreetMap), sent as a GET with the query as `data`, to each of [endpoints] in turn
+     * until one gives an answer the reader takes. Overpass sends no ETag, so it is fetched whole each time (about 100 KB).
+     */
+    data class Overpass(val query: String, val endpoints: List<String>) : FeedRequest {
+        /** One URL per endpoint, in the order to try them. */
+        fun urls(): List<String> {
+            val data = java.net.URLEncoder.encode(query, Charsets.UTF_8)
+            return endpoints.map { "$it?data=$data" }
+        }
+    }
 }
 
 /**
@@ -118,9 +130,16 @@ object CameraFeeds {
             AuState.SA,
             listOf(
                 CameraFeed("sa-mobile", AuState.SA, "Approved mobile camera locations", FeedRequest.Get(SaCameraReader.MOBILE_URL), Licence.CC_BY, SaCameraReader::readMobileSites),
+                // SA Police's own fixed camera list is behind a bot check, and the fines data has no coordinates.
+                CameraFeed(
+                    "sa-fixed", AuState.SA, "Fixed and red-light cameras (OpenStreetMap)",
+                    FeedRequest.Overpass(OsmCameraReader.query("AU-SA"), listOf(OsmCameraReader.OVERPASS_URL, OsmCameraReader.OVERPASS_FALLBACK_URL)),
+                    Licence.ODBL,
+                ) { b, t, l -> OsmCameraReader.read(b, t, l, AlertSource.SA, "sa-fixed") },
             ),
-            credit = "South Australia Police (data.sa.gov.au), CC BY",
-            note = "SA Police's daily list and fixed cameras are behind a bot check the phone can't pass.",
+            credit = "South Australia Police (data.sa.gov.au), CC BY; fixed cameras © OpenStreetMap contributors, ODbL",
+            note = "Fixed cameras come from OpenStreetMap and may miss new or moved cameras. SA Police's daily mobile list is " +
+                "behind a bot check the phone can't pass.",
             usage = CameraUsageFeed(
                 id = "sa-usage",
                 sitesFeed = "sa-mobile",

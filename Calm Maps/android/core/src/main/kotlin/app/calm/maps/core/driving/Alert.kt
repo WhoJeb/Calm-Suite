@@ -84,6 +84,9 @@ data class Licence(val name: String) {
         /** NSW's datasets say "Creative Commons Attribution" without a version. */
         val CC_BY = Licence("CC BY")
         val OPEN_STREET_MAP = Licence("© OpenStreetMap contributors")
+
+        /** OpenStreetMap's own data, read directly (SA's fixed cameras): credited as "© OpenStreetMap contributors". */
+        val ODBL = Licence("ODbL")
         val PERSONAL_USE = Licence("no open licence, personal use")
 
         /** The user's own RBT markers. */
@@ -98,6 +101,9 @@ data class Licence(val name: String) {
  * @property label the published description, e.g. "Hume Highway, between Murrell Street and Queen Street".
  * @property schoolZone the source flags it as a school-zone camera or site.
  * @property limitKmh a limit the source gives for this spot; usually null, and the route's limit is used.
+ * @property travelBearing the direction of travel a camera watches, degrees clockwise from north, when the source says
+ *   so in data rather than words (an OpenStreetMap enforcement relation's `from` towards its `to`); null otherwise, and
+ *   [CameraDirection] reads the label instead.
  * @property hotspot for a mobile camera site in a state that publishes where cameras were used (SA): how often it was
  *   used in the user's hotspot window, and so how it is shaded. Null where there is no usage data (approved-only lists,
  *   and every other kind).
@@ -113,5 +119,6 @@ data class Alert(
     val label: String = "",
     val schoolZone: Boolean = false,
     val limitKmh: Int? = null,
+    val travelBearing: Double? = null,
     val hotspot: HotspotUse? = null,
 )

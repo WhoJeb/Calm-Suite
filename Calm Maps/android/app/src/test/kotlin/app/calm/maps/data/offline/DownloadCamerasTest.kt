@@ -20,6 +20,23 @@ class DownloadCamerasTest {
     }
 
     @Test
+    fun anAdelaideDownloadFetchesSouthAustraliasFixedCamerasToo() {
+        // The seam between downloads and the lists: no special case, SA's OpenStreetMap feed is one of its feeds.
+        assertEquals(setOf(AuState.SA), DownloadCameras.toFetch(adelaide, enabled = setOf(AuState.SA, AuState.VIC)))
+        val feeds = app.calm.maps.core.driving.drivingDataForDownload(
+            DownloadCameras.toFetch(adelaide, setOf(AuState.SA)), lastChecked = { null }, now = java.time.Instant.EPOCH,
+        ).feeds.map { it.id }
+        assertEquals(listOf("sa-mobile", "sa-fixed"), feeds)
+    }
+
+    @Test
+    fun aDownloadDoesntFetchAStateTheUserTurnedOff() {
+        assertEquals(setOf(AuState.VIC), DownloadCameras.toFetch(albury, enabled = setOf(AuState.VIC)))
+        assertEquals(emptySet<AuState>(), DownloadCameras.toFetch(hobart, enabled = AuState.entries.toSet()))
+        assertEquals(emptySet<AuState>(), DownloadCameras.toFetch(dallas, enabled = AuState.entries.toSet()))
+    }
+
+    @Test
     fun aDownloadAcrossTheMurrayTurnsOnBothStates() {
         val change = DownloadCameras.change(mapOf("albury" to albury), emptyMap(), emptySet(), AuState.VIC)
         assertEquals(setOf(AuState.NSW, AuState.VIC), change.enable)

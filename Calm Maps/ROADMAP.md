@@ -76,6 +76,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - Duplicate icons are tidied into one set.
 - **Live camera lists:**
   - VIC, NSW, SA, WA (personal use) and ACT. QLD's server refused downloads on 2026-12-19. TAS and NT block automated downloads.
+  - SA's fixed and red-light cameras come from OpenStreetMap (165 on 2026-12-20, 134 of them in Adelaide), since SA Police's own list is behind a bot check. See ADR 0008's amendment of 2026-12-20.
   - Checked once a day, keeping the last good copy.
   - Drawn on the map layers; tap a camera for details.
 - **Breath-test markers:** one tap to drop "RBT here"; fades over 4 hours and never leaves the phone.
@@ -114,7 +115,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Offline maps:**
   - Suggested places from where you are and the places you use, replacing the fixed city list.
   - The search box has its own card.
-  - Each download turns on its states' camera lists.
+  - Each download turns on its states' camera lists, and from 2026-12-20 fetches them as part of the download: every list, SA's fixed cameras and SA's camera use, on the download's own network rule.
 - **Mobile camera alerts switch** in Driving data.
 - **Compass button** on Home when the map is turned. The map library's own compass, hidden under the status bar, is gone.
 - **Offline routing confirmed on the Pixel:** Melbourne's route files built on the phone, and trips are answered from them.
@@ -128,6 +129,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - It can't read circuits from a downloaded city.
   - The call timing (4 s ahead) and corner grades need trying on a track.
   - On the road, the 10 m smoothing and the junction angles are untried in a car. So is how the turn prompts and pace calls share the voice.
+- **SA fixed cameras** are only as current as OpenStreetMap. The free Overpass service is sometimes busy, and then the last copy stays.
 - **Road hazards:** waiting on a free API key, which only the user can register for. Left out for now.
 - **Fuel prices:** VIC Servo Saver and NSW FuelCheck both need keys.
 - **Hook turns:** there's no official list, and only 6 of about 49 are known.

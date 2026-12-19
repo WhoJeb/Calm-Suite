@@ -209,4 +209,107 @@ class CameraListRepositoryTest {
         repo.load()
         assertNull(status(repo, AuState.QLD).lastUpdated)
     }
+
+    // A list from OpenStreetMap's Overpass API (SA's fixed cameras): its own User-Agent, and a fallback endpoint.
+
+    private val overpassCalls = mutableListOf<FeedCall>()
+    private val overpassAnswers = mutableMapOf<String, () -> FeedResponse>()
+    private val overpassHttp = FeedHttp { call ->
+        overpassCalls += call
+        overpassAnswers.entries.firstOrNull { call.url.startsWith(it.key) }?.value?.invoke() ?: FeedResponse(404, ByteArray(0), null, null)
+    }
+    private val overpass = FeedRequest.Overpass("[out:json];node(1);out;", listOf("https://one.test/api/interpreter", "https://two.test/api/interpreter"))
+
+    private fun saSource(state: AuState) = if (state != AuState.SA) source(state) else StateCameraSource(
+        state,
+        listOf(
+            CameraFeed("SA-list", state, "List", FeedRequest.Get("https://example.test/SA.csv"), Licence.CC_BY) { b, t, l -> read(b, t, l, state) },
+            CameraFeed("SA-osm", state, "OSM", overpass, Licence.ODBL) { b, t, l -> read(b, t, l, state).map { it.copy(id = "osm-" + it.id) } },
+        ),
+        credit = "Test",
+    )
+
+    private fun saRepository() = CameraListRepository(
+        CameraListStore(folder.root), http, InMemoryDrivingSettings(setOf(AuState.SA)), clock, CoroutineScope(Dispatchers.Unconfined),
+        ::saSource, overpassHttp = overpassHttp,
+    )
+
+    @Test
+    fun anOverpassListGoesThroughItsOwnClientAndTriesTheFallbackWhenTheFirstIsBusy() = runTest {
+        serve(AuState.SA, "Adam St,Hindmarsh\n")
+        overpassAnswers["https://one.test/"] = { FeedResponse(504, ByteArray(0), null, null) }
+        overpassAnswers["https://two.test/"] = { FeedResponse(200, "-34.9,138.6\n-34.8,138.5\n".toByteArray(), null, null) }
+        val repo = saRepository()
+        repo.refresh(AuState.SA)
+        assertEquals(listOf("https://example.test/SA.csv"), calls.map { it.url })
+        assertEquals(overpass.urls(), overpassCalls.map { it.url })
+        assertEquals(3, repo.current().alerts.size)
+        assertFalse(status(repo, AuState.SA).stale)
+    }
+
+    @Test
+    fun anOverpassErrorPageAnsweredWith200IsAFormatChangeAndTheFallbackIsTried() = runTest {
+        serve(AuState.SA, "Adam St,Hindmarsh\n")
+        overpassAnswers["https://one.test/"] = { FeedResponse(200, "<html><p>runtime error</p></html>".toByteArray(), null, null) }
+        overpassAnswers["https://two.test/"] = { FeedResponse(200, "-34.9,138.6\n".toByteArray(), null, null) }
+        val repo = saRepository()
+        repo.refresh(AuState.SA)
+        assertEquals(2, repo.current().alerts.size)
+        assertFalse(status(repo, AuState.SA).stale)
+    }
+
+    @Test
+    fun whenNoOverpassEndpointAnswersTheLastGoodCopyStays() = runTest {
+        serve(AuState.SA, "Adam St,Hindmarsh\n")
+        overpassAnswers["https://one.test/"] = { FeedResponse(200, "-34.9,138.6\n".toByteArray(), null, null) }
+        val repo = saRepository()
+        repo.refresh(AuState.SA)
+        assertEquals(2, repo.current().alerts.size)
+        overpassAnswers["https://one.test/"] = { throw IOException("offline") }
+        overpassAnswers["https://two.test/"] = { FeedResponse(429, ByteArray(0), null, null) }
+        now += Duration.ofDays(7)
+        repo.refresh(AuState.SA)
+        val sa = status(repo, AuState.SA)
+        assertTrue(sa.stale)
+        assertEquals("Couldn't download (HTTP 429)", sa.error)
+        assertEquals(2, repo.current().alerts.size)
+    }
+
+    // A city download fetches its states' lists as part of the download (ADR 0008 amendment 2026-12-20).
+
+    @Test
+    fun aCityDownloadFetchesEveryListOfItsStatesWhateverTheSchedule() = runTest {
+        serve(AuState.VIC, "-37.8,145.0\n")
+        serve(AuState.NSW, "-36.1,146.9\n")
+        val repo = repository()
+        repo.refreshDue()
+        assertEquals(1, calls.size)
+        // Two days on, Victoria's monthly list isn't due, but a download in Albury–Wodonga fetches it and New South Wales'.
+        now += Duration.ofDays(2)
+        repo.refreshForDownload(setOf(AuState.VIC, AuState.NSW))
+        assertEquals(listOf("https://example.test/VIC.csv", "https://example.test/NSW.csv", "https://example.test/VIC.csv"), calls.map { it.url })
+        assertEquals(now, status(repo, AuState.NSW).lastUpdated)
+    }
+
+    @Test
+    fun aReDownloadWithinTheDayFetchesNothingAgain() = runTest {
+        serve(AuState.VIC, "-37.8,145.0\n")
+        val repo = repository()
+        repo.refreshForDownload(setOf(AuState.VIC))
+        now += Duration.ofHours(5)
+        repo.refreshForDownload(setOf(AuState.VIC))
+        assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun aFailureDuringADownloadIsRecordedNotThrown() = runTest {
+        serve(AuState.VIC, "-37.8,145.0\n")
+        val repo = repository()
+        repo.refreshForDownload(setOf(AuState.VIC))
+        answers["https://example.test/VIC.csv"] = { throw IOException("offline") }
+        now += Duration.ofDays(2)
+        repo.refreshForDownload(setOf(AuState.VIC))
+        assertTrue(status(repo, AuState.VIC).stale)
+        assertEquals(1, repo.current().alerts.size)
+    }
 }

@@ -235,4 +235,21 @@ class CameraUsageRepositoryTest {
         assertEquals(LocalDate.parse("2026-11-30"), usage.latestDay)
         assertEquals(listOf("SA-0", "SA-1"), repo.current().alerts.map { it.id })
     }
+
+    @Test
+    fun aCityDownloadBringsTheCameraUseFilesOnAnyNetworkTheDownloadIsAllowed() = runTest {
+        // Mobile data: the daily job leaves usage for Wi-Fi, but a download runs under its own network rule.
+        wifi = false
+        val repo = repository()
+        repo.refreshDue()
+        assertEquals(emptyList<String>(), usageCalls())
+        repo.refreshForDownload(setOf(AuState.SA))
+        assertEquals(listOf(listingUrl, fileUrl(2026), fileUrl(2025)), usageCalls())
+        assertEquals(LocalDate.parse("2026-11-30"), sa(repo).usage!!.latestDay)
+        // Downloading again the same day fetches nothing more.
+        val before = calls.size
+        now += Duration.ofHours(2)
+        repo.refreshForDownload(setOf(AuState.SA))
+        assertEquals(before, calls.size)
+    }
 }
