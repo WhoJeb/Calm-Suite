@@ -24,7 +24,7 @@ Install on the phone's main user only: always `adb install --user 0`, never for 
 ```
 core/                         pure Kotlin/JVM (no Android): all testable logic goes here, test-first
 └── src/main/kotlin/app/calm/maps/core/
-    └── MapStyles.kt              map style URLs (OpenFreeMap "Liberty" as a placeholder)
+    └── place/, search/, links/…  places, search rules, link parsing, guidance, driving data
 app/                          the Compose app, depends on :core
 └── src/main/java/app/calm/maps/
     ├── MainActivity.kt           edge to edge, CalmTheme { HomeScreen() }
@@ -41,9 +41,12 @@ Guidance, search, addresses and driving data belong in `:core` with JUnit tests
 
 ## Notes
 
-- Map style: OpenFreeMap's free vector style `https://tiles.openfreemap.org/styles/liberty` until
-  Calm Maps has its own Meridian style. It's light in both themes for now. MapLibre's logo and
-  attribution button are off; the home screen draws the attribution text above the search bar.
+- Map style: the app's own Meridian style (`ui/map/MeridianStyle.kt`, built by `tools/map-style`).
+  MapLibre's logo and attribution button are off; the home screen draws the attribution text above
+  the search bar.
+- Saved places, lists, Home and Work, recents and taught aliases live in one Room database
+  (`data/places/`); Room's schema history is in `app/schemas/`. Online search is Photon
+  (`data/search/PhotonCandidateSource.kt`), asked only after typing pauses.
 - The map opens on Newtown, Sydney, until location is added.
 - MapLibre: `org.maplibre.gl:android-sdk` 13.8.0 (OpenGL ES). The debug APK carries native
   libraries for every ABI, so it's large (~80 MB).

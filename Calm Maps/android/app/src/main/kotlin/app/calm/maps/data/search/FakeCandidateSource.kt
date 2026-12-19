@@ -11,11 +11,10 @@ import app.calm.maps.core.search.ParsedQuery
 import app.calm.maps.core.search.Search
 import app.calm.maps.core.search.SearchLayer
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.cos
 
 /**
- * A small in-memory stand-in for the search layers until the real index exists. It hands every seed to
+ * A small in-memory stand-in for the search layers, for previews and tests (the app uses Room and Photon). It hands every seed to
  * `:core` (which gates and ranks them) and adds closest-house rows the way the on-phone index will
  * (ADR 0006 decision 7), so typed numbers that aren't listed still behave.
  *
@@ -27,8 +26,6 @@ class FakeCandidateSource(
     private val seeds: List<Place> = SEEDS,
     private val search: Search = Search(),
 ) : CandidateSource {
-    private val demoQueryShown = AtomicBoolean(false)
-
     override suspend fun find(query: ParsedQuery, searchPoint: LatLng): List<Candidate> {
         val all = seeds.map { Candidate(it, SearchLayer.ON_PHONE_INDEX) }
         if (query.houseNumber == null) return all
@@ -44,17 +41,9 @@ class FakeCandidateSource(
     override suspend fun near(point: LatLng, radiusMetres: Double): List<Place> =
         seeds.filter { !it.address.isEmpty && Geo.distanceMetres(point, it.point) <= radiusMetres }
 
-    /**
-     * The mockup's query, once per process, so the first visit to Search looks like mockup 02. Goes away with the
-     * fake; a real source has no demo text.
-     */
-    fun takeDemoQuery(): String? = if (demoQueryShown.compareAndSet(false, true)) DEMO_QUERY else null
-
     companion object {
+        /** Mockup 02's query, for previews. */
         const val DEMO_QUERY = "12 smith st"
-
-        /** The one fake the app uses (so the demo query shows once, not once per screen). */
-        val shared: FakeCandidateSource by lazy { FakeCandidateSource() }
 
         /** Where the mockups' "you" stands (King St, Newtown), the same spot the map opens on. */
         val NEWTOWN = LatLng(-33.8978, 151.1794)

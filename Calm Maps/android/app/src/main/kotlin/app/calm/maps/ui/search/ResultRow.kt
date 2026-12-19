@@ -29,9 +29,11 @@ import app.calm.maps.core.place.Categories
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.search.Emphasis
 import app.calm.maps.core.search.Segment
+import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.ui.components.Tile
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.ListColours
+import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.M
 import app.calm.maps.ui.theme.MeridianColors
 
@@ -57,7 +59,7 @@ internal fun ResultRow(row: SearchRow, onOpen: () -> Unit, onFill: () -> Unit, m
     val c = M.colors
     val look = tileLook(row.place, row.result.nearestListed != null, c)
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 11.dp),
+        modifier.fillMaxWidth().clickable(enabled = !row.hint, onClick = onOpen).padding(horizontal = 20.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -68,8 +70,8 @@ internal fun ResultRow(row: SearchRow, onOpen: () -> Unit, onFill: () -> Unit, m
             if (row.lines.line3.isNotEmpty()) SegmentLine(row.lines.line3, resultLineStyle(), Modifier.padding(top = 2.dp))
         }
         // 18dp like the mockup; Compose widens the touch target to the minimum on its own.
-        Icon(
-            ScreenIcons.FillQuery, contentDescription = "Copy into search", tint = c.ink2,
+        if (!row.hint) Icon(
+            CalmIcons.FillQuery, contentDescription = "Copy into search", tint = c.ink2,
             modifier = Modifier.size(18.dp).clickable(interactionSource = null, indication = ripple(bounded = false, radius = 20.dp), onClick = onFill),
         )
     }
@@ -113,14 +115,18 @@ internal data class TileLook(val icon: ImageVector, val fill: Color, val tint: C
  * groups' colours are picked from the same swatches.
  */
 internal fun tileLook(place: Place, closestHouse: Boolean, c: MeridianColors): TileLook {
-    val plain = TileLook(ScreenIcons.Pin, c.surface2, c.ink)
-    if (closestHouse || !place.isNamedPlace) return if (place.label == "Home") plain.copy(icon = ScreenIcons.Home) else plain
+    val plain = TileLook(CalmIcons.Pin, c.surface2, c.ink)
+    if (closestHouse || !place.isNamedPlace) return when (place.label) {
+        SavedPlacesRepository.HOME_LABEL -> plain.copy(icon = CalmIcons.Home)
+        SavedPlacesRepository.WORK_LABEL -> plain.copy(icon = CalmIcons.Brief)
+        else -> plain
+    }
     val (icon, colour) = when (place.category?.let { Categories[it]?.group }) {
-        "eat_drink" -> ScreenIcons.Cup to ListColours.Terracotta
-        "transport" -> ScreenIcons.Fuel to ListColours.Blue
-        "shop" -> ScreenIcons.Basket to ListColours.Violet
-        "health" -> ScreenIcons.Plus to ListColours.Rose
-        "leisure", "stay" -> ScreenIcons.Star to ListColours.Green
+        "eat_drink" -> CalmIcons.Cup to ListColours.Terracotta
+        "transport" -> CalmIcons.Fuel to ListColours.Blue
+        "shop" -> CalmIcons.Basket to ListColours.Violet
+        "health" -> CalmIcons.Plus to ListColours.Rose
+        "leisure", "stay" -> CalmIcons.Star to ListColours.Green
         else -> return plain
     }
     return TileLook(icon, colour.copy(alpha = 0.18f), colour)

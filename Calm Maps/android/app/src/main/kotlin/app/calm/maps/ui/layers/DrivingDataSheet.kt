@@ -1,5 +1,6 @@
 package app.calm.maps.ui.layers
 
+import app.calm.maps.ui.theme.CalmIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,7 +102,7 @@ fun DrivingDataContent(
                     Modifier.size(36.dp).background(c.surface2, CircleShape).clip(CircleShape).clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(MoreIcons.Chevron, "Back to layers", tint = c.ink, modifier = Modifier.size(18.dp).rotate(180f))
+                    Icon(CalmIcons.Chevron, "Back to layers", tint = c.ink, modifier = Modifier.size(18.dp).rotate(180f))
                 }
                 Column {
                     Text("LAYERS", style = M.type.eyebrow)

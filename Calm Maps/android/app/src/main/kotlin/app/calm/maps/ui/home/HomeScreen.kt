@@ -47,6 +47,7 @@ import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.data.places.nearbyLocality
 import app.calm.maps.data.places.withPlaces
 import app.calm.maps.data.settings.LayerSettings
+import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.BottomScrim
@@ -61,6 +62,7 @@ import app.calm.maps.ui.layers.DrivingAlertCardHost
 import app.calm.maps.ui.layers.rememberMarkRbtAction
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
+import app.calm.maps.ui.savedlists.SavedPinTaps
 import app.calm.maps.ui.savedlists.color
 import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.ListColours
@@ -78,13 +80,15 @@ data class Shortcut(val place: Place?, val minutes: Int? = null)
  * suburb chip top-left and the profile button top-right; layers and locate on the right; Home / Work / Coffee /
  * Fuel chips (then the saved lists) above the search bar at the bottom, where the thumb is.
  *
- * Home is the first screen, so it also puts the stored layer choices and saved lists' pins on the map.
+ * Home is the first screen, so it also puts the stored layer choices and saved lists' pins on the map; tapping a
+ * saved pin opens its place card. Until Home and Work are set, their chips say "Set Home" and "Set Work" and open
+ * search, where a place's Save sets them.
  */
 @Composable
 fun HomeScreen(navigator: Navigator) {
     val map = LocalMapController.current
     val context = LocalContext.current
-    val repository = remember { SavedPlacesRepository.get() }
+    val repository = LocalAppContainer.current.savedPlaces
     val settings = remember { LayerSettings.get(context) }
     LaunchedEffect(Unit) { map.setInsets(MapInsets.NONE) }
     ApplyLayerChoices(map, settings, repository)
@@ -96,6 +100,7 @@ fun HomeScreen(navigator: Navigator) {
     val camera by map.camera.collectAsState()
     val suburb = remember(places, camera.target) { nearbyLocality(places, camera.target) }
     val locate = rememberLocateAction(map, M.colors.teal)
+    SavedPinTaps { navigator.open(Screen.PlaceCard(it)) }
 
     HomeContent(
         suburb = suburb,
@@ -149,10 +154,10 @@ fun HomeContent(
         if (suburb != null) {
             PillChip(
                 suburb, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = top),
-                icon = MoreIcons.Sun, iconTint = if (c.dark) c.teal else SUN_DAY, sub = temperature?.let { "· $it" },
+                icon = CalmIcons.Sun, iconTint = if (c.dark) c.teal else SUN_DAY, sub = temperature?.let { "· $it" },
             )
         }
-        RoundButton(MoreIcons.User, "Profile and settings", onProfile, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = top))
+        RoundButton(CalmIcons.User, "Profile and settings", onProfile, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = top))
 
         // Right: layers, then locate (190dp up in the mockup: 152dp above the search bar's foot). Not in the mockup:
         // "RBT here" above them, one tap to mark a breath test at your location or the map's centre (ADR 0008 point 6).
@@ -176,7 +181,7 @@ fun HomeContent(
 
         // One-tap chips, 14dp above the search bar; they run off the right edge and scroll.
         QuickChips(
-            home, work, lists, onPlace, onQuery, onSavedLists,
+            home, work, lists, onPlace, onQuery, onSavedLists, onSearch,
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = bottom + 72.dp - CHIP_SHADOW_ROOM),
         )
         SearchBar(
@@ -196,6 +201,7 @@ private fun QuickChips(
     onPlace: (Place) -> Unit,
     onQuery: (String) -> Unit,
     onSavedLists: () -> Unit,
+    onSetShortcut: () -> Unit,
     modifier: Modifier,
 ) {
     val c = M.colors
@@ -205,15 +211,17 @@ private fun QuickChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PillChip(
-            "Home", icon = MoreIcons.Home, iconTint = c.accentIcon, sub = home.minutes?.let { "$it min" },
-            onClick = { home.place?.let(onPlace) ?: onQuery("Home") },
+            if (home.place != null) "Home" else "Set Home", icon = CalmIcons.Home, iconTint = c.accentIcon,
+            sub = home.minutes?.takeIf { home.place != null }?.let { "$it min" },
+            onClick = { home.place?.let(onPlace) ?: onSetShortcut() },
         )
         PillChip(
-            "Work", icon = MoreIcons.Brief, iconTint = ListColours.Green, sub = work.minutes?.let { "$it min" },
-            onClick = { work.place?.let(onPlace) ?: onQuery("Work") },
+            if (work.place != null) "Work" else "Set Work", icon = CalmIcons.Brief, iconTint = ListColours.Green,
+            sub = work.minutes?.takeIf { work.place != null }?.let { "$it min" },
+            onClick = { work.place?.let(onPlace) ?: onSetShortcut() },
         )
-        PillChip("Coffee", icon = MoreIcons.Cup, iconTint = c.ink2, onClick = { onQuery("Coffee") })
-        PillChip("Fuel", icon = MoreIcons.Fuel, iconTint = c.ink2, onClick = { onQuery("Fuel") })
+        PillChip("Coffee", icon = CalmIcons.Cup, iconTint = c.ink2, onClick = { onQuery("Coffee") })
+        PillChip("Fuel", icon = CalmIcons.Fuel, iconTint = c.ink2, onClick = { onQuery("Fuel") })
         for ((list, _) in lists) {
             ListPillChip(list.name, list.colour.color, onClick = onSavedLists)
         }

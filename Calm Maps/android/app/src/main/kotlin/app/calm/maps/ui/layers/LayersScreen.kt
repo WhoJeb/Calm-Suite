@@ -1,5 +1,6 @@
 package app.calm.maps.ui.layers
 
+import app.calm.maps.ui.theme.CalmIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -237,11 +238,11 @@ fun LayersSheetContent(
                 "My RBT markers", "Spots you've marked yourself", choices, onLayer)
             // Not in mockup 07: which states' camera lists are downloaded, and how fresh they are.
             LayerRow(
-                icon = MoreIcons.Note, tileFill = c.surface2, tileTint = c.ink2,
+                icon = CalmIcons.Note, tileFill = c.surface2, tileTint = c.ink2,
                 title = "Driving data", subtitle = drivingDataSummary(driving, ZoneId.systemDefault()),
                 modifier = Modifier.clickable(onClick = onDrivingData),
             ) {
-                Icon(MoreIcons.Chevron, "Open driving data", tint = c.ink2, modifier = Modifier.size(20.dp))
+                Icon(CalmIcons.Chevron, "Open driving data", tint = c.ink2, modifier = Modifier.size(20.dp))
             }
 
             // Not in mockup 07: the spec's "More weather (later)" row, under the drawn rows so they stay where drawn.

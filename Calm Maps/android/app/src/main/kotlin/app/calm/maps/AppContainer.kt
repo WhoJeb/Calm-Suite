@@ -8,6 +8,13 @@ import app.calm.maps.data.routing.RouteProvider
 import app.calm.maps.data.routing.SpeedLimitProvider
 import app.calm.maps.data.routing.ValhallaOnlineRouteProvider
 import app.calm.maps.data.routing.ValhallaSpeedLimits
+import app.calm.maps.data.places.CalmMapsDatabase
+import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.places.savedPlaces
+import app.calm.maps.data.search.CandidateSource
+import app.calm.maps.data.search.CandidateSources
+import app.calm.maps.data.search.OwnPlacesSource
+import app.calm.maps.data.search.PhotonCandidateSource
 import app.calm.maps.core.guidance.HookTurnList
 import java.time.Clock
 
@@ -23,7 +30,7 @@ class AppContainer(context: Context) {
     /** The one clock: every `:core` rule takes `now` from here, so tests and previews can fix it. */
     val clock: Clock = Clock.systemDefaultZone()
 
-    /** Search ranking and query parsing (pure `:core`); the layers that feed it candidates come later. */
+    /** Search ranking and query parsing (pure `:core`) with the built-in aliases; screens add the user's own. */
     val search: Search = Search()
 
     /** Signed hook-turn intersections; the seeds are unverified (see [HookTurnList.MELBOURNE_CBD_SEEDS]). */
@@ -38,7 +45,18 @@ class AppContainer(context: Context) {
     /** Speed limits along a route, one `/trace_attributes` call per route (ADR 0008 point 5). */
     val speedLimits: SpeedLimitProvider = ValhallaSpeedLimits()
 
-    // TODO(storage): PlaceRepository, SavedListRepository, TripRepository, SettingsRepository (Room, ADR 0004 decision 7).
-    // TODO(search): OnPhoneIndex (city downloads' search.sqlite, gnaf.sqlite) and OnlineSearch (Photon, Stadia), ADR 0006.
+    /** The app's one Room database (ADR 0004 decision 7); it opens on first use, off the main thread. */
+    val database: CalmMapsDatabase = CalmMapsDatabase.open(appContext)
+
+    /** Saved places and lists, Home and Work, recents and taught aliases. Also what `SavedPlacesRepository.get()` gives. */
+    val savedPlaces: SavedPlacesRepository = database.savedPlaces(clock).also(SavedPlacesRepository::install)
+
+    /** The search layers on the phone: own places now; the on-phone index (search.sqlite, gnaf.sqlite) joins here. */
+    val localSearch: CandidateSource = CandidateSources.of(OwnPlacesSource(savedPlaces::allStored))
+
+    /** The online search layer (Photon; Stadia's free plan as the fallback later), ADR 0006 decision 2.3. */
+    val onlineSearch: CandidateSource = PhotonCandidateSource()
+
+    // TODO(storage): TripRepository, SettingsRepository (Room, ADR 0004 decision 7).
     // TODO(driving): CameraListRepository (state readers + refresh schedule, ADR 0008) and RbtMarkerRepository.
 }

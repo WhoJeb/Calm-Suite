@@ -3,12 +3,17 @@ package app.calm.maps.ui.savedlists
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,19 +60,20 @@ import app.calm.maps.core.place.Categories
 import app.calm.maps.core.place.Place
 import app.calm.maps.data.places.ListWithPlaces
 import app.calm.maps.data.places.MockupSeed
-import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.data.places.withPlaces
 import app.calm.maps.data.settings.LayerSettings
+import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.CalmBottomSheet
 import app.calm.maps.ui.components.SheetHeight
 import app.calm.maps.ui.components.TopScrim
 import app.calm.maps.ui.components.rememberSheetState
-import app.calm.maps.ui.home.MoreIcons
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
 import app.calm.maps.ui.theme.Inter
+import app.calm.maps.ui.theme.ListColours
+import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.M
 import app.calm.maps.ui.theme.MeridianColors
 import app.calm.maps.ui.theme.MeridianDay
@@ -77,16 +84,20 @@ import kotlinx.coroutines.launch
 /** Mockup 08's sheet starts 232dp down the 892dp phone, leaving a strip of map for the open list's pins. */
 private const val HALF_FRACTION = (892f - 232f) / 892f
 
+/** What a long-press on a saved place offers. */
+enum class PlaceAction(val label: String) { RENAME("Rename"), MOVE("Move to another list"), DELETE("Delete") }
+
 /**
  * Mockup screen 08 ("08 · Saved lists"): every list with its colour, icon and count. Tapping a list opens it in
  * place to show its places (address line and the user's note) and narrows the map strip above to just its pins;
- * the ⋮ menu shows or hides a list on the map without deleting it. Tapping a place opens its place card.
+ * the ⋮ menu shows or hides a list on the map without deleting it. Tapping a place (or its pin) opens its place
+ * card; a long-press renames it, moves it to other lists or deletes it. "New list" makes a list (name, colour, icon).
  */
 @Composable
 fun SavedListsScreen(navigator: Navigator) {
     val map = LocalMapController.current
     val context = LocalContext.current
-    val repository = remember { SavedPlacesRepository.get() }
+    val repository = LocalAppContainer.current.savedPlaces
     val settings = remember { LayerSettings.get(context) }
     val scope = rememberCoroutineScope()
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
@@ -96,7 +107,13 @@ fun SavedListsScreen(navigator: Navigator) {
     val lists by repository.lists.collectAsState(initial = emptyList())
     val places by repository.places.collectAsState(initial = emptyList())
     val choices by settings.choices.collectAsState()
+    val home by repository.home.collectAsState(initial = null)
+    val work by repository.work.collectAsState(initial = null)
     val all = remember(lists, places) { withPlaces(lists, places) }
+    var newList by remember { mutableStateOf<NewListDraft?>(null) }
+    var editing by remember { mutableStateOf<Pair<Place, PlaceAction>?>(null) }
+    var picker by remember { mutableStateOf<ListPickerState?>(null) }
+    SavedPinTaps { navigator.open(Screen.PlaceCard(it)) }
 
     // The map strip: only the open list's pins, framed; otherwise the lists as the layers sheet has them.
     LaunchedEffect(openId, all, choices.savedPins) { map.showSavedLists(all, choices.savedPins, only = openId) }
@@ -126,8 +143,67 @@ fun SavedListsScreen(navigator: Navigator) {
                 onList = { id -> openId = if (openId == id) null else id },
                 onPlace = { navigator.open(Screen.PlaceCard(it)) },
                 onShownOnMap = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
-                onNewList = { /* TODO(new list): naming, colour and icon picker; not drawn in the mockups yet. */ },
+                onNewList = { newList = NewListDraft.next(lists) },
+                onPlaceAction = { place, action ->
+                    when (action) {
+                        PlaceAction.DELETE -> place.id?.let { id -> scope.launch { repository.delete(id) } }
+                        PlaceAction.RENAME, PlaceAction.MOVE -> {
+                            editing = place to action
+                            picker = ListPickerState.of(place, home?.id == place.id, work?.id == place.id)
+                        }
+                    }
+                },
             )
+        }
+        newList?.let { draft ->
+            NewListSheet(
+                draft = draft,
+                onDraft = { newList = it },
+                onCreate = {
+                    scope.launch {
+                        val list = repository.addList(draft.name, draft.colour, draft.icon)
+                        newList = null
+                        openId = list.id
+                    }
+                },
+                onDismiss = { newList = null },
+            )
+        }
+        val edit = editing
+        val pick = picker
+        if (edit != null && pick != null) {
+            val (place, action) = edit
+            SaveToListSheet(
+                place = place,
+                title = place.label ?: place.name ?: place.address.street ?: "Pin",
+                state = pick,
+                onState = { picker = it },
+                onSaved = { editing = null; picker = null },
+                onDismiss = { editing = null; picker = null },
+                focusLabel = action == PlaceAction.RENAME,
+            )
+        }
+    }
+}
+
+/** Saved lists' "New list": the [NewListForm] on its own sheet over the lists. */
+@Composable
+private fun NewListSheet(draft: NewListDraft, onDraft: (NewListDraft) -> Unit, onCreate: () -> Unit, onDismiss: () -> Unit) {
+    val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        )
+        CalmBottomSheet(sheet) {
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp)) {
+                    Text("SAVED", style = M.type.eyebrow)
+                    Text("New list", style = M.type.title, modifier = Modifier.padding(top = 4.dp))
+                }
+                NewListForm(draft, onDraft, onCreate, onDismiss)
+            }
         }
     }
 }
@@ -142,6 +218,7 @@ fun SavedListsContent(
     onPlace: (Place) -> Unit,
     onShownOnMap: (String, Boolean) -> Unit,
     onNewList: () -> Unit,
+    onPlaceAction: (Place, PlaceAction) -> Unit = { _, _ -> },
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
@@ -158,10 +235,17 @@ fun SavedListsContent(
             }
             NewListChip(onNewList)
         }
+        if (lists.isEmpty()) {
+            Text(
+                "No lists yet. Make one here, or tap Save on any place.",
+                style = smallLine.copy(fontSize = 14.sp, lineHeight = 19.sp, color = M.colors.ink2),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+        }
         var afterOpen = false
         for (item in lists) {
             if (item.list.id == openId) {
-                OpenList(item, onToggle = { onList(item.list.id) }, onPlace = onPlace, onShownOnMap = onShownOnMap)
+                OpenList(item, onToggle = { onList(item.list.id) }, onPlace = onPlace, onShownOnMap = onShownOnMap, onPlaceAction = onPlaceAction)
                 afterOpen = true
             } else {
                 ListRow(item, Modifier.padding(top = if (afterOpen) 4.dp else 0.dp)) { onList(item.list.id) }
@@ -182,7 +266,7 @@ private fun NewListChip(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(MoreIcons.Plus, null, tint = c.accentIcon, modifier = Modifier.size(18.dp))
+        Icon(CalmIcons.Plus, null, tint = c.accentIcon, modifier = Modifier.size(18.dp))
         Text("New list", style = M.type.chip.copy(fontSize = 13.sp, color = c.accentIcon), maxLines = 1)
     }
 }
@@ -198,7 +282,7 @@ private fun ListRow(item: ListWithPlaces, modifier: Modifier = Modifier, onClick
     ) {
         ListTile(item)
         ListText(item, open = false, Modifier.weight(1f))
-        Icon(MoreIcons.Chevron, "Open", tint = c.ink2, modifier = Modifier.size(18.dp))
+        Icon(CalmIcons.Chevron, "Open", tint = c.ink2, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -209,6 +293,7 @@ private fun OpenList(
     onToggle: () -> Unit,
     onPlace: (Place) -> Unit,
     onShownOnMap: (String, Boolean) -> Unit,
+    onPlaceAction: (Place, PlaceAction) -> Unit,
 ) {
     val c = M.colors
     var menu by remember { mutableStateOf(false) }
@@ -223,7 +308,7 @@ private fun OpenList(
             ListText(item, open = true, Modifier.weight(1f))
             Box {
                 Icon(
-                    MoreIcons.Dots, "List options", tint = c.ink2,
+                    CalmIcons.Dots, "List options", tint = c.ink2,
                     modifier = Modifier.size(18.dp).clip(CircleShape).clickable { menu = true },
                 )
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
@@ -234,10 +319,16 @@ private fun OpenList(
                     )
                 }
             }
-            Icon(MoreIcons.ChevronDown, "Close list", tint = c.ink, modifier = Modifier.size(18.dp))
+            Icon(CalmIcons.ChevronDown, "Close list", tint = c.ink, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.padding(top = 2.dp, bottom = 8.dp)) {
-            for (place in item.places) PlaceRow(place, item.list.colour.color) { onPlace(place) }
+            for (place in item.places) PlaceRow(place, item.list.colour.color, onClick = { onPlace(place) }, onAction = { onPlaceAction(place, it) })
+            if (item.places.isEmpty()) {
+                Text(
+                    "Nothing here yet. Tap Save on a place to add it.",
+                    style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(horizontal = 24.dp, vertical = 9.dp),
+                )
+            }
         }
     }
 }
@@ -279,33 +370,47 @@ internal fun placeLine(place: Place): String {
     return listOfNotNull(category, address.ifBlank { null }).joinToString(" · ")
 }
 
-/** `.pinrow`: a dot in the list's colour on a faint line, the place's name, its line, and the user's note. */
+/**
+ * `.pinrow`: a dot in the list's colour on a faint line, the place's name, its line, and the user's note. A
+ * long-press offers [PlaceAction]s.
+ */
 @Composable
-private fun PlaceRow(place: Place, colour: Color, onClick: () -> Unit) {
+private fun PlaceRow(place: Place, colour: Color, onClick: () -> Unit, onAction: (PlaceAction) -> Unit) {
     val c = M.colors
-    Row(
-        Modifier.fillMaxWidth()
-            .drawBehind {
-                // `.pinrow::before`: a 2dp line 41dp in, in the list's colour at 25%.
-                drawRect(colour.copy(alpha = 0.25f), topLeft = Offset(41.dp.toPx(), 0f), size = Size(2.dp.toPx(), size.height))
-            }
-            .clickable(onClick = onClick)
-            .padding(start = 24.dp, end = 20.dp, top = 9.dp, bottom = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // `.pd`: 16dp with a 3dp ring in the panel's colour.
-        Box(Modifier.padding(top = 2.dp).size(16.dp).background(c.surface2, CircleShape).padding(3.dp).background(colour, CircleShape))
-        Column(Modifier.weight(1f)) {
-            Text(place.label ?: place.name ?: place.address.street ?: "Pin", style = pinTitle.copy(color = c.ink), maxLines = 1)
-            Text(placeLine(place), style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(top = 1.dp), maxLines = 1)
-            place.note?.let { note ->
-                Row(
-                    Modifier.padding(top = 6.dp).background(c.surface2, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Icon(MoreIcons.Note, null, tint = c.ink2, modifier = Modifier.padding(top = 1.dp).size(15.dp))
-                    Text(note, style = noteText.copy(color = c.ink))
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth()
+                .drawBehind {
+                    // `.pinrow::before`: a 2dp line 41dp in, in the list's colour at 25%.
+                    drawRect(colour.copy(alpha = 0.25f), topLeft = Offset(41.dp.toPx(), 0f), size = Size(2.dp.toPx(), size.height))
                 }
+                .combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = "Rename, move or delete")
+                .padding(start = 24.dp, end = 20.dp, top = 9.dp, bottom = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // `.pd`: 16dp with a 3dp ring in the panel's colour.
+            Box(Modifier.padding(top = 2.dp).size(16.dp).background(c.surface2, CircleShape).padding(3.dp).background(colour, CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text(place.label ?: place.name ?: place.address.street ?: "Pin", style = pinTitle.copy(color = c.ink), maxLines = 1)
+                Text(placeLine(place), style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(top = 1.dp), maxLines = 1)
+                place.note?.let { note ->
+                    Row(
+                        Modifier.padding(top = 6.dp).background(c.surface2, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(CalmIcons.Note, null, tint = c.ink2, modifier = Modifier.padding(top = 1.dp).size(15.dp))
+                        Text(note, style = noteText.copy(color = c.ink))
+                    }
+                }
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
+            for (action in PlaceAction.entries) {
+                DropdownMenuItem(
+                    text = { Text(action.label, style = M.type.chip.copy(color = if (action == PlaceAction.DELETE) ListColours.Rose else c.ink)) },
+                    onClick = { menu = false; onAction(action) },
+                )
             }
         }
     }
