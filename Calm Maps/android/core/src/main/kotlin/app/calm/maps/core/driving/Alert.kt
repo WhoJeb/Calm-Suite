@@ -98,6 +98,9 @@ data class Licence(val name: String) {
  * @property label the published description, e.g. "Hume Highway, between Murrell Street and Queen Street".
  * @property schoolZone the source flags it as a school-zone camera or site.
  * @property limitKmh a limit the source gives for this spot; usually null, and the route's limit is used.
+ * @property hotspot for a mobile camera site in a state that publishes where cameras were used (SA): how often it was
+ *   used in the user's hotspot window, and so how it is shaded. Null where there is no usage data (approved-only lists,
+ *   and every other kind).
  */
 data class Alert(
     val id: String,
@@ -110,4 +113,5 @@ data class Alert(
     val label: String = "",
     val schoolZone: Boolean = false,
     val limitKmh: Int? = null,
+    val hotspot: HotspotUse? = null,
 )

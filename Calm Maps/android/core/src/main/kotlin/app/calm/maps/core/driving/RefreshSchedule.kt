@@ -26,3 +26,10 @@ fun isCameraListDue(state: AuState, lastFetched: Instant?, now: Instant): Boolea
     if (lastFetched == null) return true
     return !now.isBefore(lastFetched + cameraListRefreshInterval(state))
 }
+
+/** Where mobile cameras were used (SA's camera offence reports) is published monthly, so it is checked monthly. */
+val CAMERA_USAGE_REFRESH_INTERVAL: Duration = Duration.ofDays(30)
+
+/** Whether a state's camera usage files should be checked now (on Wi-Fi only; the caller decides that). */
+fun isCameraUsageDue(lastChecked: Instant?, now: Instant): Boolean =
+    lastChecked == null || !now.isBefore(lastChecked + CAMERA_USAGE_REFRESH_INTERVAL)

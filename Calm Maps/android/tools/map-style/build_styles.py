@@ -194,15 +194,28 @@ def overlays_under_labels(u):
     dark = u is UI_DARK
     hot, cam, haz = LAYER_IDS["MOBILE_CAMERA_HOTSPOTS"], LAYER_IDS["SPEED_CAMERAS"], LAYER_IDS["ROAD_HAZARDS"]
     # Mockup 07's hotspot shading: 30 px soft peach along the road, deepening to terracotta where it's busiest.
+    # Each mobile site has a `shade` (HotspotShade): where cameras were used (SA), LIGHT, MEDIUM or STRONG by how many
+    # days in the user's window, UNUSED (faint) only with "Show all approved sites"; APPROVED_ONLY for lists with no
+    # usage data (VIC, NSW, QLD, ACT), drawn only from street-level zoom so a whole city isn't shaded.
+    shade = ["coalesce", ["get", "shade"], "APPROVED_ONLY"]
+    used = ["!=", shade, "APPROVED_ONLY"]
+    approved = ["==", shade, "APPROVED_ONLY"]
+    strength = ["match", shade, "STRONG", 1, "MEDIUM", 0.7, "LIGHT", 0.42, "UNUSED", 0.22, 0.42]
+    line_layout = {**HIDDEN, "line-cap": "round", "line-join": "round"}
+    line_width = zoom(11, 6, 14, 14, 16, 30, 18, 60)
+    gradient = ["interpolate", ["linear"], ["line-progress"],
+                0, rgba(u["peach"], 0.16), 0.3, rgba(u["terra"], 0.5),
+                0.7, rgba(u["terra"], 0.5), 1, rgba(u["peach"], 0.16)]
+    circle = {"circle-color": u["terra"], "circle-blur": 0.4, "circle-radius": zoom(11, 4, 16, 15, 18, 26)}
     return [
-        {"id": hot, "type": "line", "source": hot, "filter": LINES, "layout": {**HIDDEN, "line-cap": "round", "line-join": "round"},
-         "paint": {"line-width": zoom(11, 6, 14, 14, 16, 30, 18, 60),
-                   "line-gradient": ["interpolate", ["linear"], ["line-progress"],
-                                     0, rgba(u["peach"], 0.16), 0.3, rgba(u["terra"], 0.5),
-                                     0.7, rgba(u["terra"], 0.5), 1, rgba(u["peach"], 0.16)]}},
-        {"id": hot + "-sites", "type": "circle", "source": hot, "filter": POINTS, "layout": HIDDEN,
-         "paint": {"circle-color": u["terra"], "circle-opacity": 0.45, "circle-blur": 0.4,
-                   "circle-radius": zoom(11, 4, 16, 15, 18, 26)}},
+        {"id": hot, "type": "line", "source": hot, "filter": ["all", LINES, used], "layout": line_layout,
+         "paint": {"line-width": line_width, "line-gradient": gradient, "line-opacity": strength}},
+        {"id": hot + "-approved", "type": "line", "source": hot, "minzoom": 14, "filter": ["all", LINES, approved],
+         "layout": line_layout, "paint": {"line-width": line_width, "line-gradient": gradient, "line-opacity": 0.55}},
+        {"id": hot + "-sites", "type": "circle", "source": hot, "filter": ["all", POINTS, used], "layout": HIDDEN,
+         "paint": {**circle, "circle-opacity": ["*", 0.45, strength]}},
+        {"id": hot + "-sites-approved", "type": "circle", "source": hot, "minzoom": 14, "filter": ["all", POINTS, approved],
+         "layout": HIDDEN, "paint": {**circle, "circle-opacity": 0.3}},
         {"id": cam + "-zones", "type": "line", "source": cam, "filter": LINES,
          "layout": {**HIDDEN, "line-cap": "round", "line-join": "round"},
          "paint": {"line-color": u["peach"], "line-opacity": 0.3, "line-width": zoom(11, 4, 16, 14, 18, 30)}},

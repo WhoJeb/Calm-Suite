@@ -90,6 +90,26 @@ class MeridianStyleTest {
     }
 
     @Test
+    fun `approved-only mobile sites wait for street zoom, used ones show at every zoom and shade by use`() {
+        val hot = MapLibreController.layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS)
+        for ((name, text) in styles) {
+            val byId = layers(json(text)).associateBy { it.getValue("id").jsonPrimitive.content }
+            for (id in listOf("$hot-approved", "$hot-sites-approved")) {
+                val layer = byId.getValue(id)
+                assertEquals("$name: $id", 14.0, layer.getValue("minzoom").jsonPrimitive.content.toDouble(), 0.0)
+                assertTrue("$name: $id", "\"APPROVED_ONLY\"" in layer.getValue("filter").toString())
+            }
+            for (id in listOf(hot, "$hot-sites")) {
+                val layer = byId.getValue(id)
+                assertTrue("$name: $id", "minzoom" !in layer)
+                for (shade in app.calm.maps.core.driving.HotspotShade.entries - app.calm.maps.core.driving.HotspotShade.APPROVED_ONLY) {
+                    assertTrue("$name: $id shades ${shade.name}", "\"${shade.name}\"" in layer.getValue("paint").toString())
+                }
+            }
+        }
+    }
+
+    @Test
     fun `every label reads the English name first, then the local one`() {
         val english = """["coalesce",["get","name:en"],["get","name"]]"""
         for ((name, text) in styles) {

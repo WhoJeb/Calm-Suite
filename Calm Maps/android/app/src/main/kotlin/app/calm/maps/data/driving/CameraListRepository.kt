@@ -4,6 +4,13 @@ import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.driving.CameraFeed
 import app.calm.maps.core.driving.CameraFeeds
 import app.calm.maps.core.driving.CameraListFormatException
+import app.calm.maps.core.driving.CameraUsageFeed
+import app.calm.maps.core.driving.HotspotWindow
+import app.calm.maps.core.driving.MobileCameraUsage
+import app.calm.maps.core.driving.AlertSource
+import app.calm.maps.core.driving.isCameraUsageDue
+import app.calm.maps.core.driving.usedDaysBySite
+import app.calm.maps.core.driving.withCameraUsage
 import app.calm.maps.core.driving.FeedRequest
 import app.calm.maps.core.driving.AlertShape
 import app.calm.maps.core.driving.SiteMatches
@@ -24,6 +31,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.util.zip.ZipInputStream
 
 /**
  * One state's camera lists as the Driving data screen shows them.
@@ -43,12 +52,34 @@ data class StateDrivingStatus(
     val unmatchedCount: Int,
     val shownSiteCount: Int = 0,
     val needDownloadCount: Int = unmatchedCount,
+    /** Where the state says mobile cameras were used (SA); null when it publishes approved sites only. */
+    val usage: HotspotUsageStatus? = null,
+    /** The state's lists have mobile sites but no usage data: they show only when zoomed in. */
+    val approvedOnlyMobile: Boolean = false,
+    /** Of [shownSiteCount], the sites drawn because cameras were used there in the hotspot window. */
+    val usedShownCount: Int = 0,
 ) {
     val state: AuState get() = source.state
 
     /** Street-and-suburb sites that can't be placed even with their suburb downloaded. */
     val notFoundCount: Int get() = unmatchedCount - needDownloadCount
 }
+
+/**
+ * A state's data on where mobile cameras were used, for the Driving data screen.
+ *
+ * @property latestDay the newest day in the data; the hotspot window counts back from it. Null before the first download.
+ * @property sitesUsed how many of the state's mobile sites were used in [window].
+ */
+data class HotspotUsageStatus(
+    val name: String,
+    val latestDay: LocalDate?,
+    val window: HotspotWindow,
+    val sitesUsed: Int,
+    val lastChecked: Instant?,
+    val stale: Boolean,
+    val error: String?,
+)
 
 /**
  * Every enabled state's camera Alerts, and each state's status. Street-and-suburb sites matched to a downloaded city's
@@ -66,6 +97,15 @@ data class DrivingDataSnapshot(val alerts: List<Alert>, val states: List<StateDr
 
     /** Unmatched sites whose suburbs aren't in any city download yet. */
     val needDownloadCount: Int get() = enabled.sumOf { it.needDownloadCount }
+
+    /** Drawn sites where cameras were used in the hotspot window (states with usage data). */
+    val usedShownCount: Int get() = enabled.sumOf { it.usedShownCount }
+
+    /** Drawn sites from approved-only lists (no usage data), which show only when zoomed in. */
+    val zoomedInOnlyCount: Int get() = enabled.filter { it.approvedOnlyMobile }.sumOf { it.shownSiteCount }
+
+    /** The hotspot window, when an enabled state has usage data to apply it to; null otherwise. */
+    val hotspotWindow: HotspotWindow? get() = enabled.firstNotNullOfOrNull { s -> s.usage?.takeIf { it.latestDay != null }?.window }
 
     /** Unmatched sites whose suburb is downloaded but has no such street (or the list gave no suburb). */
     val notFoundCount: Int get() = enabled.sumOf { it.notFoundCount }
@@ -91,6 +131,10 @@ class CameraListRepository(
     private val sources: (AuState) -> StateCameraSource = CameraFeeds::forState,
     /** Places street-and-suburb sites on the downloaded cities' roads; null leaves them all unmatched. */
     private val matcher: StreetSiteMatcher? = null,
+    /** Whether the phone is on Wi-Fi (an unmetered network) now: camera usage files are only fetched then. */
+    private val unmetered: () -> Boolean = { false },
+    /** How camera usage files are fetched (a bigger size cap than the lists). */
+    private val usageHttp: FeedHttp = http,
 ) {
     private data class Internal(
         val records: Map<String, FeedRecord> = emptyMap(),
@@ -98,6 +142,10 @@ class CameraListRepository(
         val matches: Map<String, SiteMatches> = emptyMap(),
         val updating: Set<AuState> = emptySet(),
         val loaded: Boolean = false,
+        /** Each yearly usage file read, by its copy id (`sa-usage-2026`). */
+        val usageParts: Map<String, MobileCameraUsage> = emptyMap(),
+        /** Each usage feed's sites and their location codes, from its sites list's copy, by usage feed id. */
+        val siteCodes: Map<String, Map<String, List<String>>> = emptyMap(),
     )
 
     private val internal = MutableStateFlow(Internal())
@@ -105,10 +153,15 @@ class CameraListRepository(
     private val loadLock = Mutex()
 
     /** Updates whenever a list is loaded or fetched, or a state is turned on or off. */
-    val data: Flow<DrivingDataSnapshot> = combine(internal, settings.enabledStates) { i, enabled -> build(i, enabled) }
+    val data: Flow<DrivingDataSnapshot> = combine(
+        internal, settings.enabledStates, settings.hotspotWindow, settings.showAllApprovedSites,
+    ) { i, enabled, window, showAll -> build(i, enabled, window, showAll) }
 
     /** The snapshot as it is now. */
-    fun current(): DrivingDataSnapshot = build(internal.value, settings.enabledStates.value)
+    fun current(): DrivingDataSnapshot =
+        build(internal.value, settings.enabledStates.value, settings.hotspotWindow.value, settings.showAllApprovedSites.value)
+
+    private val usageFeeds: List<CameraUsageFeed> get() = AuState.entries.mapNotNull { sources(it).usage }
 
     /** Reads every cached copy (all states, so turning one back on shows its last copy at once). Runs once. */
     suspend fun load() = loadLock.withLock {
@@ -129,7 +182,21 @@ class CameraListRepository(
                 }
             }
             val matches = alerts.mapNotNull { (id, list) -> matchFeed(id, records[id], list)?.let { id to it } }.toMap()
-            internal.update { it.copy(records = records, alerts = it.alerts + alerts, matches = it.matches + matches, loaded = true) }
+            val parts = mutableMapOf<String, MobileCameraUsage>()
+            val codes = mutableMapOf<String, Map<String, List<String>>>()
+            for (usage in usageFeeds) {
+                for (id in records.keys.filter { isUsagePart(usage, it) }) {
+                    val bytes = store.readCopy(id) ?: continue
+                    runCatching { MobileCameraUsage.decode(bytes) }.onSuccess { parts[id] = it }
+                }
+                store.readCopy(usage.sitesFeed)?.let { list -> runCatching { usage.codesBySite(list) }.onSuccess { codes[usage.id] = it } }
+            }
+            internal.update {
+                it.copy(
+                    records = records, alerts = it.alerts + alerts, matches = it.matches + matches, loaded = true,
+                    usageParts = it.usageParts + parts, siteCodes = it.siteCodes + codes,
+                )
+            }
         }
     }
 
@@ -157,19 +224,122 @@ class CameraListRepository(
         return runCatching { m.match(feedId, fetchedAt, alerts) }.getOrNull()
     }
 
-    /** Fetches every enabled state whose lists are due (ADR 0008's schedule, `isCameraListDue`). */
+    /**
+     * Fetches every enabled state whose lists are due (ADR 0008's schedule, `isCameraListDue`), and, on Wi-Fi, whose
+     * camera usage files are due (monthly, `isCameraUsageDue`).
+     */
     suspend fun refreshDue() {
         load()
         val now = clock.instant()
         for (state in settings.enabledStates.value) {
             if (isCameraListDue(state, lastChecked(state), now)) refresh(state)
+            val usage = sources(state).usage ?: continue
+            val checked = internal.value.records[usage.id]?.checkedAtMs?.let(Instant::ofEpochMilli)
+            if (isCameraUsageDue(checked, now) && unmetered()) refreshUsage(state)
         }
     }
 
-    /** "Update now": fetches [state] in the background, whatever the schedule says. */
+    /** "Update now": fetches [state] in the background, whatever the schedule says; its usage files too, on Wi-Fi. */
     fun refreshLater(state: AuState) {
-        scope.launch { refresh(state) }
+        scope.launch {
+            refresh(state)
+            if (sources(state).usage != null && unmetered()) refreshUsage(state)
+        }
     }
+
+    /**
+     * Fetches [state]'s camera usage files (ADR 0008 amendment): the listing, then the newest [CameraUsageFeed.keepFiles]
+     * yearly files, each only if changed, unzipped and read as they stream, and kept as a small per-code cache. Older
+     * years are dropped. A failure keeps the last good copies and marks usage stale.
+     */
+    suspend fun refreshUsage(state: AuState) {
+        val usage = sources(state).usage ?: return
+        load()
+        refreshLock.withLock {
+            internal.update { it.copy(updating = it.updating + state) }
+            try {
+                withContext(Dispatchers.IO) { refreshUsageFiles(usage) }
+            } finally {
+                internal.update { it.copy(updating = it.updating - state) }
+            }
+        }
+    }
+
+    private fun isUsagePart(usage: CameraUsageFeed, id: String) =
+        id.startsWith(usage.id + "-") && id.removePrefix(usage.id + "-").toIntOrNull() != null
+
+    private fun refreshUsageFiles(usage: CameraUsageFeed) {
+        val now = clock.instant()
+        val old = internal.value.records[usage.id] ?: FeedRecord()
+
+        fun saveRecord(id: String, record: FeedRecord) {
+            store.saveRecord(id, record)
+            internal.update { it.copy(records = it.records + (id to record)) }
+        }
+        fun failed(why: String) = saveRecord(usage.id, old.copy(stale = true, error = why))
+
+        val files = try {
+            val listing = usageHttp.execute(FeedCall(usage.listingUrl))
+            if (listing.code != 200) return failed("Couldn't check camera use (HTTP ${listing.code})")
+            usage.files(listing.body).take(usage.keepFiles)
+        } catch (e: CameraListFormatException) {
+            return failed("The camera use listing changed")
+        } catch (e: IOException) {
+            return failed("Couldn't check camera use (${e.javaClass.simpleName})")
+        }
+        if (files.isEmpty()) return failed("No camera use files listed")
+
+        var problem: String? = null
+        for ((year, url) in files) {
+            val id = "${usage.id}-$year"
+            val record = internal.value.records[id] ?: FeedRecord()
+            val have = id in internal.value.usageParts
+            val call = if (have && record.url == url) FeedCall(url, ifNoneMatch = record.etag, ifModifiedSince = record.lastModified) else FeedCall(url)
+            try {
+                val response = usageHttp.execute(call)
+                when {
+                    response.code == 304 && have -> saveRecord(id, record.copy(checkedAtMs = now.toEpochMilli(), stale = false, error = null))
+                    response.code == 200 -> {
+                        val part = readZippedCsv(response.body, usage)
+                        store.writeCopy(id, part.encode())
+                        internal.update { it.copy(usageParts = it.usageParts + (id to part)) }
+                        saveRecord(
+                            id,
+                            FeedRecord(
+                                fetchedAtMs = now.toEpochMilli(), checkedAtMs = now.toEpochMilli(),
+                                etag = response.etag, lastModified = response.lastModified, url = url,
+                            ),
+                        )
+                    }
+                    else -> problem = "Couldn't download camera use (HTTP ${response.code})"
+                }
+            } catch (e: CameraListFormatException) {
+                problem = "The camera use file's format changed"
+            } catch (e: IOException) {
+                problem = "Couldn't download camera use (${e.javaClass.simpleName})"
+            }
+        }
+
+        // Years the longest window no longer reaches.
+        val keep = files.map { "${usage.id}-${it.first}" }.toSet()
+        val gone = (internal.value.records.keys + internal.value.usageParts.keys).filter { isUsagePart(usage, it) && it !in keep }.toSet()
+        for (id in gone) store.remove(id)
+        internal.update { it.copy(records = it.records - gone, usageParts = it.usageParts - gone) }
+
+        saveRecord(
+            usage.id,
+            if (problem == null) FeedRecord(fetchedAtMs = now.toEpochMilli(), checkedAtMs = now.toEpochMilli(), url = usage.listingUrl)
+            else old.copy(stale = true, error = problem),
+        )
+    }
+
+    /** The first CSV in a zip, read as it unzips (SA's yearly file is about 10 MB zipped, over 100 MB unzipped). */
+    private fun readZippedCsv(zip: ByteArray, usage: CameraUsageFeed): MobileCameraUsage =
+        ZipInputStream(zip.inputStream()).use { input ->
+            generateSequence { input.nextEntry }.firstOrNull { !it.isDirectory && it.name.endsWith(".csv", ignoreCase = true) }
+                ?: throw CameraListFormatException("No CSV in the camera use file")
+            usage.read(input)
+        }
 
     /** Fetches every list [state] publishes. Never throws for a network or format problem; it is recorded instead. */
     suspend fun refresh(state: AuState) {
@@ -233,6 +403,12 @@ class CameraListRepository(
                     val alerts = feed.read(response.body, now)
                     if (alerts.isEmpty()) return failed("The list came back empty")
                     store.writeCopy(feed.id, response.body)
+                    // A usage feed's codes belong to this list's sites: read them again with it.
+                    for (usage in usageFeeds.filter { it.sitesFeed == feed.id }) {
+                        runCatching { usage.codesBySite(response.body) }.onSuccess { codes ->
+                            internal.update { it.copy(siteCodes = it.siteCodes + (usage.id to codes)) }
+                        }
+                    }
                     record(
                         FeedRecord(
                             fetchedAtMs = now.toEpochMilli(),
@@ -257,21 +433,73 @@ class CameraListRepository(
     private fun conditional(call: FeedCall, old: FeedRecord, haveCopy: Boolean): FeedCall =
         if (haveCopy && old.url == call.url) call.copy(ifNoneMatch = old.etag, ifModifiedSince = old.lastModified) else call
 
-    /** A feed's Alerts as drawn: matched sites as their road sections in place of the published street and suburb. */
-    private fun shown(i: Internal, feedId: String): List<Alert> {
-        val published = i.alerts[feedId].orEmpty()
-        val matches = i.matches[feedId] ?: return published
-        val placed = matches.matched.mapTo(HashSet()) { SiteMatches.siteIdOf(it.id) }
-        return published.filterNot { it.shape is AlertShape.StreetInSuburb && it.id in placed } + matches.matched
+    /** A feed's published Alerts and matches, kept to the sites used in the hotspot window where usage is known. */
+    private class FeedView(val published: List<Alert>, val matches: SiteMatches?) {
+        /** The Alerts as drawn: matched sites as their road sections in place of the published street and suburb. */
+        val shown: List<Alert>
+            get() {
+                val m = matches ?: return published
+                val placed = m.matched.mapTo(HashSet()) { SiteMatches.siteIdOf(it.id) }
+                return published.filterNot { it.shape is AlertShape.StreetInSuburb && it.id in placed } + m.matched
+            }
     }
 
-    private fun build(i: Internal, enabled: Set<AuState>): DrivingDataSnapshot {
+    private fun view(
+        i: Internal,
+        feedId: String,
+        used: Map<AlertSource, Map<String, Int>>,
+        window: HotspotWindow,
+        showAll: Boolean,
+    ): FeedView {
+        val published = withCameraUsage(i.alerts[feedId].orEmpty(), used, window, showAll)
+        val keep = published.mapTo(HashSet()) { it.id }
+        val matches = i.matches[feedId]?.takeIf { feedId in i.alerts }?.let { m ->
+            SiteMatches(withCameraUsage(m.matched, used, window, showAll), m.unmatched.filter { it.alert.id in keep })
+        }
+        return FeedView(published, matches)
+    }
+
+    /** The last merge of each usage feed's yearly files, kept while the files are the same objects. */
+    private val merged = java.util.concurrent.ConcurrentHashMap<String, Pair<List<MobileCameraUsage>, MobileCameraUsage>>()
+
+    /** All the usage files read for [usage], as one. */
+    private fun usageOf(i: Internal, usage: CameraUsageFeed): MobileCameraUsage {
+        val parts = i.usageParts.filterKeys { isUsagePart(usage, it) }.toSortedMap().values.toList()
+        merged[usage.id]?.takeIf { (kept, _) -> kept.size == parts.size && kept.indices.all { kept[it] === parts[it] } }?.let { return it.second }
+        return MobileCameraUsage.merge(parts).also { merged[usage.id] = parts to it }
+    }
+
+    private fun build(i: Internal, enabled: Set<AuState>, window: HotspotWindow, showAll: Boolean): DrivingDataSnapshot {
+        // Days used per site, for each state whose usage data and site codes are both on the phone.
+        val used = AuState.entries.mapNotNull { state ->
+            val usage = sources(state).usage ?: return@mapNotNull null
+            val data = usageOf(i, usage).takeIf { it.latestDay != null } ?: return@mapNotNull null
+            val codes = i.siteCodes[usage.id] ?: return@mapNotNull null
+            val source = AlertSource.entries.firstOrNull { it.state == state } ?: return@mapNotNull null
+            source to usedDaysBySite(data, codes, window)
+        }.toMap()
+
         val states = AuState.entries.map { state ->
             val source = sources(state)
             val records = source.feeds.mapNotNull { i.records[it.id] }
-            val alerts = source.feeds.flatMap { i.alerts[it.id].orEmpty() }
-            val matches = source.feeds.mapNotNull { f -> i.matches[f.id]?.takeIf { f.id in i.alerts } }
-            val unmatched = unmatchedSiteCount(alerts) - matches.sumOf { it.shownCount }
+            val raw = source.feeds.flatMap { i.alerts[it.id].orEmpty() }
+            val views = source.feeds.map { view(i, it.id, used, window, showAll) }
+            val published = views.flatMap { it.published }
+            val matches = views.mapNotNull { it.matches }
+            val unmatched = unmatchedSiteCount(published) - matches.sumOf { it.shownCount }
+            val stateSource = AlertSource.entries.firstOrNull { it.state == state }
+            val usageStatus = source.usage?.let { usage ->
+                val record = i.records[usage.id]
+                HotspotUsageStatus(
+                    name = usage.name,
+                    latestDay = usageOf(i, usage).latestDay,
+                    window = window,
+                    sitesUsed = used[stateSource]?.size ?: 0,
+                    lastChecked = record?.checkedAtMs?.let(Instant::ofEpochMilli),
+                    stale = record?.stale == true,
+                    error = record?.error,
+                )
+            }
             StateDrivingStatus(
                 source = source,
                 enabled = state in enabled,
@@ -279,13 +507,18 @@ class CameraListRepository(
                 stale = records.any { it.stale },
                 error = records.firstNotNullOfOrNull { it.error },
                 updating = state in i.updating,
-                alertCount = alerts.size,
+                alertCount = raw.size,
                 unmatchedCount = unmatched,
                 shownSiteCount = matches.sumOf { it.shownCount },
                 needDownloadCount = unmatched - matches.sumOf { it.notFoundCount },
+                usage = usageStatus,
+                usedShownCount = matches.flatMap { it.matched }.filter { (it.hotspot?.days ?: 0) > 0 }
+                    .map { SiteMatches.siteIdOf(it.id) }.distinct().size,
+                approvedOnlyMobile = stateSource !in used && raw.any { it.type in app.calm.maps.core.driving.MOBILE_CAMERA_TYPES },
             )
         }
-        val alerts = AuState.entries.filter { it in enabled }.flatMap { s -> sources(s).feeds.flatMap { shown(i, it.id) } }
+        val alerts = AuState.entries.filter { it in enabled }
+            .flatMap { s -> sources(s).feeds.flatMap { view(i, it.id, used, window, showAll).shown } }
         return DrivingDataSnapshot(alerts, states)
     }
 }

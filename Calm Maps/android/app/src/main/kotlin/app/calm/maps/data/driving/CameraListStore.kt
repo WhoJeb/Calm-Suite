@@ -49,6 +49,14 @@ class CameraListStore(private val dir: File) {
 
     fun writeCopy(feedId: String, bytes: ByteArray) = writeAtomically(copyFile(feedId), bytes)
 
+    /** Forgets a file the phone no longer needs (an old year of camera use): its copy and its status. */
+    @Synchronized
+    fun remove(feedId: String) {
+        copyFile(feedId).delete()
+        val records = records()
+        if (feedId in records) writeAtomically(statusFile, json.encodeToString(StatusFile(records - feedId)).toByteArray())
+    }
+
     /** Write then rename, so a crash mid-write never leaves half a list where the last good copy was. */
     private fun writeAtomically(target: File, bytes: ByteArray) {
         target.parentFile?.mkdirs()

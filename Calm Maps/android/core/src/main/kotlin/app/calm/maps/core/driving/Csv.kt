@@ -61,3 +61,50 @@ internal class CsvTable(bytes: ByteArray, required: List<String>, listName: Stri
         { name: String -> header.indexOf(name).let { if (it in cells.indices) cells[it].trim() else "" } }
     }
 }
+
+/**
+ * The same CSV rules as [parseCsv], read a row at a time from [reader], for files too big to hold (SA's camera
+ * offence reports are over 100 MB unzipped). [onRow] gets each non-blank row; the list is reused, so copy what you keep.
+ */
+internal fun forEachCsvRow(reader: java.io.Reader, onRow: (List<String>) -> Unit) {
+    val input = if (reader is java.io.BufferedReader) reader else java.io.BufferedReader(reader, 64 * 1024)
+    val row = ArrayList<String>(32)
+    val field = StringBuilder()
+    var inQuotes = false
+    var first = true
+    var pendingQuote = false // inside quotes, a '"' was seen: either the closing quote or the first of a doubled one
+
+    fun endRow() {
+        row.add(field.toString())
+        field.setLength(0)
+        if (!(row.size == 1 && row[0].isEmpty())) onRow(row)
+        row.clear()
+    }
+
+    while (true) {
+        val code = input.read()
+        if (code < 0) break
+        val c = code.toChar()
+        if (first) {
+            first = false
+            if (c == '\uFEFF') continue
+        }
+        if (pendingQuote) {
+            pendingQuote = false
+            if (c == '"') { field.append('"'); continue }
+            inQuotes = false // that quote closed the field; read c as outside quotes
+        }
+        if (inQuotes) {
+            if (c == '"') pendingQuote = true else field.append(c)
+            continue
+        }
+        when (c) {
+            '"' -> inQuotes = true
+            ',' -> { row.add(field.toString()); field.setLength(0) }
+            '\r' -> Unit
+            '\n' -> endRow()
+            else -> field.append(c)
+        }
+    }
+    if (field.isNotEmpty() || row.isNotEmpty()) endRow()
+}

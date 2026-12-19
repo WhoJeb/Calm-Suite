@@ -2853,16 +2853,31 @@
    "type": "line",
    "source": "calm-layer-mobile-camera-hotspots",
    "filter": [
-    "in",
+    "all",
     [
-     "geometry-type"
+     "in",
+     [
+      "geometry-type"
+     ],
+     [
+      "literal",
+      [
+       "LineString",
+       "MultiLineString"
+      ]
+     ]
     ],
     [
-     "literal",
+     "!=",
      [
-      "LineString",
-      "MultiLineString"
-     ]
+      "coalesce",
+      [
+       "get",
+       "shade"
+      ],
+      "APPROVED_ONLY"
+     ],
+     "APPROVED_ONLY"
     ]
    ],
    "layout": {
@@ -2905,7 +2920,104 @@
      "rgba(207,106,80,0.5)",
      1,
      "rgba(242,155,122,0.16)"
+    ],
+    "line-opacity": [
+     "match",
+     [
+      "coalesce",
+      [
+       "get",
+       "shade"
+      ],
+      "APPROVED_ONLY"
+     ],
+     "STRONG",
+     1,
+     "MEDIUM",
+     0.7,
+     "LIGHT",
+     0.42,
+     "UNUSED",
+     0.22,
+     0.42
     ]
+   }
+  },
+  {
+   "id": "calm-layer-mobile-camera-hotspots-approved",
+   "type": "line",
+   "source": "calm-layer-mobile-camera-hotspots",
+   "minzoom": 14,
+   "filter": [
+    "all",
+    [
+     "in",
+     [
+      "geometry-type"
+     ],
+     [
+      "literal",
+      [
+       "LineString",
+       "MultiLineString"
+      ]
+     ]
+    ],
+    [
+     "==",
+     [
+      "coalesce",
+      [
+       "get",
+       "shade"
+      ],
+      "APPROVED_ONLY"
+     ],
+     "APPROVED_ONLY"
+    ]
+   ],
+   "layout": {
+    "visibility": "none",
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     11,
+     6,
+     14,
+     14,
+     16,
+     30,
+     18,
+     60
+    ],
+    "line-gradient": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "line-progress"
+     ],
+     0,
+     "rgba(242,155,122,0.16)",
+     0.3,
+     "rgba(207,106,80,0.5)",
+     0.7,
+     "rgba(207,106,80,0.5)",
+     1,
+     "rgba(242,155,122,0.16)"
+    ],
+    "line-opacity": 0.55
    }
   },
   {
@@ -2913,16 +3025,31 @@
    "type": "circle",
    "source": "calm-layer-mobile-camera-hotspots",
    "filter": [
-    "in",
+    "all",
     [
-     "geometry-type"
+     "in",
+     [
+      "geometry-type"
+     ],
+     [
+      "literal",
+      [
+       "Point",
+       "MultiPoint"
+      ]
+     ]
     ],
     [
-     "literal",
+     "!=",
      [
-      "Point",
-      "MultiPoint"
-     ]
+      "coalesce",
+      [
+       "get",
+       "shade"
+      ],
+      "APPROVED_ONLY"
+     ],
+     "APPROVED_ONLY"
     ]
    ],
    "layout": {
@@ -2930,7 +3057,6 @@
    },
    "paint": {
     "circle-color": "#CF6A50",
-    "circle-opacity": 0.45,
     "circle-blur": 0.4,
     "circle-radius": [
      "interpolate",
@@ -2947,7 +3073,89 @@
      15,
      18,
      26
+    ],
+    "circle-opacity": [
+     "*",
+     0.45,
+     [
+      "match",
+      [
+       "coalesce",
+       [
+        "get",
+        "shade"
+       ],
+       "APPROVED_ONLY"
+      ],
+      "STRONG",
+      1,
+      "MEDIUM",
+      0.7,
+      "LIGHT",
+      0.42,
+      "UNUSED",
+      0.22,
+      0.42
+     ]
     ]
+   }
+  },
+  {
+   "id": "calm-layer-mobile-camera-hotspots-sites-approved",
+   "type": "circle",
+   "source": "calm-layer-mobile-camera-hotspots",
+   "minzoom": 14,
+   "filter": [
+    "all",
+    [
+     "in",
+     [
+      "geometry-type"
+     ],
+     [
+      "literal",
+      [
+       "Point",
+       "MultiPoint"
+      ]
+     ]
+    ],
+    [
+     "==",
+     [
+      "coalesce",
+      [
+       "get",
+       "shade"
+      ],
+      "APPROVED_ONLY"
+     ],
+     "APPROVED_ONLY"
+    ]
+   ],
+   "layout": {
+    "visibility": "none"
+   },
+   "paint": {
+    "circle-color": "#CF6A50",
+    "circle-blur": 0.4,
+    "circle-radius": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     11,
+     4,
+     16,
+     15,
+     18,
+     26
+    ],
+    "circle-opacity": 0.3
    }
   },
   {
