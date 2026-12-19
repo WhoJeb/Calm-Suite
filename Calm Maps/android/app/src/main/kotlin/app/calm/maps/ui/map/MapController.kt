@@ -154,6 +154,8 @@ object PinGroups {
     const val SELECTED = "selected"
     const val DROPPED = "dropped"
     const val STOPS = "stops"
+    /** Home, Work and saved places in no list ([app.calm.maps.ui.savedlists.ownPins]). */
+    const val OWN = "own"
     fun list(listId: String) = "list:$listId"
 }
 

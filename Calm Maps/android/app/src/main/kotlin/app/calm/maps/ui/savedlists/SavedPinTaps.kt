@@ -20,6 +20,7 @@ fun SavedPinTaps(onPlace: (Place) -> Unit) {
     val places by repository.places.collectAsState(initial = emptyList())
     val all = remember(lists, places) { withPlaces(lists, places) }
     val latest by rememberUpdatedState(all)
+    val latestPlaces by rememberUpdatedState(places)
     val open by rememberUpdatedState(onPlace)
-    LaunchedEffect(map) { map.events.collect { event -> savedPlaceAt(event, latest)?.let(open) } }
+    LaunchedEffect(map) { map.events.collect { event -> savedPlaceAt(event, latest, latestPlaces)?.let(open) } }
 }

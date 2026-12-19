@@ -73,9 +73,22 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
     LaunchedEffect(map, driving) {
         if (driving) return@LaunchedEffect
         while (!container.location.hasPermission()) delay(3_000)
+        // The first position of a run takes the map there, once, if still on Home (not when a link or a screen has
+        // put the map somewhere on purpose): until then it sits on the mockups' Newtown.
+        fun centreOnce(at: app.calm.maps.core.geo.LatLng) {
+            if (viewModel.centredOnUser) return
+            viewModel.centredOnUser = true
+            if (viewModel.backStack.value.size == 1) map.moveTo(at, zoom = 14.0, animate = false)
+        }
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            container.location.lastKnown()?.let { map.setUserLocation(UserLocation(it.position, it.bearingDegrees)) }
-            container.location.fixes.collect { map.setUserLocation(UserLocation(it.position, it.bearingDegrees)) }
+            container.location.lastKnown()?.let {
+                map.setUserLocation(UserLocation(it.position, it.bearingDegrees))
+                centreOnce(it.position)
+            }
+            container.location.fixes.collect {
+                map.setUserLocation(UserLocation(it.position, it.bearingDegrees))
+                centreOnce(it.position)
+            }
         }
     }
     BackHandler(enabled = stack.size > 1) { viewModel.back() }

@@ -118,6 +118,7 @@ class MapLibreController(
         map.cameraPosition = cameraState.value.toMapLibre()
         applyInsets()
         map.addOnCameraIdleListener {
+            pendingMove = null
             val p = map.cameraPosition
             val target = p.target ?: return@addOnCameraIdleListener
             cameraState.value = CameraState(target.toCore(), p.zoom, p.bearing, p.tilt)
@@ -159,8 +160,14 @@ class MapLibreController(
             cameraState.value = cameraState.value.copy(target = target, zoom = zoom ?: cameraState.value.zoom)
             return
         }
+        // Remembered until the camera settles: a sheet sliding in changes the padding every frame, and that cancels
+        // the animation, so applyInsets goes on to the same place instead of leaving the map where it was.
+        pendingMove = target to zoom
         if (animate) m.animateCamera(update) else m.moveCamera(update)
     }
+
+    /** Where the last [moveTo] is headed, until the camera next settles. */
+    private var pendingMove: Pair<LatLng, Double?>? = null
 
     override fun moveCamera(camera: CameraState, durationMillis: Int) {
         val m = map
@@ -310,9 +317,19 @@ class MapLibreController(
 
     private fun applyInsets() {
         val m = map ?: return
-        m.moveCamera(CameraUpdateFactory.paddingTo(
+        val padding = doubleArrayOf(
             px(insets.left).toDouble(), px(insets.top).toDouble(), px(insets.right).toDouble(), px(insets.bottom).toDouble(),
-        ))
+        )
+        val going = pendingMove
+        if (going == null) {
+            m.moveCamera(CameraUpdateFactory.paddingTo(padding[0], padding[1], padding[2], padding[3]))
+            return
+        }
+        // A move was under way: the padding change stops it, so finish it here, at the new padding.
+        val (target, zoom) = going
+        val position = CameraPosition.Builder(m.cameraPosition).target(target.toMapLibre()).padding(padding)
+        zoom?.let(position::zoom)
+        m.moveCamera(CameraUpdateFactory.newCameraPosition(position.build()))
     }
 
     private fun applyPins() {

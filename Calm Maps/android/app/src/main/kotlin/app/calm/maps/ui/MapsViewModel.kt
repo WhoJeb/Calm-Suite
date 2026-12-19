@@ -27,6 +27,9 @@ class MapsViewModel : ViewModel(), Navigator {
     /** Where the map was last; starts on Newtown, Sydney (the suburb in the mockups) until location exists. */
     var lastCamera: CameraState = CameraState(target = LatLng(-33.8978, 151.1794), zoom = 14.0)
 
+    /** Whether the map has been taken to the phone's position yet; once per run of the app, on Home. */
+    var centredOnUser: Boolean = false
+
     override fun open(screen: Screen) = stack.update { if (it.last() == screen) it else it + screen }
 
     override fun replace(screen: Screen) = stack.update { if (it.size == 1) it + screen else it.dropLast(1) + screen }
