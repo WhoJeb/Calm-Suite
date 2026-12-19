@@ -1,6 +1,5 @@
 package app.calm.maps.data.routing
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.Trip
@@ -26,7 +25,10 @@ interface RouteProvider {
 /** A route request that failed, with a message fit to show ("No route found between these places"). */
 class RoutingException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** Where the base URL for the online router lives until a settings store exists (ADR 0007: an address, not hard-coded). */
+/**
+ * The online router's address: a setting, not hard-coded (ADR 0007 decision 1; FOSSGIS asks apps not to hard-code its
+ * URLs). Until a settings store exists the default is used.
+ */
 data class RoutingSettings(
     /** FOSSGIS's public Valhalla; fair use is at most one request a second. */
     val valhallaBaseUrl: String = DEFAULT_VALHALLA_BASE_URL,
@@ -34,31 +36,4 @@ data class RoutingSettings(
     companion object {
         const val DEFAULT_VALHALLA_BASE_URL = "https://valhalla1.openstreetmap.de"
     }
-}
-
-/**
- * The route provider the screens use. Defaults to [FakeRouteProvider] so the route preview and navigation screens
- * demo with no network and no GPS.
- *
- * TODO(routing): AppContainer should provide [ValhallaOnlineRouteProvider] (and later on-phone Valhalla) through
- * this local once location exists; until then the start point is the map's centre, which makes online routes
- * meaningless.
- */
-val LocalRouteProvider = staticCompositionLocalOf<RouteProvider> { FakeRouteProvider() }
-
-/**
- * Hands the route chosen on the route preview to the navigation screen. `Screen.Navigation` carries only the trip,
- * and the navigation foreground service that should own the drive (ADR 0004 decision 5) doesn't exist yet.
- *
- * TODO(navigation service): replace with the service's active trip.
- */
-object ChosenRoute {
-    @Volatile private var chosen: Pair<Trip, Route>? = null
-
-    fun set(trip: Trip, route: Route) {
-        chosen = trip to route
-    }
-
-    /** The route chosen for [trip], or null if another trip (or none) was chosen. */
-    fun forTrip(trip: Trip): Route? = chosen?.takeIf { it.first == trip }?.second
 }

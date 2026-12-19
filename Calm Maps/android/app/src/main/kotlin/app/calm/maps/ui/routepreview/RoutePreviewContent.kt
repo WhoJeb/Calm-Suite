@@ -3,6 +3,7 @@ package app.calm.maps.ui.routepreview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -276,8 +277,15 @@ private fun RouteSheet(
             }
         }
 
-        if (error != null && choices.isEmpty()) {
-            Text(error, style = muted13.copy(color = c.ink), modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp))
+        if (error != null && choices.isEmpty() && !loading) {
+            Text(
+                buildAnnotatedString {
+                    append(error)
+                    withStyle(SpanStyle(color = c.ink2)) { append("  Tap to try again.") }
+                },
+                style = muted13.copy(color = c.ink),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = actions.onRetry).padding(horizontal = 28.dp, vertical = 16.dp),
+            )
         }
         choices.forEachIndexed { i, choice ->
             val modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = if (i == 0) 6.dp else 0.dp)
@@ -309,7 +317,7 @@ private fun RouteSheet(
             val ready = choices.isNotEmpty()
             Row(
                 Modifier.weight(1f).height(54.dp).alpha(if (ready) 1f else 0.5f).background(c.accent, pill).clip(pill)
-                    .clickable(enabled = ready, onClick = actions.onStart),
+                    .combinedClickable(enabled = ready, onClick = actions.onStart, onLongClick = actions.onStartDemo),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
             ) {

@@ -1,6 +1,21 @@
 package app.calm.maps.ui.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.calm.maps.BuildConfig
+import app.calm.maps.data.location.PlatformLocationSource
+import app.calm.maps.service.ActiveDrive
+import app.calm.maps.service.NavFrame
+import app.calm.maps.service.NavigationService
+import app.calm.maps.ui.map.CameraState
+import app.calm.maps.ui.map.UserLocation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,8 +63,6 @@ import app.calm.maps.core.driving.AlertChip
 import app.calm.maps.core.driving.AlertType
 import app.calm.maps.core.driving.SpeedRingState
 import app.calm.maps.core.guidance.GuidanceText
-import app.calm.maps.data.routing.ChosenRoute
-import app.calm.maps.data.routing.LocalRouteProvider
 import app.calm.maps.data.routing.RoutingException
 import app.calm.maps.data.routing.formatMinutes
 import app.calm.maps.ui.LocalAppContainer
@@ -58,11 +71,9 @@ import app.calm.maps.ui.Screen
 import app.calm.maps.ui.components.floatShadow
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
-import app.calm.maps.ui.map.MapPin
 import app.calm.maps.ui.map.RouteLine
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
-import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -71,70 +82,100 @@ import java.time.format.DateTimeFormatter
  * on top; the speed ring with its camera chip bottom-left; mute and search bottom-right; the strip with arrival time,
  * minutes left and kilometres to go at the bottom, between End and the route overview.
  *
- * DEMO DRIVE: until Ferrostar, GPS and the navigation foreground service exist (ADR 0004 decisions 3 and 5), the
- * screen drives a pretend car along the route ([DemoDrive]) and draws what it reports. The route is the one picked on
- * the route preview, or a fresh one from the [LocalRouteProvider].
+ * The drive itself is [ActiveDrive] (GPS, tracking, rerouting, voice, the notification), which outlives this screen;
+ * the screen draws its [NavFrame]s and moves the camera: following the car heading-up and tilted, with the car low on
+ * the screen as in the mockup, or the whole route from above (the route button). The route preview starts the drive;
+ * if none is running for this trip (the app was reopened), the screen asks for a route and starts one.
  *
- * TODO(map): heading-up and tilt need bearing and tilt on MapController (`moveTo` has neither); a location puck too,
- * so for now the car is a teal pin.
+ * Debug builds: long-press the route button to swap GPS for the demo drive (a pretend car), and back.
  */
 @Composable
 fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
     val map = LocalMapController.current
-    val provider = LocalRouteProvider.current
     val container = LocalAppContainer.current
-    val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    val context = LocalContext.current
+    val is24h = DateFormat.is24HourFormat(context)
     val text = remember { GuidanceText(container.hookTurns) }
+    val screenHeight = LocalConfiguration.current.screenHeightDp.toFloat()
 
-    var route by remember { mutableStateOf(ChosenRoute.forTrip(state.trip)) }
+    val drive by ActiveDrive.drive.collectAsStateWithLifecycle()
+    val frame by ActiveDrive.frame.collectAsStateWithLifecycle()
+    val route by ActiveDrive.route.collectAsStateWithLifecycle()
+    val muted by ActiveDrive.muted.collectAsStateWithLifecycle()
     var error by remember { mutableStateOf<String?>(null) }
-    var frame by remember { mutableStateOf<NavFrame?>(null) }
-    var muted by remember { mutableStateOf(false) }
     var following by remember { mutableStateOf(true) }
     var topInset by remember { mutableFloatStateOf(200f) }
     var bottomInset by remember { mutableFloatStateOf(118f) }
 
+    // Notifications show the next turn with the screen off; location is asked for on the route preview, and again here.
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (container.location.hasPermission() && ActiveDrive.drive.value != null) NavigationService.start(context)
+    }
+    LaunchedEffect(Unit) {
+        val wanted = buildList {
+            if (!container.location.hasPermission()) addAll(PlatformLocationSource.PERMISSIONS)
+            if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())
+    }
+
+    // No drive for this trip (the app was closed and reopened): route from here and start one.
     LaunchedEffect(state.trip) {
-        if (route != null) return@LaunchedEffect
+        if (ActiveDrive.drive.value?.trip == state.trip) return@LaunchedEffect
         try {
-            route = provider.routes(map.camera.value.target, state.trip, state.trip.departure ?: LocalDateTime.now(container.clock), choices = false)
+            val start = container.location.current()?.position ?: map.camera.value.target
+            val fresh = container.routing.routes(start, state.trip, LocalDateTime.now(container.clock), choices = false)
                 .firstOrNull() ?: throw RoutingException("No route found")
+            ActiveDrive.start(context, state.trip, fresh)
         } catch (e: RoutingException) {
             error = e.message
         }
     }
 
-    // DEMO DRIVE: step the pretend car twice a second.
-    LaunchedEffect(route) {
-        val r = route ?: return@LaunchedEffect
-        map.setRoutes(listOf(RouteLine("navigating", r.geometry, selected = true)))
-        val drive = DemoDrive(r, LocalDateTime.now(container.clock))
-        frame = drive.frame()
-        while (true) {
-            delay(TICK_MS)
-            val next = drive.step(TICK_MS / 1000.0)
-            frame = next
-            if (next.arrived) break
-        }
+    // Ended from the notification while this screen is open: back to Home.
+    var hadDrive by remember { mutableStateOf(false) }
+    LaunchedEffect(drive) {
+        if (drive != null) hadDrive = true else if (hadDrive) navigator.home()
     }
 
-    val c = M.colors
+    LaunchedEffect(route) {
+        map.setRoutes(route?.let { listOf(RouteLine("navigating", it.geometry, selected = true)) } ?: emptyList())
+    }
+    LaunchedEffect(frame?.position, frame?.bearing) {
+        val f = frame ?: return@LaunchedEffect
+        map.setUserLocation(UserLocation(f.position, f.bearing, driving = true))
+    }
     LaunchedEffect(frame?.position, following) {
         val f = frame ?: return@LaunchedEffect
-        map.setPins(DEMO_CAR_PINS, listOf(MapPin("car", f.position, c.teal)))
-        if (following) map.moveTo(f.position, zoom = FOLLOW_ZOOM)
+        if (following) {
+            map.moveCamera(CameraState(f.position, FOLLOW_ZOOM, f.bearing, FOLLOW_TILT), durationMillis = if (f.demo) DEMO_EASE_MS else FOLLOW_EASE_MS)
+        }
     }
     LaunchedEffect(following, route) {
         if (!following) route?.let { map.fitBounds(it.geometry) }
     }
-    LaunchedEffect(topInset, bottomInset) { map.setInsets(MapInsets(top = topInset, bottom = bottomInset)) }
+    // Following, the car sits low on the screen (mockup 06: about 70% down), so more of the road ahead shows.
+    LaunchedEffect(topInset, bottomInset, following) {
+        val top = if (following) maxOf(topInset, CAR_HEIGHT_FRACTION_TOP * screenHeight + bottomInset) else topInset
+        map.setInsets(MapInsets(top = top, bottom = bottomInset))
+    }
     DisposableEffect(Unit) {
         onDispose {
             map.setInsets(MapInsets.NONE)
             map.setRoutes(emptyList())
-            map.setPins(DEMO_CAR_PINS, emptyList())
+            map.setUserLocation(null)
+            val camera = map.camera.value
+            map.moveCamera(camera.copy(bearing = 0.0, tilt = 0.0), durationMillis = 0)
         }
     }
+
+    fun end() {
+        ActiveDrive.stop(context)
+        navigator.home()
+    }
+    BackHandler { end() }
 
     NavigationContent(
         frame = frame,
@@ -144,19 +185,33 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         following = following,
         is24h = is24h,
         actions = NavigationActions(
-            onEnd = { navigator.home() },
-            onMute = { muted = !muted }, // TODO(voice): the service's voice part.
+            onEnd = ::end,
+            onMute = { ActiveDrive.setMuted(!muted) },
             onSearch = { navigator.open(Screen.Search()) },
             onOverview = { following = !following },
+            onOverviewLongPress = if (BuildConfig.DEBUG) {
+                {
+                    val d = drive
+                    val r = ActiveDrive.route.value
+                    if (d != null && r != null) ActiveDrive.start(context, d.trip, r, demo = !d.demo)
+                }
+            } else {
+                null
+            },
         ),
         onTopHeight = { topInset = it },
         onBottomHeight = { bottomInset = it },
     )
 }
 
-private const val TICK_MS = 500L
 private const val FOLLOW_ZOOM = 17.0
-private const val DEMO_CAR_PINS = "demo-drive"
+/** Tilted about 45° (the mockup tilts its map further; MapLibre's limit is 60°). */
+private const val FOLLOW_TILT = 45.0
+/** Fixes come about once a second; easing the camera over the same time keeps it gliding. */
+private const val FOLLOW_EASE_MS = 900
+private const val DEMO_EASE_MS = 500
+/** The visible map's centre sits at 70% of the screen height: top inset = 0.4 × height + bottom inset. */
+private const val CAR_HEIGHT_FRACTION_TOP = 0.4f
 
 /** What the navigation screen's buttons do. */
 internal data class NavigationActions(
@@ -164,6 +219,8 @@ internal data class NavigationActions(
     val onMute: () -> Unit = {},
     val onSearch: () -> Unit = {},
     val onOverview: () -> Unit = {},
+    /** Debug builds only: swaps GPS for the demo drive. */
+    val onOverviewLongPress: (() -> Unit)? = null,
 )
 
 /** Mockup 06 drawn from one [NavFrame]; null while the route is still coming. */
@@ -212,6 +269,7 @@ internal fun NavigationContent(
                                 AlertPill(NavigationIcons.Hazard, "School zone", "· check signs")
                             }
                             frame.alert?.let { AlertChipPill(it) }
+                            statusNote(frame)?.let { AlertPill(NavigationIcons.Route, it, null) }
                         }
                     }
                 }
@@ -243,7 +301,8 @@ internal fun NavigationContent(
                 Stat(frame?.let { formatMinutes(it.minutesLeft) } ?: "–", "Left", c.ink, Modifier.weight(1f))
                 Stat(frame?.distanceLeft ?: "–", "To go", c.ink, Modifier.weight(1f))
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(if (following) c.surface2 else c.accent).clickable(onClick = actions.onOverview),
+                    Modifier.size(48.dp).clip(CircleShape).background(if (following) c.surface2 else c.accent)
+                        .combinedClickable(onClick = actions.onOverview, onLongClick = actions.onOverviewLongPress),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(NavigationIcons.Route, if (following) "Show the whole route" else "Follow the car", tint = if (following) c.ink else c.accentInk, modifier = Modifier.size(22.dp))
@@ -251,6 +310,14 @@ internal fun NavigationContent(
             }
         }
     }
+}
+
+/** A quiet note in the chip style for what the drive is doing that the cards can't say; null most of the time. */
+private fun statusNote(frame: NavFrame): String? = when {
+    frame.rerouting -> "Finding a new route"
+    frame.waitingForGps -> "Waiting for GPS"
+    frame.demo -> "Demo drive"
+    else -> null
 }
 
 /** `.navbar .stat`: a 24sp heavy value over an 11sp letter-spaced key. */

@@ -143,13 +143,4 @@ class RouteProvidersTest {
         limiter.throttle { }
         assertEquals(listOf(700L), waits)
     }
-
-    @Test
-    fun `the chosen route is handed over only for its own trip`() = runTest {
-        val route = FakeRouteProvider().routes(FakeRouteProvider.ORIGIN, trip, departure).first()
-        ChosenRoute.set(trip, route)
-        assertNotNull(ChosenRoute.forTrip(trip))
-        assertNull(ChosenRoute.forTrip(trip.reverse().copy(mode = TravelMode.WALKING)))
-        assertFalse(ChosenRoute.forTrip(trip) !== route)
-    }
 }

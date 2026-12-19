@@ -7,6 +7,10 @@
     <!-- The locate button (mockup 01): asked for the first time it's tapped. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Navigation keeps going with the screen off: a location foreground service with an ongoing notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".CalmMapsApplication"
@@ -37,5 +41,10 @@
                 android:name="app.calm.maps.data.driving.DrivingDataInitializer"
                 android:value="androidx.startup" />
         </provider>
+
+        <service
+            android:name=".service.NavigationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
     </application>
 </manifest>

@@ -24,6 +24,16 @@ interface MapController {
     /** Centres on [target], at [zoom] if given (else the current zoom). */
     fun moveTo(target: LatLng, zoom: Double? = null, animate: Boolean = true)
 
+    /**
+     * Moves the camera to [camera]: target, zoom, bearing (degrees clockwise from north, at the top of the screen) and
+     * tilt (degrees from straight down). Eases over [durationMillis]; 0 jumps. Following a moving car calls this about
+     * once a second with a duration to match, so the map glides instead of stepping.
+     */
+    fun moveCamera(camera: CameraState, durationMillis: Int = 600)
+
+    /** Shows the "you are here" marker at [location], or hides it for null. It sits above pins and routes. */
+    fun setUserLocation(location: UserLocation?)
+
     /** Frames every point (a route, a list's pins), clear of the [setInsets] areas. One point just centres on it. */
     fun fitBounds(points: List<LatLng>, animate: Boolean = true)
 
@@ -62,6 +72,12 @@ data class CameraState(
     val bearing: Double = 0.0,
     val tilt: Double = 0.0,
 )
+
+/**
+ * The "you are here" marker: a teal dot in a soft halo, with a pale cone toward [headingDegrees] when the phone knows
+ * which way it faces; or, while [driving], mockup 06's teal arrow pointing along [headingDegrees].
+ */
+data class UserLocation(val point: LatLng, val headingDegrees: Double? = null, val driving: Boolean = false)
 
 /** Covered edges of the map, in dp. */
 data class MapInsets(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f) {

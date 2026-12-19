@@ -18,8 +18,8 @@ import java.time.LocalDateTime
 import kotlin.math.cos
 
 /**
- * Canned routes that look like mockup 05 (and drive like mockup 06), so the route preview and navigation screens demo
- * with no network: three choices in Newtown, Sydney, to Marlowe & Finch on Smith St.
+ * Canned routes that look like mockup 05 (and drive like mockup 06), for previews and tests only: the app routes with
+ * [ValhallaOnlineRouteProvider]. Three choices in Newtown, Sydney, to Marlowe & Finch on Smith St.
  *
  * - 4 min, 1.2 km, via King St (Enmore Rd → right King St → left Church St → right Simmons St → left Smith St);
  * - 5 min, 1.4 km, via Enmore Rd;

@@ -22,7 +22,15 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.visibility
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -66,12 +74,15 @@ class MapLibreController(
     private val visibleLayers = mutableSetOf<MapLayer>()
     private val layerAlerts = mutableMapOf<MapLayer, List<Alert>>()
     private var insets = MapInsets.NONE
+    private var userLocation: UserLocation? = null
+    private var locationImages: LocationMarker? = null
 
     /** Called once the MapView's map is ready. */
     internal fun attach(view: MapView, map: MapLibreMap) {
         this.map = map
         this.context = view.context
         icons = MapIcons(view.context.assets, density)
+        locationImages = LocationMarker(density)
         map.uiSettings.isLogoEnabled = false
         map.uiSettings.isAttributionEnabled = false
         map.cameraPosition = cameraState.value.toMapLibre()
@@ -86,6 +97,7 @@ class MapLibreController(
         // Pins, markers and POI discs are drawn on first use, in the loaded style's colours.
         view.addOnStyleImageMissingListener { id ->
             val s = style ?: map.style ?: return@addOnStyleImageMissingListener
+            locationImages?.draw(id)?.let { return@addOnStyleImageMissingListener s.addImage(id, it) }
             val m = meridian ?: return@addOnStyleImageMissingListener
             icons?.draw(id, m)?.let { s.addImage(id, it) } ?: Log.w(TAG, "No map image called $id")
         }
@@ -114,6 +126,23 @@ class MapLibreController(
             return
         }
         if (animate) m.animateCamera(update) else m.moveCamera(update)
+    }
+
+    override fun moveCamera(camera: CameraState, durationMillis: Int) {
+        val m = map
+        if (m == null) {
+            cameraState.value = camera
+            return
+        }
+        val update = CameraUpdateFactory.newCameraPosition(camera.toMapLibre())
+        // Linear easing: a camera following a car once a second should move at an even pace, not ease in and out.
+        if (durationMillis > 0) m.easeCamera(update, durationMillis, false) else m.moveCamera(update)
+    }
+
+    override fun setUserLocation(location: UserLocation?) {
+        if (location == userLocation) return
+        userLocation = location
+        applyUserLocation()
     }
 
     override fun fitBounds(points: List<LatLng>, animate: Boolean) {
@@ -177,6 +206,8 @@ class MapLibreController(
         meridian = loaded
         m.setStyle(Style.Builder().fromJson(loaded.json)) { s ->
             style = s
+            addUserLocationLayer(s)
+            applyUserLocation()
             applyPins()
             applyRoutes()
             MapLayer.entries.forEach(::applyAlerts)
@@ -221,6 +252,45 @@ class MapLibreController(
             }
         }
         source.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    /**
+     * The marker's source and layer, added on top of the style (the Meridian styles don't define them). The marker
+     * turns with the map (`rotation-alignment: map`, so a heading stays true) but stands up off a tilted map
+     * (`pitch-alignment: viewport`), as mockup 06 draws its puck.
+     */
+    private fun addUserLocationLayer(s: Style) {
+        if (s.getSource(LOCATION_SOURCE) == null) s.addSource(GeoJsonSource(LOCATION_SOURCE))
+        if (s.getLayer(LOCATION_LAYER) != null) return
+        s.addLayer(
+            SymbolLayer(LOCATION_LAYER, LOCATION_SOURCE).withProperties(
+                iconImage(Expression.get(PROP_ICON)),
+                iconRotate(Expression.get(PROP_BEARING)),
+                iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+                iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                iconAllowOverlap(true),
+                iconIgnorePlacement(true),
+            ),
+        )
+    }
+
+    private fun applyUserLocation() {
+        val source = style?.getSourceAs<GeoJsonSource>(LOCATION_SOURCE) ?: return
+        val at = userLocation
+        if (at == null) {
+            source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            return
+        }
+        val image = when {
+            at.driving -> LocationMarker.ARROW
+            at.headingDegrees != null -> LocationMarker.DOT_HEADING
+            else -> LocationMarker.DOT
+        }
+        val feature = Feature.fromGeometry(at.point.toPoint()).apply {
+            addStringProperty(PROP_ICON, image)
+            addNumberProperty(PROP_BEARING, at.headingDegrees ?: 0.0)
+        }
+        source.setGeoJson(feature)
     }
 
     private fun applyAlerts(layer: MapLayer) {
@@ -288,6 +358,9 @@ class MapLibreController(
         private const val PIN_SOURCE = "calm-pins"
         private const val PIN_LAYER = "calm-pins"
         private const val ROUTE_SOURCE = "calm-routes"
+        private const val LOCATION_SOURCE = "calm-location"
+        private const val LOCATION_LAYER = "calm-location"
+        private const val PROP_BEARING = "bearing"
 
         private const val PROP_GROUP = "group"
         private const val PROP_ID = "id"
