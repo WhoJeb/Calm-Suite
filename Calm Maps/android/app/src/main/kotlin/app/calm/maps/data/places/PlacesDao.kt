@@ -43,6 +43,9 @@ interface PlacesDao {
     @Query("SELECT * FROM place_role")
     suspend fun roles(): List<PlaceRoleEntity>
 
+    @Query("SELECT * FROM alias ORDER BY createdAt")
+    suspend fun aliases(): List<AliasEntity>
+
     @Upsert
     suspend fun upsertPlace(place: PlaceEntity)
 
@@ -73,4 +76,8 @@ interface PlacesDao {
 
     @Query("DELETE FROM alias WHERE `key` = :key")
     suspend fun deleteAlias(key: String)
+
+    /** Forgets the words taught for particular places (`targetKind` PLACE) that are among [placeIds]. */
+    @Query("DELETE FROM alias WHERE targetKind = 'PLACE' AND target IN (:placeIds)")
+    suspend fun deletePlaceAliases(placeIds: List<String>)
 }

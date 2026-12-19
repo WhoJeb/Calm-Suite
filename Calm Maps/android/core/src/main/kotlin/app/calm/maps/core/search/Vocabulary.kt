@@ -7,25 +7,28 @@ import kotlinx.serialization.json.Json
 import java.time.Instant
 
 /**
- * What an alias stands for: one or more Calm categories, brands (display form, `McDonald's`), attributes a
+ * What an alias stands for: one or more Calm categories, brands (display form, `McDonald's`), particular stored
+ * places (their ids, for a word the user taught: "the good servo"), attributes a
  * place must have (`toilets=yes`), or "open now". [asModifier] is the meaning used instead when the query
  * already names a category: `toilets` alone finds public toilets, `servo toilets` finds servos with toilets.
  */
 data class AliasMeaning(
     val categories: Set<String> = emptySet(),
     val brands: Set<String> = emptySet(),
+    val placeIds: Set<String> = emptySet(),
     val attributes: Map<String, String> = emptyMap(),
     val openNow: Boolean = false,
     val asModifier: AliasMeaning? = null,
 ) {
     /** True when the meaning only narrows other results (`open now`, `with a toilet`) rather than naming places. */
-    val isModifierOnly: Boolean get() = categories.isEmpty() && brands.isEmpty()
+    val isModifierOnly: Boolean get() = categories.isEmpty() && brands.isEmpty() && placeIds.isEmpty()
 }
 
 /** One alias found in a query: words `start until end` mean [meaning]. */
 data class AliasRun(val start: Int, val end: Int, val words: List<String>, val meaning: AliasMeaning)
 
-enum class AliasTarget { CATEGORY, BRAND }
+/** What a taught word stands for: a kind of place, a brand, or one particular stored place (its id). */
+enum class AliasTarget { CATEGORY, BRAND, PLACE }
 
 /** An alias the user taught ("Didn't find it? Tell me what you meant"), kept as plain data (ADR 0006 decision 4.6). */
 data class UserAlias(val term: String, val targetKind: AliasTarget, val target: String, val createdAt: Instant) {
@@ -33,6 +36,7 @@ data class UserAlias(val term: String, val targetKind: AliasTarget, val target: 
         get() = when (targetKind) {
             AliasTarget.CATEGORY -> AliasMeaning(categories = setOf(target))
             AliasTarget.BRAND -> AliasMeaning(brands = setOf(target))
+            AliasTarget.PLACE -> AliasMeaning(placeIds = setOf(target))
         }
 
     companion object {

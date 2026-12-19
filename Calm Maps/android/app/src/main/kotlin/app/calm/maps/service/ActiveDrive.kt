@@ -7,6 +7,9 @@ import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.Trip
 import app.calm.maps.core.trip.stopsReached
+import app.calm.maps.data.parking.DriveEnd
+import app.calm.maps.data.parking.Parking
+import app.calm.maps.data.parking.ParkingRules
 import app.calm.maps.data.trips.TripPlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -74,11 +77,14 @@ object ActiveDrive {
         val guide = voice ?: VoiceGuide(app).also { voice = it }
         val planner = TripPlanner.get(app)
         planner.driving(trip)
+        // Remember where I parked: a drive starting away from the parked car takes it along, so the spot goes.
+        Parking.get(app).driveStarted(container.location.lastKnown()?.position ?: route.geometry.firstOrNull(), trip.mode, demo)
+        parked = false
         driveFlow.value = Drive(trip, route, demo)
         job = scope.launch {
             // Subscribed before the session runs, so its first line (said as it starts) isn't missed.
             launch(start = CoroutineStart.UNDISPATCHED) { session.frames.collect { frameFlow.value = it } }
-            launch(start = CoroutineStart.UNDISPATCHED) { followStops(session, guide, planner) }
+            launch(start = CoroutineStart.UNDISPATCHED) { followStops(app, session, guide, planner) }
             launch(start = CoroutineStart.UNDISPATCHED) { session.currentRoute.collect { routeFlow.value = it } }
             launch(start = CoroutineStart.UNDISPATCHED) { session.spoken.collect { line -> if (!mutedFlow.value) guide.say(line) } }
             session.run()
@@ -86,8 +92,12 @@ object ActiveDrive {
         if (container.location.hasPermission()) NavigationService.start(app)
     }
 
-    /** Ends the drive: stops GPS, the voice and the notification. The trip in progress is kept for "Resume trip?". */
+    /**
+     * Ends the drive: stops GPS, the voice and the notification. The trip in progress is kept for "Resume trip?".
+     * Ended close to the destination, the car's spot is saved (spec "Remember where I parked").
+     */
     fun stop(context: Context) {
+        parkAtEnd(context.applicationContext, arrived = false)
         stopSession()
         driveFlow.value = null
         frameFlow.value = null
@@ -105,14 +115,16 @@ object ActiveDrive {
     /**
      * A trip of several stops: passing one along the way says so ("You've reached Servo. Next, Mum's.") and the drive
      * carries on to the next leg; the trip in progress counts it, so a resumed trip skips it. Arriving at the
-     * destination ends the trip in progress. Ending the drive any other way (End, back) keeps it, for "Resume trip?".
+     * destination ends the trip in progress and saves where the car is parked. Ending the drive any other way (End,
+     * back) keeps it, for "Resume trip?".
      */
-    private suspend fun followStops(session: DriveSession, guide: VoiceGuide, planner: TripPlanner) {
+    private suspend fun followStops(app: Context, session: DriveSession, guide: VoiceGuide, planner: TripPlanner) {
         var route: Route? = null
         var last = 0
         session.frames.collect { frame ->
             if (frame.arrived) {
                 planner.finish()
+                parkAtEnd(app, arrived = true)
                 return@collect
             }
             val current = session.currentRoute.value
@@ -130,6 +142,21 @@ object ActiveDrive {
             }
             last = index
         }
+    }
+
+    /** Whether this drive has already saved the car's spot (arrival, then End, saves once). */
+    private var parked = false
+
+    /** The end-of-drive hook: hands how the drive ended to [Parking], which saves the spot when it should. */
+    private fun parkAtEnd(app: Context, arrived: Boolean) {
+        val d = driveFlow.value ?: return
+        if (parked) return
+        val container = (app as CalmMapsApplication).container
+        val lastFix = container.location.latest.value?.position ?: frameFlow.value?.position
+        val end = DriveEnd(arrived, lastFix, d.trip.destination?.position, d.trip.mode, d.demo)
+        if (ParkingRules.spotAtEnd(end) == null) return
+        parked = true
+        Parking.get(app).driveEnded(end)
     }
 
     private fun stopSession() {

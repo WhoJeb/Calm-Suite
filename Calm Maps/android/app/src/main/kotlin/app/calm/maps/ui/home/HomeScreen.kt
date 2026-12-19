@@ -49,6 +49,9 @@ import app.calm.maps.data.places.MockupSeed
 import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.data.places.nearbyLocality
 import app.calm.maps.data.places.withPlaces
+import app.calm.maps.data.parking.Parking
+import app.calm.maps.data.parking.ParkingRules
+import app.calm.maps.ui.routepreview.RoutePreviewIcons
 import app.calm.maps.data.settings.LayerSettings
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
@@ -107,6 +110,10 @@ fun HomeScreen(navigator: Navigator) {
     val addresses = remember { HomeAddresses.get(context) }
     val tipPending by addresses.tipPending.collectAsState()
     val addressStatus by addresses.status.collectAsState()
+    // Remember where I parked: a chip while a spot is saved, with how far it is from the phone's last known position.
+    val parking = remember { Parking.get(context) }
+    val car by parking.repository.car.collectAsState(initial = null)
+    val here by LocalAppContainer.current.location.latest.collectAsState()
 
     HomeContent(
         suburb = suburb,
@@ -133,6 +140,8 @@ fun HomeScreen(navigator: Navigator) {
             navigator.open(Screen.Downloads)
         },
         onDismissAddressesTip = addresses::tipDone,
+        parkedCar = car?.let { ParkingRules.chipText(it.point, here?.position) },
+        onParkedCar = { car?.let { navigator.open(Screen.PlaceCard(it.asPlace())) } },
     )
     // A tapped camera or RBT marker's card, over Home.
     DrivingAlertCardHost(map)
@@ -157,6 +166,8 @@ fun HomeContent(
     addressesTip: String? = null,
     onAddressesTip: () -> Unit = {},
     onDismissAddressesTip: () -> Unit = {},
+    parkedCar: String? = null,
+    onParkedCar: () -> Unit = {},
 ) {
     val c = M.colors
     // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
@@ -207,7 +218,7 @@ fun HomeContent(
 
         // One-tap chips, 14dp above the search bar; they run off the right edge and scroll.
         QuickChips(
-            home, work, lists, onPlace, onQuery, onSavedLists, onSearch,
+            home, work, lists, onPlace, onQuery, onSavedLists, onSearch, parkedCar, onParkedCar,
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = bottom + 72.dp - CHIP_SHADOW_ROOM),
         )
         SearchBar(
@@ -228,6 +239,8 @@ private fun QuickChips(
     onQuery: (String) -> Unit,
     onSavedLists: () -> Unit,
     onSetShortcut: () -> Unit,
+    parkedCar: String?,
+    onParkedCar: () -> Unit,
     modifier: Modifier,
 ) {
     val c = M.colors
@@ -236,6 +249,14 @@ private fun QuickChips(
         modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, top = CHIP_SHADOW_ROOM, bottom = CHIP_SHADOW_ROOM),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // The parked car first, while a spot is saved (not in the mockups: the `.pillchip` with the car icon).
+        // "Car · 350 m" reads as the suburb pill does: the name, then the muted "· 350 m".
+        if (parkedCar != null) {
+            PillChip(
+                parkedCar.substringBefore(" "), icon = RoutePreviewIcons.Car, iconTint = c.accentIcon,
+                sub = parkedCar.substringAfter(" ", "").ifEmpty { null }, onClick = onParkedCar,
+            )
+        }
         PillChip(
             if (home.place != null) "Home" else "Set Home", icon = CalmIcons.Home, iconTint = c.accentIcon,
             sub = home.minutes?.takeIf { home.place != null }?.let { "$it min" },
@@ -305,6 +326,7 @@ private fun HomePreview(c: MeridianColors) {
                 home = Shortcut(home, 12), work = Shortcut(work, 25),
                 lists = withPlaces(MockupSeed.lists, MockupSeed.places),
                 onPlace = {}, onQuery = {}, onSearch = {}, onSavedLists = {}, onLayers = {}, onLocate = {}, onProfile = {},
+                parkedCar = "Car \u00B7 350 m".takeIf { c.dark },
             )
         }
     }

@@ -3,6 +3,7 @@ package app.calm.maps.core.search
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -81,6 +82,16 @@ class VocabularyTest {
     fun aUserAliasOverridesTheBuiltInOne() {
         val mine = Vocabulary(listOf(UserAlias("Servo", AliasTarget.BRAND, "Ampol", taught)))
         assertEquals(AliasMeaning(brands = setOf("Ampol")), mine.find(listOf("servo")).single().meaning)
+    }
+
+    @Test
+    fun aUserAliasCanMeanOneParticularPlace() {
+        val id = "5f0c6a52-7d0e-4c1c-9a57-1f1d1c1e2a3b"
+        val mine = Vocabulary(listOf(UserAlias("the good servo", AliasTarget.PLACE, id, taught)))
+        val run = mine.find(Normalise.words("the good servo")).single()
+        assertEquals(AliasMeaning(placeIds = setOf(id)), run.meaning)
+        assertEquals(0 until 3, run.start until run.end)
+        assertFalse(run.meaning.isModifierOnly)
     }
 
     @Test

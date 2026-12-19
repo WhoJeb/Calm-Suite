@@ -151,6 +151,25 @@ class SavedPlacesRepositoryTest {
     }
 
     @Test
+    fun `a place a taught word stands for is never pruned`() = runTest {
+        val servo = repository.recordUse(house)
+        repository.addAlias(UserAlias("the good servo", AliasTarget.PLACE, servo.id.toString(), Instant.EPOCH))
+        repeat(StoredPlaces.RECENTS_CAP) { i ->
+            repository.recordUse(Place(LatLng(-33.0 - i * 0.001, 151.0), name = "Spot $i", source = PlaceSource.USER))
+        }
+        assertTrue(servo.id in repository.allStored().map { it.id })
+    }
+
+    @Test
+    fun `deleting a place forgets the words taught for it`() = runTest {
+        val servo = repository.recordUse(house)
+        repository.addAlias(UserAlias("the good servo", AliasTarget.PLACE, servo.id.toString(), Instant.EPOCH))
+        repository.addAlias(UserAlias("bowlo", AliasTarget.CATEGORY, "club", Instant.EPOCH))
+        repository.delete(servo.id!!)
+        assertEquals(listOf("bowlo"), repository.aliases.first().map { it.term })
+    }
+
+    @Test
     fun `taught words are kept once per spelling`() = runTest {
         repository.addAlias(UserAlias("Bottle-O", AliasTarget.CATEGORY, "liquor", Instant.EPOCH))
         repository.addAlias(UserAlias("bottleo", AliasTarget.CATEGORY, "liquor", Instant.EPOCH.plusSeconds(1)))

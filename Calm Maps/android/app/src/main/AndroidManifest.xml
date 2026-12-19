@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Whether the phone is online: the map uses a downloaded city's file when there's no signal. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- "Save parking when the phone leaves my car's Bluetooth" (data/parking): off by default, asked for only when
+         the user turns it on. It lists paired devices to pick the car and hears the car disconnect. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
     <application
         android:name=".CalmMapsApplication"
@@ -88,6 +91,29 @@
             <meta-data
                 android:name="app.calm.maps.data.driving.DrivingDataInitializer"
                 android:value="androidx.startup" />
+        </provider>
+
+        <!-- The car's Bluetooth disconnecting saves the parking spot. Switched on only while that setting is on
+             (CarBluetoothReceiver.setEnabled); only senders holding BLUETOOTH_CONNECT (the Bluetooth stack) reach it. -->
+        <receiver
+            android:name=".data.parking.CarBluetoothReceiver"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BLUETOOTH_CONNECT">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The parked car's photo: the system camera writes it into files/parking/ through this provider. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/parking_photos" />
         </provider>
 
         <service

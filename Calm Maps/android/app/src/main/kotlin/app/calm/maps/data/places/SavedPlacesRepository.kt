@@ -3,6 +3,7 @@ package app.calm.maps.data.places
 import app.calm.maps.core.geo.Geo
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Place
+import app.calm.maps.core.search.AliasTarget
 import app.calm.maps.core.search.UserAlias
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -212,7 +213,12 @@ class StoredSavedPlacesRepository(
         result!!
     }
 
-    override suspend fun delete(id: UUID) = writes.withLock { dao.deletePlaces(listOf(id.toString())) }
+    override suspend fun delete(id: UUID) = writes.withLock {
+        transact {
+            dao.deletePlaces(listOf(id.toString()))
+            dao.deletePlaceAliases(listOf(id.toString()))
+        }
+    }
 
     override suspend fun addAlias(alias: UserAlias) = dao.upsertAlias(PlaceRows.toEntity(alias))
 
@@ -255,8 +261,10 @@ class StoredSavedPlacesRepository(
         if (row != null && row.label == role.label) dao.upsertPlace(row.copy(label = null))
     }
 
+    /** Lets old recents go, but never a role's place or a place a taught word stands for. */
     private suspend fun prune() {
-        val keep = dao.roles().map { UUID.fromString(it.placeId) }.toSet()
+        val taught = dao.aliases().filter { it.targetKind == AliasTarget.PLACE.name }.mapNotNull { runCatching { UUID.fromString(it.target) }.getOrNull() }
+        val keep = dao.roles().map { UUID.fromString(it.placeId) }.toSet() + taught
         val ids = StoredPlaces.toPrune(allStored(), keep)
         if (ids.isNotEmpty()) dao.deletePlaces(ids.map { it.toString() })
     }

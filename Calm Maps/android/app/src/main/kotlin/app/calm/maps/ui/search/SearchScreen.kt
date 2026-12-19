@@ -86,6 +86,11 @@ import app.calm.maps.data.search.SearchPoints
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.M
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.TextRange
+import app.calm.maps.core.search.Normalise
+import kotlinx.coroutines.launch
 
 /**
  * Mockup screen 02 ("02 · Search"): a full sheet of results with the search box right above the keyboard.
@@ -121,11 +126,17 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
             searchPoint = points.searchPoint,
         )
     }
-    // The user's own words join the built-in vocabulary (ADR 0006 decision 4.6).
-    val aliases by repository.aliases.collectAsState(initial = emptyList())
+    // The user's own words join the built-in vocabulary (ADR 0006 decision 4.6), and count from the next search: a
+    // word just taught (or deleted) reruns the box's text.
+    val aliases by repository.aliases.collectAsState(initial = null)
     LaunchedEffect(aliases) {
-        if (aliases.isNotEmpty()) model.engine = PlaceSearch(Search(aliases), container.localSearch, container.onlineSearch)
+        val mine = aliases ?: return@LaunchedEffect
+        model.engine = PlaceSearch(Search(mine), container.localSearch, container.onlineSearch)
+        model.refresh()
     }
+    // "Didn't find it? Tell me what you meant", and the "Your words" list (TeachPanels.kt).
+    var teaching by remember { mutableStateOf<TeachStep?>(null) }
+    var yourWords by remember { mutableStateOf(false) }
     val home by repository.home.collectAsState(initial = null)
     val work by repository.work.collectAsState(initial = null)
     val recents by repository.recents.collectAsState(initial = emptyList())
@@ -141,6 +152,16 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     val planner = remember { TripPlanner.get(context) }
 
     fun open(place: Place) {
+        (teaching as? TeachStep.PickPlace)?.let { step ->
+            // Teaching a word for a particular place: it is stored (so the word has an id to stand for), then taught.
+            scope.launch {
+                val stored = repository.recordUse(place)
+                repository.addAlias(TeachWords.place(step.term, stored, container.clock.instant()))
+                teaching = null
+                model.field = TextFieldValue(step.term, TextRange(step.term.length))
+            }
+            return
+        }
         if (state.pickStop) {
             // "+ Stop" on the route preview: the place joins the trip being planned, and the preview comes back.
             planner.addStop(Stop(place))
@@ -164,6 +185,61 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
     }
     DisposableEffect(Unit) { onDispose { map.setInsets(MapInsets.NONE); map.setPins(PinGroups.SEARCH, emptyList()) } }
 
+    BackHandler(enabled = teaching != null || yourWords) {
+        val step = teaching
+        if (step is TeachStep.PickPlace) model.field = TextFieldValue(step.term, TextRange(step.term.length))
+        teaching = null
+        yourWords = false
+    }
+    val panel: (@Composable () -> Unit)? = when {
+        yourWords -> {
+            {
+                val stored by produceState(emptyMap<String, Place>(), aliases) {
+                    value = repository.allStored().associateBy { it.id.toString() }
+                }
+                YourWordsPanel(
+                    aliases = aliases.orEmpty(),
+                    places = stored,
+                    onRename = { alias, text ->
+                        val renamed = TeachWords.rename(alias, text)
+                        if (renamed != null) {
+                            scope.launch {
+                                if (Normalise.compact(alias.term) != Normalise.compact(renamed.term)) repository.deleteAlias(alias.term)
+                                repository.addAlias(renamed)
+                            }
+                        }
+                        renamed != null
+                    },
+                    onDelete = { alias -> scope.launch { repository.deleteAlias(alias.term) } },
+                    onDone = { yourWords = false; focus.requestFocus() },
+                )
+            }
+        }
+        teaching is TeachStep.Choose -> {
+            val term = teaching!!.term
+            ({
+                ChoosePanel(
+                    term = term,
+                    onCategory = { key ->
+                        scope.launch {
+                            repository.addAlias(TeachWords.category(term, key, container.clock.instant()))
+                            teaching = null
+                        }
+                    },
+                    onParticularPlace = {
+                        teaching = TeachStep.PickPlace(term)
+                        model.clear()
+                        focus.requestFocus()
+                        keyboard?.show()
+                    },
+                    onCancel = { teaching = null },
+                )
+            })
+        }
+        else -> null
+    }
+    val picking = teaching as? TeachStep.PickPlace
+
     SearchSheet(
         ui = model.ui,
         field = model.field,
@@ -181,8 +257,27 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
         onClear = { if (model.field.text.isEmpty()) navigator.back() else { model.clear(); focus.requestFocus() } },
         onDropPin = if (state.pickStop) null else ({ navigator.replace(Screen.DroppedPin(model.origin)) }),
         onSearchKey = { keyboard?.hide() },
-        placeholder = if (state.pickStop) "Search for a stop" else "Search places or addresses",
+        placeholder = when {
+            picking != null -> "Search for the place you meant"
+            state.pickStop -> "Search for a stop"
+            else -> "Search places or addresses"
+        },
         sheet = sheet,
+        panel = panel,
+        note = picking?.let { step ->
+            {
+                PickPlaceNote(step.term, onCancel = {
+                    teaching = null
+                    model.field = TextFieldValue(step.term, TextRange(step.term.length))
+                })
+            }
+        },
+        onTeach = if (teaching == null) ({ term ->
+            teaching = TeachStep.Choose(term)
+            keyboard?.hide()
+            focusManager.clearFocus()
+        }) else null,
+        onYourWords = if (teaching == null) ({ yourWords = true; keyboard?.hide(); focusManager.clearFocus() }) else null,
         focusRequester = focus,
         onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) },
     )
@@ -209,6 +304,14 @@ internal fun SearchSheet(
     onDropPin: (() -> Unit)?,
     sheet: SheetState,
     modifier: Modifier = Modifier,
+    /** Drawn instead of the results (the teach flow's steps, "Your words"). */
+    panel: (@Composable () -> Unit)? = null,
+    /** A line above the results (teaching a word for a particular place). */
+    note: (@Composable () -> Unit)? = null,
+    /** "Tell me what you meant" for these words; null hides it. */
+    onTeach: ((String) -> Unit)? = null,
+    /** Opens "Your words" from the empty box; null hides the link. */
+    onYourWords: (() -> Unit)? = null,
     onSearchKey: () -> Unit = {},
     placeholder: String = "Search places or addresses",
     focusRequester: FocusRequester = remember { FocusRequester() },
@@ -232,16 +335,22 @@ internal fun SearchSheet(
                 if (ui.offline) {
                     Text("Offline: showing saved places", style = resultLineStyle(), modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp))
                 }
+                if (panel == null) note?.invoke()
                 Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val teach = ui.teach?.takeIf { onTeach != null }
                     when {
-                        ui.groups.isNotEmpty() -> ResultList(ui, onOpen, onFill, onShowAll)
+                        panel != null -> panel()
+                        ui.groups.isNotEmpty() -> ResultList(ui, onOpen, onFill, onShowAll, teach?.let { t -> { onTeach?.invoke(t) } }, onYourWords)
                         ui.needsSignal -> Notice("This short link needs signal to open.")
-                        ui.noMatch -> Notice(
-                            "No match for \u2018${ui.text}\u2019",
-                            linkIcon = CalmIcons.Pin,
-                            link = onDropPin?.let { "Drop a pin instead" },
-                            onLink = onDropPin ?: {},
-                        )
+                        ui.noMatch -> Column {
+                            Notice(
+                                "No match for \u2018${ui.text}\u2019",
+                                linkIcon = CalmIcons.Pin,
+                                link = onDropPin?.let { "Drop a pin instead" },
+                                onLink = onDropPin ?: {},
+                            )
+                            if (teach != null) TeachLink(teach) { onTeach?.invoke(teach) }
+                        }
                     }
                 }
                 SearchBox(
@@ -257,7 +366,14 @@ internal fun SearchSheet(
 
 /** The grouped rows that fit, then the "Show all" link (mockup 02). */
 @Composable
-private fun ResultList(ui: SearchUi, onOpen: (SearchRow) -> Unit, onFill: (SearchRow) -> Unit, onShowAll: () -> Unit) {
+private fun ResultList(
+    ui: SearchUi,
+    onOpen: (SearchRow) -> Unit,
+    onFill: (SearchRow) -> Unit,
+    onShowAll: () -> Unit,
+    onTeach: (() -> Unit)? = null,
+    onYourWords: (() -> Unit)? = null,
+) {
     var budget = MAX_ROWS
     val items = buildList {
         for ((i, g) in ui.groups.withIndex()) {
@@ -276,7 +392,13 @@ private fun ResultList(ui: SearchUi, onOpen: (SearchRow) -> Unit, onFill: (Searc
                 is ListItem.Result -> ResultRow(item.row, onOpen = { onOpen(item.row) }, onFill = { onFill(item.row) })
             }
         },
-        footer = { if (!ui.suggestions) ShowAllLink(ui.total, onShowAll) },
+        footer = {
+            Column {
+                if (!ui.suggestions) ShowAllLink(ui.total, onShowAll)
+                if (!ui.suggestions && onTeach != null) ui.teach?.let { TeachLink(it, onTeach) }
+                if (ui.suggestions && onYourWords != null) PeachLink("Your words", CalmIcons.Edit, onYourWords)
+            }
+        },
     )
 }
 
@@ -352,7 +474,7 @@ private fun ShowAllLink(total: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PeachLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+internal fun PeachLink(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val c = M.colors
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 20.dp, top = 10.dp),
