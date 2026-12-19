@@ -8,6 +8,7 @@ import app.calm.maps.core.offline.FileRangeSource
 import app.calm.maps.core.offline.HttpRangeSource
 import app.calm.maps.core.offline.PmtilesReader
 import app.calm.maps.core.offline.SourceChanged
+import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.ui.map.MapSources
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -24,8 +25,8 @@ import java.time.Instant
 
 /**
  * Downloads one city (ADR 0005 decision 2): the map first, cut from the Protomaps build by range requests
- * ([ExtractRun], resumable), then every registered [CityPartBuilder] (search, addresses, routes), then a manifest,
- * then one rename puts the new folder in place. Run by [DownloadJobService], as a user-initiated data transfer job when
+ * ([ExtractRun], resumable), then every registered [CityPartBuilder] (search, addresses, routes), then the driving data
+ * of the states it touches ([fetchDrivingData], ADR 0008), then a manifest, then one rename puts the new folder in place. Run by [DownloadJobService], as a user-initiated data transfer job when
  * the user started it (no 10-minute limit), or as a plain job that Android stops after about 10 minutes and runs
  * again ([DownloadPlans]).
  *
@@ -35,6 +36,7 @@ import java.time.Instant
  * Done markers in the building folder say which steps are finished.
  */
 class CityDownloadRun(context: Context, private val host: TransferHost) {
+    private val app = context.applicationContext
     private val downloads = CityDownloads.get(context)
     private val dao = downloads.registry
     private val files = downloads.files
@@ -56,6 +58,11 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
                 File(building, MAP_DONE).createNewFile()
             }
             val built = buildParts(city, building, mapFile) ?: return TransferHost.Result.RETRY
+            if (!File(building, DRIVING_DONE).exists()) {
+                fetchDrivingData(city)
+                if (isStopped) return TransferHost.Result.RETRY
+                File(building, DRIVING_DONE).createNewFile()
+            }
             // A rerun after a kill may find the map already renamed.
             val named = files.versionedMapIn(building)
             if (named == null) {
@@ -150,6 +157,28 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
             finished
         } finally {
             reporter.cancel()
+        }
+    }
+
+    /**
+     * The driving data for every state the city's area touches (ADR 0008 amendment 2026-12-20): each camera list, and
+     * the camera usage files where the state has them, as part of the download, under the download's own network rule.
+     * Lists fetched within the day are skipped. A failure never fails the download: it is logged, and the last good
+     * copies stay (the Driving data screen shows them as out of date).
+     */
+    private suspend fun fetchDrivingData(city: CityWithParts) {
+        val driving = DrivingData.get(app)
+        // A new download turns its states on (CityDownloads.add); make sure that has happened before reading them.
+        runCatching { downloads.followCameraStates(driving) }
+        val states = DownloadCameras.toFetch(city.city.area, driving.settings.enabledStates.value)
+        if (states.isEmpty()) return
+        showProgress(city.city.name, "Cameras · " + states.joinToString(", ") { it.code }, 0, 0)
+        try {
+            driving.cameras.refreshForDownload(states)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Driving data for ${city.city.id} didn't finish", e)
         }
     }
 
@@ -260,6 +289,7 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
         /** The download notification's channel, shared with the route files job (data/offline/routes). */
         internal const val CHANNEL_ID = "city-downloads"
         private const val MAP_DONE = "map.done"
+        private const val DRIVING_DONE = "driving.done"
         private const val TAG = "CityDownload"
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 

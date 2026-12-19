@@ -1,0 +1,509 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API 0.7.62.11 87bfad18",
+ "osm3s": {
+  "timestamp_osm_base": "2026-12-19T13:51:29Z",
+  "timestamp_areas_base": "2026-12-19T07:44:36Z",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+ },
+ "elements": [
+  {
+   "type": "node",
+   "id": 8653655045,
+   "lat": -37.8264881,
+   "lon": 140.7745485,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "50",
+    "ref": "84 Safety Camera 50 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9213020098,
+   "lat": -27.2982769,
+   "lon": 133.6158075,
+   "tags": {
+    "direction": "backward",
+    "highway": "speed_camera",
+    "maxspeed": "110",
+    "ref": "Reg Safety Camera 110 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 7613584920,
+   "lat": -35.686927,
+   "lon": 139.8493168,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "110",
+    "ref": "607, 609, 611 Safety Camera 110 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9176459768,
+   "lat": -35.2669328,
+   "lon": 138.5357396,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "100",
+    "ref": "613. 615. 617 Safety Camera 100 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9176459769,
+   "lat": -35.2665504,
+   "lon": 138.5356253,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "100",
+    "ref": "613. 615. 617 Safety Camera 100 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8653782517,
+   "lat": -34.9750544,
+   "lon": 138.5379068,
+   "tags": {
+    "direction": "229",
+    "highway": "speed_camera",
+    "maxspeed": "60",
+    "ref": "117 Safety Camera 60 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 1811229414,
+   "lat": -35.0030716,
+   "lon": 138.5755869,
+   "tags": {
+    "crossing": "traffic_signals",
+    "highway": "crossing"
+   }
+  },
+  {
+   "type": "node",
+   "id": 1811229419,
+   "lat": -35.0033138,
+   "lon": 138.575606
+  },
+  {
+   "type": "node",
+   "id": 11542709890,
+   "lat": -35.0031482,
+   "lon": 138.5755926,
+   "tags": {
+    "highway": "traffic_signals",
+    "traffic_signals": "pedestrian_crossing",
+    "traffic_signals:direction": "forward"
+   }
+  },
+  {
+   "type": "node",
+   "id": 250120325,
+   "lat": -34.8774882,
+   "lon": 138.5383964,
+   "tags": {
+    "crossing:barrier": "full",
+    "railway": "level_crossing"
+   }
+  },
+  {
+   "type": "node",
+   "id": 250120350,
+   "lat": -34.8771132,
+   "lon": 138.538744
+  },
+  {
+   "type": "node",
+   "id": 1903231220,
+   "lat": -34.8780672,
+   "lon": 138.5377062
+  },
+  {
+   "type": "node",
+   "id": 1909739612,
+   "lat": -34.8775283,
+   "lon": 138.5382483,
+   "tags": {
+    "crossing:barrier": "half",
+    "railway": "level_crossing"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8660760269,
+   "lat": -34.8773575,
+   "lon": 138.5385211,
+   "tags": {
+    "direction": "221",
+    "highway": "speed_camera",
+    "maxspeed": "50",
+    "ref": "147 Safety Camera 50 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8660760270,
+   "lat": -34.8776001,
+   "lon": 138.5381729,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "50",
+    "ref": "148 Safety Camera 50 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11459292405,
+   "lat": -34.87759,
+   "lon": 138.5381829,
+   "tags": {
+    "highway": "traffic_signals",
+    "traffic_signals": "pedestrian_crossing;level_crossing",
+    "traffic_signals:direction": "forward"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11459292406,
+   "lat": -34.8773696,
+   "lon": 138.5385113,
+   "tags": {
+    "highway": "traffic_signals",
+    "traffic_signals": "pedestrian_crossing;level_crossing",
+    "traffic_signals:direction": "forward"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13396471077,
+   "lat": -34.8776451,
+   "lon": 138.5380799,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "50"
+   }
+  },
+  {
+   "type": "node",
+   "id": 13396471078,
+   "lat": -34.8774497,
+   "lon": 138.5384979,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "50"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9099414813,
+   "lat": -34.9988921,
+   "lon": 138.7101867,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "100",
+    "ref": "Reg Safety Camera 100 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 9760847710,
+   "lat": -34.998818,
+   "lon": 138.7095725,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "90",
+    "ref": "Reg Safety Camera 90 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 1799245805,
+   "lat": -34.9093704,
+   "lon": 138.6280036
+  },
+  {
+   "type": "node",
+   "id": 1879316714,
+   "lat": -34.9091111,
+   "lon": 138.628222
+  },
+  {
+   "type": "node",
+   "id": 8653653966,
+   "lat": -34.9092806,
+   "lon": 138.6280793,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60",
+    "ref": "92 Safety Camera 60 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 11535013339,
+   "lat": -34.9092821,
+   "lon": 138.628078,
+   "tags": {
+    "highway": "traffic_signals",
+    "traffic_signals": "signal",
+    "traffic_signals:direction": "backward"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8663709633,
+   "lat": -34.6943467,
+   "lon": 138.583717,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "110",
+    "ref": "630, 632, 634 Safety Camera 110 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8663709634,
+   "lat": -34.6942616,
+   "lon": 138.5833554,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "110",
+    "ref": "630, 632, 634 Safety Camera 110 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 246854884,
+   "lat": -34.7638162,
+   "lon": 138.6429824
+  },
+  {
+   "type": "node",
+   "id": 689564608,
+   "lat": -34.7638039,
+   "lon": 138.6424015,
+   "tags": {
+    "railway": "level_crossing"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8978485379,
+   "lat": -34.7638071,
+   "lon": 138.6425538,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "60",
+    "ref": "47 Safety Camera 60 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8663680045,
+   "lat": -34.6043102,
+   "lon": 138.7013304,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "110",
+    "ref": "631, 633, 635 Safety Camera 110 Km/h"
+   }
+  },
+  {
+   "type": "node",
+   "id": 8663680046,
+   "lat": -34.6044695,
+   "lon": 138.7013951,
+   "tags": {
+    "highway": "speed_camera",
+    "maxspeed": "110",
+    "ref": "631, 633, 635 Safety Camera 110 Km/h"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 18914034,
+   "members": [
+    {
+     "type": "node",
+     "ref": 1811229419,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 1811229414,
+     "role": "to"
+    },
+    {
+     "type": "node",
+     "ref": 11542709890,
+     "role": "force"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 17054628,
+   "members": [
+    {
+     "type": "node",
+     "ref": 250120350,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 8660760269,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 11459292406,
+     "role": "force"
+    },
+    {
+     "type": "node",
+     "ref": 250120325,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 17054629,
+   "members": [
+    {
+     "type": "node",
+     "ref": 1903231220,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 8660760270,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 11459292405,
+     "role": "force"
+    },
+    {
+     "type": "node",
+     "ref": 1909739612,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 17054808,
+   "members": [
+    {
+     "type": "node",
+     "ref": 1879316714,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 11535013339,
+     "role": "force"
+    },
+    {
+     "type": "node",
+     "ref": 1799245805,
+     "role": "to"
+    },
+    {
+     "type": "node",
+     "ref": 8653653966,
+     "role": "device"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 16730568,
+   "members": [
+    {
+     "type": "node",
+     "ref": 8663680046,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 8663709633,
+     "role": "device"
+    }
+   ],
+   "tags": {
+    "enforcement": "average_speed",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 16730569,
+   "members": [
+    {
+     "type": "node",
+     "ref": 8663709634,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 8663680045,
+     "role": "device"
+    }
+   ],
+   "tags": {
+    "enforcement": "average_speed",
+    "type": "enforcement"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 16821424,
+   "members": [
+    {
+     "type": "node",
+     "ref": 8978485379,
+     "role": "from"
+    },
+    {
+     "type": "node",
+     "ref": 246854884,
+     "role": "device"
+    },
+    {
+     "type": "node",
+     "ref": 689564608,
+     "role": "to"
+    }
+   ],
+   "tags": {
+    "enforcement": "traffic_signals",
+    "type": "enforcement"
+   }
+  }
+ ]
+}

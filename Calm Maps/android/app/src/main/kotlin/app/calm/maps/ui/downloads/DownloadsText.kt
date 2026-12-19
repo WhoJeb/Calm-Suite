@@ -1,5 +1,7 @@
 package app.calm.maps.ui.downloads
 
+import app.calm.maps.core.driving.AlertType
+import app.calm.maps.core.driving.MOBILE_CAMERA_TYPES
 import app.calm.maps.core.geo.AuState
 import app.calm.maps.core.offline.Bbox
 import app.calm.maps.data.index.HomeAddressState
@@ -75,19 +77,31 @@ object DownloadsText {
     }
 
     /**
-     * The camera lists that came with a download ([DownloadCameras]): "Cameras · SA", a state the user has turned off
-     * since, or a state with no list the phone can read. Null outside Australia.
+     * The camera lists that came with a download ([DownloadCameras]): "Cameras · SA (fixed, mobile, use up to 30 Nov)",
+     * a state the user has turned off since, or a state with no list the phone can read. Null outside Australia.
+     *
+     * @param held what each state's saved lists hold; a state with nothing saved yet is named alone.
      */
-    fun cameras(area: Bbox, enabled: Set<AuState>): String? {
+    fun cameras(area: Bbox, enabled: Set<AuState>, held: Map<AuState, CamerasHeld> = emptyMap()): String? {
         val states = AreaStates.of(area).sortedBy { it.ordinal }
         if (states.isEmpty()) return null
         val (readable, unreadable) = states.partition(DownloadCameras::readable)
         val (on, off) = readable.partition { it in enabled }
         return buildList {
-            if (on.isNotEmpty()) add("Cameras · " + on.joinToString(", ") { it.code })
+            if (on.isNotEmpty()) add("Cameras · " + on.joinToString(", ") { state -> state.code + held[state]?.let(::heldText).orEmpty() })
             if (off.isNotEmpty()) add(off.joinToString(", ") { it.code } + " cameras off in Driving data")
             if (unreadable.isNotEmpty()) add("No camera list the phone can read for " + unreadable.joinToString(" or ") { it.fullName })
         }.joinToString(" · ")
+    }
+
+    /** " (fixed, mobile, use up to 30 Nov)", or "" when nothing is saved yet. */
+    private fun heldText(h: CamerasHeld): String {
+        val bits = listOfNotNull(
+            "fixed".takeIf { h.fixed },
+            "mobile".takeIf { h.mobile },
+            h.usageUpTo?.let { "use up to ${dayMonth.format(it)}" },
+        )
+        return if (bits.isEmpty()) "" else bits.joinToString(", ", prefix = " (", postfix = ")")
     }
 
     /** The home state's addresses row's second line: what it is, its progress, why it waits or failed, or its age. */
@@ -139,5 +153,26 @@ object DownloadsText {
             today.minusDays(1) -> "yesterday"
             else -> date.format(dayMonth)
         }
+    }
+}
+
+/**
+ * What one state's saved camera lists hold, for a city download's camera line.
+ *
+ * @property fixed fixed, red-light or point-to-point cameras.
+ * @property mobile mobile camera sites (approved, scheduled or trailer).
+ * @property usageUpTo the newest day of the state's camera usage data (SA), when there is some.
+ */
+data class CamerasHeld(val fixed: Boolean, val mobile: Boolean, val usageUpTo: LocalDate?) {
+    companion object {
+        fun of(types: Set<AlertType>, usageUpTo: LocalDate?) = CamerasHeld(
+            fixed = types.any { it in FIXED_TYPES },
+            mobile = types.any { it in MOBILE_CAMERA_TYPES },
+            usageUpTo = usageUpTo,
+        )
+
+        private val FIXED_TYPES = setOf(
+            AlertType.FIXED, AlertType.RED_LIGHT, AlertType.RED_LIGHT_SPEED, AlertType.POINT_TO_POINT_ZONE, AlertType.PHONE_DETECTION_CAMERA,
+        )
     }
 }

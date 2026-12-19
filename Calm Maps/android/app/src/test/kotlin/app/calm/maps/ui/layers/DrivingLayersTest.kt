@@ -51,6 +51,16 @@ class DrivingLayersTest {
     }
 
     @Test
+    fun anOpenStreetMapCameraCardCreditsOpenStreetMap() {
+        val sa = alert("sa-fixed:n8660760269", AlertType.RED_LIGHT_SPEED, limit = 50)
+            .copy(source = AlertSource.SA, licence = Licence.ODBL, label = "Safety camera 147")
+        val text = alertCardText(sa, fetchedAt, ZoneId.of("Australia/Adelaide"))
+        assertEquals("SA · © OpenStreetMap contributors, ODbL", text.source)
+        assertEquals("Safety camera 147", text.place)
+        assertEquals("Limit 50 km/h", text.limit)
+    }
+
+    @Test
     fun anRbtCardSaysWhenItWasMarkedAndWhenItFades() {
         val seen = Instant.parse("2026-12-19T09:00:00Z") // 8 pm in Melbourne
         val text = alertCardText(rbtMarker("rbt-1", LatLng(-37.8, 145.0), seen), seen + Duration.ofMinutes(85), melbourne)

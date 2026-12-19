@@ -37,6 +37,7 @@ import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.driving.AlertSource
 import app.calm.maps.core.driving.AlertType
 import app.calm.maps.core.driving.CameraFeeds
+import app.calm.maps.core.driving.Licence
 import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.data.driving.DrivingDataSnapshot
 import app.calm.maps.ui.components.Tag
@@ -80,6 +81,9 @@ fun alertTypeName(type: AlertType): String = when (type) {
     AlertType.RBT_MARKER -> "RBT you marked"
 }
 
+/** OpenStreetMap's credit, as its licence asks, on the card of a camera read from it. */
+private const val OSM_CREDIT = "© OpenStreetMap contributors, ODbL"
+
 private val DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
 
@@ -102,7 +106,9 @@ fun alertCardText(alert: Alert, now: Instant, zone: ZoneId): AlertCardText {
         )
     }
     val state = alert.source.state
-    val credit = state?.let { CameraFeeds.forState(it).credit }?.takeIf { it.isNotEmpty() } ?: alert.licence.name
+    // A camera read from OpenStreetMap (SA's fixed cameras) is credited to OpenStreetMap, not the state's own lists.
+    val credit = if (alert.licence == Licence.ODBL) OSM_CREDIT
+    else state?.let { CameraFeeds.forState(it).credit }?.takeIf { it.isNotEmpty() } ?: alert.licence.name
     return AlertCardText(
         title = title,
         place = alert.label,

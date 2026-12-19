@@ -141,4 +141,14 @@ class CameraDirectionTest {
         val southbound = road(at(marker), bearing = 180.0, rightMetres = 20.0)
         assertNotNull(chip(southbound, marker))
     }
+
+    @Test
+    fun anOpenStreetMapRelationsDirectionOfTravelDecidesWhichWayACameraWatches() {
+        // Camera 147 (Port Adelaide area), enforced from its relation's `from` node towards its `to`: 217° (south-west).
+        val sa = OsmCameraReader.read(sample("sa-osm-cameras-overpass.json"), now, Licence.ODBL, AlertSource.SA, "sa-fixed")
+        val camera = sa.single { it.id == "sa-fixed:n8660760269" }
+        assertEquals(217.3, assertNotNull(CameraDirection.travelBearing(camera)), 0.1)
+        assertNotNull(chip(road(at(camera), bearing = 217.0), camera))
+        assertNull(chip(road(at(camera), bearing = 37.0), camera), "the other way along the same road")
+    }
 }

@@ -86,6 +86,33 @@ class DownloadsTextTest {
     }
 
     @Test
+    fun theCameraLineSaysWhatCameWithTheDownload() {
+        val adelaide = Bbox(138.45, -35.20, 138.80, -34.65)
+        val sa = CamerasHeld(fixed = true, mobile = true, usageUpTo = LocalDate.parse("2026-11-30"))
+        assertEquals(
+            "Cameras · SA (fixed, mobile, use up to 30 Nov)",
+            DownloadsText.cameras(adelaide, enabled = setOf(AuState.SA), held = mapOf(AuState.SA to sa)),
+        )
+        val albury = Bbox(146.80, -36.20, 147.05, -35.98)
+        assertEquals(
+            "Cameras · NSW (fixed, mobile), VIC",
+            DownloadsText.cameras(albury, setOf(AuState.VIC, AuState.NSW), mapOf(AuState.NSW to CamerasHeld(fixed = true, mobile = true, usageUpTo = null))),
+        )
+        // Nothing saved yet reads as before.
+        assertEquals("Cameras · SA", DownloadsText.cameras(adelaide, setOf(AuState.SA), mapOf(AuState.SA to CamerasHeld(false, false, null))))
+    }
+
+    @Test
+    fun whatAStateHoldsComesFromItsSavedListsKinds() {
+        val held = CamerasHeld.of(
+            setOf(app.calm.maps.core.driving.AlertType.RED_LIGHT_SPEED, app.calm.maps.core.driving.AlertType.MOBILE_APPROVED_SITE),
+            usageUpTo = null,
+        )
+        assertEquals(CamerasHeld(fixed = true, mobile = true, usageUpTo = null), held)
+        assertEquals(CamerasHeld(fixed = false, mobile = true, usageUpTo = null), CamerasHeld.of(setOf(app.calm.maps.core.driving.AlertType.TRAILER_SITE), null))
+    }
+
+    @Test
     fun aStateTurnedOffSaysSo() {
         val adelaide = Bbox(138.45, -35.20, 138.80, -34.65)
         assertEquals("SA cameras off in Driving data", DownloadsText.cameras(adelaide, enabled = setOf(AuState.VIC)))

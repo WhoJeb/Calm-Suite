@@ -197,13 +197,13 @@ While driving, the app shows your speed against the limit, warns before cameras,
 | [NSW](https://data.nsw.gov.au/data/dataset/d1ee41dd-35ce-4ee6-8615-392a0074a83e) | GPS points, school-zone cameras flagged | Approved sites, by street and suburb | Irregular (last Feb 2025) | Yes (CC BY) |
 | [VIC](https://www.vic.gov.au/mobile-road-safety-cameras) | Listed | About 2,000–2,500 approved sites | Monthly | Yes (data.gov.au copy) |
 | [QLD](https://www.data.qld.gov.au/dataset/active-mobile-speed-camera-sites) | Listed | About 3,500 active sites, plus trailer sites | Quarterly | Yes (CC BY 4.0) |
-| SA | Listed | Selected locations by day, metro and country | Weekly | No, web page only |
+| SA | Behind a bot check; read from OpenStreetMap instead | Approved sites (CC BY), and where cameras were used, from fines data | Weekly | Mobile sites and fines yes (CC BY); daily list and fixed cameras no |
 | WA | Listed, incl. average-speed zones | Locations for the week | Weekly | No, web page only |
 | TAS | Listed | Picked monthly from approved sites | Monthly | No, web page only |
 | ACT | All cameras | Where the camera vans actually went | Regularly | Yes |
 | NT | Listed | Not published | – | No |
 
-OpenStreetMap also marks about 800 Australian cameras (2022 count), so it's a backup to the state lists.
+OpenStreetMap also marks about 800 Australian cameras (2022 count), so it's a backup to the state lists. For SA it is the source of fixed and red-light cameras, because the police list can't be downloaded (ADR 0008, amendment 2026-12-20).
 
 ### On the navigation screen
 

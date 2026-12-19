@@ -13,7 +13,8 @@ import kotlin.math.sqrt
  * Which way a camera watches, so a camera on the other carriageway doesn't chime (ADR 0008 point 1, ROADMAP
  * "Accuracy fixes").
  *
- * None of the state lists has a bearing field. What they do have, checked against the saved lists on 2026-12-19:
+ * None of the state lists has a bearing field; OpenStreetMap's enforcement relations do ([Alert.travelBearing]), and
+ * it is used first. What they do have, checked against the saved lists on 2026-12-19:
  * - **Words in the description**: "Hume Freeway, Northbound" (VIC), "M1 Princes Motorway (Southbound)" (NSW),
  *   "TUGGERANONG PARKWAY NEAR COTTER ROAD OVERPASS, NORTHBOUND" (ACT), "Princes Freeway, Melbourne Bound" (VIC: the
  *   direction is towards that city). A direction that belongs to a ramp ("M4 Westbound On Ramp", NSW red-light
@@ -65,6 +66,7 @@ object CameraDirection {
 
     /** The direction of travel the camera watches, degrees clockwise from north; null when its list doesn't say. */
     fun travelBearing(alert: Alert): Double? {
+        alert.travelBearing?.let { return it }
         val label = alert.label
         COMPASS_WORDS.find(label)?.let { return COMPASS.getValue(it.groupValues[1].lowercase()) }
         SHORT_WORDS.find(label)?.let { m -> return COMPASS.getValue((m.groupValues[1] + m.groupValues[2]).lowercase()) }

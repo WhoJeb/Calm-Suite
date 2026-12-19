@@ -129,7 +129,7 @@ _Avoid_: collection, folder, bookmark list, label (that's a Calendar label).
 **Address fix** — The user's own correction of where an address is, made by nudging a pin to the right house. Searched first and kept for next time; can also be reported to OpenStreetMap.
 _Avoid_: override (that's a Calendar override), correction, edit.
 
-**City download** — A city or region kept on the phone so it works with no signal, built by the phone itself on Wi-Fi while charging. Holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). Updated monthly; neighbouring downloads join up.
+**City download** — A city or region kept on the phone so it works with no signal, built by the phone itself on Wi-Fi while charging. Holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). Downloading or updating one also fetches the driving data (camera lists and camera use) of the states it touches; that stays with the states, not the download. Updated monthly; neighbouring downloads join up.
 _Avoid_: offline map (for the whole thing), region pack, extract (that's the raw OpenStreetMap input), tile pack.
 
 **Route area** — A group of city downloads that touch or overlap and share one set of route files, built from all their raw OpenStreetMap together, so a route can cross from one to the next. A download on its own is a route area of one.
@@ -162,7 +162,7 @@ _Avoid_: speedometer, speed badge, limit sign.
 **Alert** — A warning about something ahead on the road, shown as a chip beside the speed ring with a chime (voice optional): a **camera alert**, a **hazard alert** (crash, roadworks, flood, fire, closure) or the user's own **RBT marker**, and later weather. One alerts system serves all kinds; each kind can be switched on or off per state. Not a Dashboard flag.
 _Avoid_: notification, warning (alone), flag (that's the Dashboard's).
 
-**Camera site** — One published speed camera location: fixed, red-light or point-to-point, as a point; or a mobile camera site, usually a named street stretch, drawn shaded rather than as a fake exact spot.
+**Camera site** — One published speed camera location: fixed, red-light or point-to-point, as a point; or a mobile camera site, usually a named street stretch, drawn shaded rather than as a fake exact spot. Where a state's own list can't be read (SA's fixed cameras), the points come from OpenStreetMap.
 _Avoid_: speed trap, camera (alone, for a mobile site).
 
 **Mobile camera hotspot** — A stretch of road where mobile cameras were actually used within the **hotspot window**, shaded in three steps by how many days they were used there (SA, from its camera offence reports). Where a state publishes only approved sites (VIC, NSW, QLD, ACT), those show faintly and only when zoomed in to street level.

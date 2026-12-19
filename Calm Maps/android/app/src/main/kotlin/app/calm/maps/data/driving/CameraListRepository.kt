@@ -16,6 +16,8 @@ import app.calm.maps.core.driving.AlertShape
 import app.calm.maps.core.driving.SiteMatches
 import app.calm.maps.core.driving.StateCameraSource
 import app.calm.maps.core.driving.isCameraListDue
+import app.calm.maps.core.driving.AlertType
+import app.calm.maps.core.driving.drivingDataForDownload
 import app.calm.maps.core.driving.unmatchedSiteCount
 import app.calm.maps.core.geo.AuState
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +60,8 @@ data class StateDrivingStatus(
     val approvedOnlyMobile: Boolean = false,
     /** Of [shownSiteCount], the sites drawn because cameras were used there in the hotspot window. */
     val usedShownCount: Int = 0,
+    /** The kinds of camera in the state's saved lists, for a city download's camera line. */
+    val types: Set<AlertType> = emptySet(),
 ) {
     val state: AuState get() = source.state
 
@@ -135,6 +139,8 @@ class CameraListRepository(
     private val unmetered: () -> Boolean = { false },
     /** How camera usage files are fetched (a bigger size cap than the lists). */
     private val usageHttp: FeedHttp = http,
+    /** How OpenStreetMap's Overpass API is asked ([FeedRequest.Overpass]): its own User-Agent and a longer wait. */
+    private val overpassHttp: FeedHttp = http,
 ) {
     private data class Internal(
         val records: Map<String, FeedRecord> = emptyMap(),
@@ -244,6 +250,31 @@ class CameraListRepository(
         scope.launch {
             refresh(state)
             if (sources(state).usage != null && unmetered()) refreshUsage(state)
+        }
+    }
+
+    /**
+     * A city download's driving data (ADR 0008 amendment 2026-12-20): every camera list of [states] and their camera
+     * usage files, whatever the schedule and on whatever network the download runs on, skipping what was confirmed
+     * current within the day ([drivingDataForDownload]). Never throws for a network or format problem: it is recorded,
+     * and the last good copies stay.
+     */
+    suspend fun refreshForDownload(states: Set<AuState>) {
+        load()
+        fun lastChecked(id: String) = internal.value.records[id]?.checkedAtMs?.let(Instant::ofEpochMilli)
+        for (state in states.sortedBy { it.ordinal }) {
+            refreshLock.withLock {
+                // Decided under the lock, so a fetch that just finished elsewhere (turning the state on) counts.
+                val feeds = drivingDataForDownload(setOf(state), ::lastChecked, clock.instant(), sources).feeds
+                if (feeds.isEmpty()) return@withLock
+                internal.update { it.copy(updating = it.updating + state) }
+                try {
+                    for (feed in feeds) withContext(Dispatchers.IO) { refreshFeed(feed) }
+                } finally {
+                    internal.update { it.copy(updating = it.updating - state) }
+                }
+            }
+            if (drivingDataForDownload(setOf(state), ::lastChecked, clock.instant(), sources).usage.isNotEmpty()) refreshUsage(state)
         }
     }
 
@@ -384,8 +415,56 @@ class CameraListRepository(
         }
         fun failed(why: String) = record(old.copy(stale = true, error = why))
 
+        fun saved(call: FeedCall, response: FeedResponse, alerts: List<Alert>) {
+            store.writeCopy(feed.id, response.body)
+            // A usage feed's codes belong to this list's sites: read them again with it.
+            for (usage in usageFeeds.filter { it.sitesFeed == feed.id }) {
+                runCatching { usage.codesBySite(response.body) }.onSuccess { codes ->
+                    internal.update { it.copy(siteCodes = it.siteCodes + (usage.id to codes)) }
+                }
+            }
+            record(
+                FeedRecord(
+                    fetchedAtMs = now.toEpochMilli(),
+                    checkedAtMs = now.toEpochMilli(),
+                    etag = response.etag,
+                    lastModified = response.lastModified,
+                    url = call.url,
+                ),
+                alerts,
+            )
+        }
+
+        val request = feed.request
+        if (request is FeedRequest.Overpass) {
+            // Each endpoint in turn, until one answers with something the reader takes (Overpass's busy and error
+            // pages can come back as 200).
+            var problem = "Couldn't download"
+            for (url in request.urls()) {
+                val call = FeedCall(url)
+                try {
+                    val response = overpassHttp.execute(call)
+                    if (response.code != 200) {
+                        problem = "Couldn't download (HTTP ${response.code})"
+                        continue
+                    }
+                    val alerts = feed.read(response.body, now)
+                    if (alerts.isEmpty()) {
+                        problem = "The list came back empty"
+                        continue
+                    }
+                    return saved(call, response, alerts)
+                } catch (e: CameraListFormatException) {
+                    problem = "The list's format changed"
+                } catch (e: IOException) {
+                    problem = "Couldn't download (${e.javaClass.simpleName})"
+                }
+            }
+            return failed(problem)
+        }
+
         try {
-            val call = when (val request = feed.request) {
+            val call = when (request) {
                 is FeedRequest.Get -> conditional(FeedCall(request.url), old, haveCopy)
                 is FeedRequest.Post -> FeedCall(request.url, postJson = request.jsonBody)
                 is FeedRequest.LinkedFrom -> {
@@ -394,6 +473,7 @@ class CameraListRepository(
                     val link = request.findLink(page.body) ?: return failed("The list's page has changed")
                     conditional(FeedCall(link), old, haveCopy)
                 }
+                is FeedRequest.Overpass -> error("fetched above")
             }
             val response = http.execute(call)
             when {
@@ -402,23 +482,7 @@ class CameraListRepository(
                 response.code == 200 -> {
                     val alerts = feed.read(response.body, now)
                     if (alerts.isEmpty()) return failed("The list came back empty")
-                    store.writeCopy(feed.id, response.body)
-                    // A usage feed's codes belong to this list's sites: read them again with it.
-                    for (usage in usageFeeds.filter { it.sitesFeed == feed.id }) {
-                        runCatching { usage.codesBySite(response.body) }.onSuccess { codes ->
-                            internal.update { it.copy(siteCodes = it.siteCodes + (usage.id to codes)) }
-                        }
-                    }
-                    record(
-                        FeedRecord(
-                            fetchedAtMs = now.toEpochMilli(),
-                            checkedAtMs = now.toEpochMilli(),
-                            etag = response.etag,
-                            lastModified = response.lastModified,
-                            url = call.url,
-                        ),
-                        alerts,
-                    )
+                    saved(call, response, alerts)
                 }
                 else -> failed("Couldn't download (HTTP ${response.code})")
             }
@@ -515,6 +579,7 @@ class CameraListRepository(
                 usedShownCount = matches.flatMap { it.matched }.filter { (it.hotspot?.days ?: 0) > 0 }
                     .map { SiteMatches.siteIdOf(it.id) }.distinct().size,
                 approvedOnlyMobile = stateSource !in used && raw.any { it.type in app.calm.maps.core.driving.MOBILE_CAMERA_TYPES },
+                types = raw.mapTo(HashSet()) { it.type },
             )
         }
         val alerts = AuState.entries.filter { it in enabled }

@@ -151,6 +151,10 @@ fun DownloadsScreen(navigator: Navigator) {
     // Camera lists follow downloads; the city rows say which states came with each.
     val driving = remember { DrivingData.get(context) }
     val cameraStates by driving.settings.enabledStates.collectAsState()
+    val drivingData by driving.cameras.data.collectAsState(initial = app.calm.maps.data.driving.DrivingDataSnapshot.EMPTY)
+    val camerasHeld = remember(drivingData) {
+        drivingData.states.associate { it.state to CamerasHeld.of(it.types, it.usage?.latestDay) }
+    }
 
     // Suggested: the area the phone is in, then the areas of Home, Work, saved and recent places (AreaSuggestions).
     val container = LocalAppContainer.current
@@ -264,6 +268,7 @@ fun DownloadsScreen(navigator: Navigator) {
                 suggestions = suggestions,
                 suggestionsNote = suggestionsNote,
                 cameraStates = cameraStates,
+                camerasHeld = camerasHeld,
                 visibleHeight = visible,
                 onClose = { navigator.back() },
                 onQuery = { query = it },
@@ -314,6 +319,7 @@ fun DownloadsSheetContent(
     suggestions: List<SuggestedPlace>,
     suggestionsNote: String?,
     cameraStates: Set<AuState>,
+    camerasHeld: Map<AuState, CamerasHeld> = emptyMap(),
     visibleHeight: Dp,
     onClose: () -> Unit,
     onQuery: (String) -> Unit,
@@ -370,7 +376,7 @@ fun DownloadsSheetContent(
 
             if (cities.isNotEmpty()) {
                 SectionLabel("On this phone", top = 14.dp)
-                for (city in cities) CityRow(city, cameraStates, mobileData, today, zone, onUpdate, onDelete, onShow)
+                for (city in cities) CityRow(city, cameraStates, camerasHeld, mobileData, today, zone, onUpdate, onDelete, onShow)
             }
 
             SectionLabel("Add a city", top = 14.dp)
@@ -599,6 +605,7 @@ private fun PendingCard(p: PendingDownload, freeBytes: Long, onConfirm: () -> Un
 private fun CityRow(
     city: CityWithParts,
     cameraStates: Set<AuState>,
+    camerasHeld: Map<AuState, CamerasHeld>,
     mobileData: Boolean,
     today: LocalDate,
     zone: ZoneId,
@@ -637,7 +644,7 @@ private fun CityRow(
         }
         DownloadsText.progress(city)?.let { fraction -> ProgressBar(fraction, Modifier.padding(start = 56.dp, top = 8.dp)) }
         Text(DownloadsText.parts(city), style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(start = 56.dp, top = 4.dp))
-        DownloadsText.cameras(city.city.area, cameraStates)?.let {
+        DownloadsText.cameras(city.city.area, cameraStates, camerasHeld)?.let {
             Text(it, style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(start = 56.dp, top = 2.dp))
         }
         if (confirmDelete) {
