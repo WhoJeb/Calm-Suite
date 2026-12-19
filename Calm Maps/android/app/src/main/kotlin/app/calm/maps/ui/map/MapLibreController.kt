@@ -350,7 +350,7 @@ class MapLibreController(
     }
 
     private fun pinImage(group: String, pin: MapPin): String =
-        if (group == PinGroups.DROPPED) MapIcons.DROPPED else MapIcons.pinImage(hex(pin.color), pin.icon)
+        if (group == PinGroups.DROPPED) MapIcons.DROPPED else PinImageName.of(pin.colors.map(::hex), pin.icon, pin.style)
 
     private fun applyRoutes() {
         val source = style?.getSourceAs<GeoJsonSource>(ROUTE_SOURCE) ?: return

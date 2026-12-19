@@ -9,5 +9,13 @@
                 <action android:name="app.calm.maps.DEBUG_BUILD_ROUTES" />
             </intent-filter>
         </receiver>
+        <!-- Draws sample saved-list pins to the cache (DebugPinImages). -->
+        <receiver
+            android:name=".ui.map.DebugPinImages"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.calm.maps.DEBUG_PIN_IMAGES" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

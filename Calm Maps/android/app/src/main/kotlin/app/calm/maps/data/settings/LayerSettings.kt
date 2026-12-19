@@ -17,6 +17,8 @@ data class LayerChoices(
     val baseMap: BaseMap = BaseMap.SIMPLE,
     val layers: Set<MapLayer> = DEFAULT_LAYERS,
     val savedPins: Boolean = true,
+    /** How a place in several shown lists looks: one pin split into their colours, or one colour with dots. */
+    val pinStyle: app.calm.maps.ui.map.MultiListStyle = app.calm.maps.ui.map.MultiListStyle.SPLIT,
 ) {
     fun isOn(layer: MapLayer): Boolean = layer in layers
 
@@ -38,6 +40,8 @@ interface LayerSettings {
     fun setLayer(layer: MapLayer, on: Boolean)
 
     fun setSavedPins(on: Boolean)
+
+    fun setPinStyle(style: app.calm.maps.ui.map.MultiListStyle)
 
     companion object {
         @Volatile private var shared: LayerSettings? = null
@@ -76,6 +80,11 @@ class SharedPreferencesLayerSettings(private val prefs: SharedPreferences) : Lay
         state.update { it.copy(savedPins = on) }
     }
 
+    override fun setPinStyle(style: app.calm.maps.ui.map.MultiListStyle) {
+        prefs.edit().putString(KEY_PIN_STYLE, style.name).apply()
+        state.update { it.copy(pinStyle = style) }
+    }
+
     private fun read(): LayerChoices {
         val defaults = LayerChoices()
         val baseMap = prefs.getString(KEY_BASE_MAP, null)?.let { name -> BaseMap.entries.firstOrNull { it.name == name } }
@@ -83,6 +92,8 @@ class SharedPreferencesLayerSettings(private val prefs: SharedPreferences) : Lay
             baseMap = baseMap ?: defaults.baseMap,
             layers = MapLayer.entries.filter { prefs.getBoolean(layerKey(it), it in defaults.layers) }.toSet(),
             savedPins = prefs.getBoolean(KEY_SAVED_PINS, defaults.savedPins),
+            pinStyle = prefs.getString(KEY_PIN_STYLE, null)
+                ?.let { n -> app.calm.maps.ui.map.MultiListStyle.entries.firstOrNull { it.name == n } } ?: defaults.pinStyle,
         )
     }
 
@@ -91,6 +102,7 @@ class SharedPreferencesLayerSettings(private val prefs: SharedPreferences) : Lay
     private companion object {
         const val KEY_BASE_MAP = "baseMap"
         const val KEY_SAVED_PINS = "savedPins"
+        const val KEY_PIN_STYLE = "pinStyle"
     }
 }
 
@@ -105,4 +117,6 @@ class InMemoryLayerSettings(initial: LayerChoices = LayerChoices()) : LayerSetti
         state.update { it.copy(layers = if (on) it.layers + layer else it.layers - layer) }
 
     override fun setSavedPins(on: Boolean) = state.update { it.copy(savedPins = on) }
+
+    override fun setPinStyle(style: app.calm.maps.ui.map.MultiListStyle) = state.update { it.copy(pinStyle = style) }
 }

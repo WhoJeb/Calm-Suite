@@ -37,7 +37,11 @@ internal class MapIcons(private val assets: AssetManager, private val density: F
     fun draw(id: String, style: MeridianStyle): Bitmap? {
         POI.matchEntire(id)?.let { return poi(it.groupValues[1], style) }
         if (id == DROPPED) return dropped(style)
-        PIN.matchEntire(id)?.let { return pin(it.groupValues[1], it.groupValues[2], style) }
+        PinImageName.parse(id)?.let { (hexes, icon) ->
+            return if (hexes.size == 1) pin(hexes[0], icon, style)
+            else if (PinImageName.isDots(id)) dottedPin(hexes, icon, style)
+            else splitPin(hexes, icon, style)
+        }
         return when (id) {
             CAMERA -> marker("camera", edge = style.color("peach"), iconColor = style.color("peach"), style = style)
             HAZARD -> marker("hazard", edge = style.color("ink2"), iconColor = style.color("ink"), style = style)
@@ -54,12 +58,45 @@ internal class MapIcons(private val assets: AssetManager, private val density: F
     /** Mockup `pin()`: tip at the bottom, 5 dp up from the image's edge to leave room for the shadow. */
     private fun pin(hex: String, icon: String, style: MeridianStyle) = bitmap(32f, 46f) { c ->
         c.translate(16f, 41f)
+        drawPin(c, hex, icon, style)
+    }
+
+    /** One pin with its tip at the canvas origin. */
+    private fun drawPin(c: Canvas, hex: String, icon: String, style: MeridianStyle) {
         c.drawOval(RectF(-7f, 1f - 2.6f, 7f, 1f + 2.6f), fill("#000000", alpha = 0.4f))
         c.drawPath(PIN_PATH, fill("#$hex"))
         c.drawPath(PIN_PATH, stroke(style.color("bg"), 2.2f))
         val ink = if (hex.uppercase() in PEACHES) peachInk(style) else "#FFFFFF"
         if (icon == PinIcon.DOT.key) c.drawCircle(0f, -24f, 4.5f, fill(ink))
         else strokeIcon(c, icon, -8.5f, -32.5f, 17f, ink, 2.6f)
+    }
+
+    /** A place in several shown lists: one pin, its body split top to bottom into equal stripes of their colours. */
+    private fun splitPin(hexes: List<String>, icon: String, style: MeridianStyle) = bitmap(32f, 46f) { c ->
+        c.translate(16f, 41f)
+        c.drawOval(RectF(-7f, 1f - 2.6f, 7f, 1f + 2.6f), fill("#000000", alpha = 0.4f))
+        c.save()
+        c.clipPath(PIN_PATH)
+        val width = 28f / hexes.size
+        hexes.forEachIndexed { i, hex -> c.drawRect(-14f + i * width, -40f, -14f + (i + 1) * width + 0.5f, 1f, fill("#$hex")) }
+        c.restore()
+        c.drawPath(PIN_PATH, stroke(style.color("bg"), 2.2f))
+        if (icon == PinIcon.DOT.key) c.drawCircle(0f, -24f, 4.5f, fill("#FFFFFF"))
+        else strokeIcon(c, icon, -8.5f, -32.5f, 17f, "#FFFFFF", 2.6f)
+    }
+
+    /**
+     * The other look: the first list's pin, with a small dot per further list down its right-hand shoulder. Wider
+     * than a plain pin, for the dots, with the tip still in the middle (the layer anchors pins at the bottom centre).
+     */
+    private fun dottedPin(hexes: List<String>, icon: String, style: MeridianStyle) = bitmap(44f, 46f) { c ->
+        c.translate(22f, 41f)
+        drawPin(c, hexes[0], icon, style)
+        hexes.drop(1).forEachIndexed { i, hex ->
+            val y = -36f + i * 8f
+            c.drawCircle(15f, y, 3.8f, fill("#$hex"))
+            c.drawCircle(15f, y, 3.8f, stroke(style.color("bg"), 1.6f))
+        }
     }
 
     /** Mockup 04's dropped pin, without the lift it has while being dragged. */
@@ -122,7 +159,6 @@ internal class MapIcons(private val assets: AssetManager, private val density: F
         const val CAMERA = "calm-camera"
         const val HAZARD = "calm-hazard"
         private val POI = Regex("poi-([a-z]+)")
-        private val PIN = Regex("calm-pin-([0-9A-Fa-f]{6})-([a-z]+)")
 
         /** Both themes' peach: pins in it get a dark icon, as in the mockups. */
         private val PEACHES = setOf("FFB99F", "F29B7A")
@@ -131,7 +167,5 @@ internal class MapIcons(private val assets: AssetManager, private val density: F
         private val DROPPED_PATH = PathParser.createPathFromPathData("M0 0C-3-8-19-16-19-32A19 19 0 1 1 19-32C19-16 3-8 0 0Z")
         private val POINTER_PATH = PathParser.createPathFromPathData("M0 4L-5 -2H5Z")
 
-        /** The image name for a pin. */
-        fun pinImage(colorHex: String, icon: PinIcon) = "calm-pin-${colorHex.removePrefix("#").uppercase()}-${icon.key}"
     }
 }

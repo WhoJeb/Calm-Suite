@@ -33,10 +33,11 @@ fun ApplyLayerChoices(map: MapController, settings: LayerSettings, places: Saved
     // Home and Work are roles, not lists: they (and places saved in no list) draw as the user's own pins.
     val home by places.home.collectAsState(initial = null)
     val work by places.work.collectAsState(initial = null)
-    LaunchedEffect(map, withPlaces, choices.savedPins, home, work) {
+    LaunchedEffect(map, withPlaces, choices.savedPins, choices.pinStyle, home, work) {
         withPlaces?.let {
             map.showSavedLists(
                 it, choices.savedPins, places = all.orEmpty(), homeId = home?.id?.toString(), workId = work?.id?.toString(),
+                style = choices.pinStyle,
             )
         }
     }

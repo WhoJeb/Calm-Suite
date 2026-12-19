@@ -88,7 +88,7 @@ class ListPickerTest {
     fun `a tap on a saved pin finds its place`() {
         val saved = place.copy(id = UUID.randomUUID())
         val lists = listOf(ListWithPlaces(favs, listOf(saved)), ListWithPlaces(want, emptyList()))
-        assertEquals(saved, savedPlaceAt(MapEvent.PinTap(PinGroups.list("favs"), saved.id.toString()), lists))
+        assertEquals(saved, savedPlaceAt(MapEvent.PinTap(PinGroups.LISTS, saved.id.toString()), lists))
         assertNull(savedPlaceAt(MapEvent.PinTap(PinGroups.SEARCH, saved.id.toString()), lists))
         assertNull(savedPlaceAt(MapEvent.Tap(saved.point), lists))
     }

@@ -219,6 +219,7 @@ fun LayersScreen(navigator: Navigator) {
                         if (layer == MapLayer.RAIN_RADAR && !on) radar.playback.value = RadarPlayback()
                     },
                     onSavedPins = { settings.setSavedPins(it) },
+                    onPinStyle = { settings.setPinStyle(it) },
                     onListShown = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
                     driving = drivingData,
                     onDrivingData = { showDrivingData = true },
@@ -250,6 +251,7 @@ fun LayersSheetContent(
     onBaseMap: (BaseMap) -> Unit,
     onLayer: (MapLayer, Boolean) -> Unit,
     onSavedPins: (Boolean) -> Unit,
+    onPinStyle: (app.calm.maps.ui.map.MultiListStyle) -> Unit = {},
     onListShown: (String, Boolean) -> Unit,
     driving: DrivingDataSnapshot = DrivingDataSnapshot.EMPTY,
     onDrivingData: () -> Unit = {},
@@ -304,6 +306,7 @@ fun LayersSheetContent(
                 Toggle(on = choices.savedPins, onChange = onSavedPins)
             }
             ListChips(lists, onListShown)
+            if (choices.savedPins) PinStyleChoice(choices.pinStyle, onPinStyle)
 
             SectionLabel("Driving", top = 12.dp)
             DrivingRow(MapLayer.SPEED_CAMERAS, MoreIcons.Camera, c.accent.copy(alpha = 0.16f), c.accentIcon,
@@ -553,6 +556,55 @@ private fun ListChips(lists: List<ListWithPlaces>, onListShown: (String, Boolean
             }
         }
         Spacer(Modifier.width(22.dp))
+    }
+}
+
+/**
+ * How a place in several shown lists looks: "Split" (one pin in all their colours) or "Dots" (the first list's
+ * colour, a dot for each other list). A small two-way choice under the list chips.
+ */
+@Composable
+private fun PinStyleChoice(style: app.calm.maps.ui.map.MultiListStyle, onStyle: (app.calm.maps.ui.map.MultiListStyle) -> Unit) {
+    val c = M.colors
+    Row(
+        Modifier.padding(start = 22.dp + 56.dp, end = 22.dp, top = 9.dp).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text("In several lists", style = M.type.chip.copy(fontSize = 12.5.sp, color = c.ink2), modifier = Modifier.weight(1f))
+        for (option in app.calm.maps.ui.map.MultiListStyle.entries) {
+            val on = option == style
+            val shape = RoundedCornerShape(15.dp)
+            Row(
+                Modifier.height(28.dp).clip(shape)
+                    .then(if (on) Modifier.background(c.accent, shape) else Modifier.border(1.dp, c.hairline, shape))
+                    .clickable { onStyle(option) }.padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PinStyleArt(option, if (on) c.accentInk else c.ink)
+                Text(
+                    if (option == app.calm.maps.ui.map.MultiListStyle.SPLIT) "Split" else "Dots",
+                    style = M.type.chip.copy(fontSize = 12.5.sp, color = if (on) c.accentInk else c.ink), maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** A tiny circle showing the look: halves in two list colours, or one colour with a dot. */
+@Composable
+private fun PinStyleArt(style: app.calm.maps.ui.map.MultiListStyle, edge: Color) {
+    Canvas(Modifier.size(12.dp)) {
+        val r = size.minDimension / 2
+        if (style == app.calm.maps.ui.map.MultiListStyle.SPLIT) {
+            drawArc(ListColours.Rose, 90f, 180f, true)
+            drawArc(ListColours.Blue, 270f, 180f, true)
+        } else {
+            drawCircle(ListColours.Rose, r * 0.8f, center = Offset(r * 0.85f, r * 1.1f))
+            drawCircle(ListColours.Blue, r * 0.38f, center = Offset(r * 1.6f, r * 0.4f))
+        }
+        drawCircle(edge.copy(alpha = 0.35f), r, style = Stroke(1.dp.toPx()))
     }
 }
 

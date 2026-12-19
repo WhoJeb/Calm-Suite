@@ -140,7 +140,37 @@ data class MapPin(
     val color: Color,
     val label: String? = null,
     val icon: PinIcon = PinIcon.DOT,
-)
+    /** Further list colours, for a place in several shown lists; drawn as [style] says. */
+    val extraColors: List<Color> = emptyList(),
+    val style: MultiListStyle = MultiListStyle.SPLIT,
+) {
+    /** Every colour the pin shows, its own first. */
+    val colors: List<Color> get() = listOf(color) + extraColors
+}
+
+/** How one pin shows a place's several lists: the body split into their colours, or one colour with small dots. */
+enum class MultiListStyle { SPLIT, DOTS }
+
+/**
+ * Pin image names, built and read back without Android: `calm-pin-<HEX>[_<HEX>…]-<icon>[-dots]`, at most
+ * [MAX_COLOURS] colours. One colour keeps the old single-colour name.
+ */
+object PinImageName {
+    const val MAX_COLOURS = 4
+    private val NAME = Regex("calm-pin-([0-9A-F]{6}(?:_[0-9A-F]{6})*)-([a-z]+)(-dots)?")
+
+    fun of(hexes: List<String>, icon: PinIcon, style: MultiListStyle = MultiListStyle.SPLIT): String {
+        val colours = hexes.take(MAX_COLOURS).map { it.removePrefix("#").uppercase() }
+        val dots = if (style == MultiListStyle.DOTS && colours.size > 1) "-dots" else ""
+        return "calm-pin-${colours.joinToString("_")}-${icon.key}$dots"
+    }
+
+    /** The colours (hex, no #) and icon key of a pin image name, or null when it isn't one. */
+    fun parse(name: String): Pair<List<String>, String>? =
+        NAME.matchEntire(name)?.let { it.groupValues[1].split('_') to it.groupValues[2] }
+
+    fun isDots(name: String): Boolean = NAME.matchEntire(name)?.groupValues?.get(3)?.isNotEmpty() == true
+}
 
 /** The line icon inside a pin, from the mockups' icon set. */
 enum class PinIcon(internal val key: String) {
@@ -156,6 +186,8 @@ object PinGroups {
     const val STOPS = "stops"
     /** Home, Work and saved places in no list ([app.calm.maps.ui.savedlists.ownPins]). */
     const val OWN = "own"
+    /** Every saved list's places, one pin each ([app.calm.maps.ui.savedlists.listPins]). */
+    const val LISTS = "lists"
     fun list(listId: String) = "list:$listId"
 }
 

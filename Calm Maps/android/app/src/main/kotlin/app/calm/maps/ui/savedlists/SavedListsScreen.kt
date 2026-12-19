@@ -124,9 +124,10 @@ fun SavedListsScreen(navigator: Navigator) {
     SavedPinTaps { navigator.open(Screen.PlaceCard(it)) }
 
     // The map strip: only the open list's pins, framed; otherwise the lists as the layers sheet has them.
-    LaunchedEffect(openId, all, choices.savedPins, home, work) {
+    LaunchedEffect(openId, all, choices.savedPins, choices.pinStyle, home, work) {
         map.showSavedLists(
             all, choices.savedPins, only = openId, places = places, homeId = home?.id?.toString(), workId = work?.id?.toString(),
+            style = choices.pinStyle,
         )
     }
     LaunchedEffect(openId, all.isNotEmpty()) {
@@ -137,10 +138,11 @@ fun SavedListsScreen(navigator: Navigator) {
     val latestPlaces by rememberUpdatedState(places)
     val latestHome by rememberUpdatedState(home?.id?.toString())
     val latestWork by rememberUpdatedState(work?.id?.toString())
+    val latestStyle by rememberUpdatedState(choices.pinStyle)
     DisposableEffect(Unit) {
         onDispose {
             map.setInsets(MapInsets.NONE)
-            map.showSavedLists(latestAll, latestSavedPins, places = latestPlaces, homeId = latestHome, workId = latestWork)
+            map.showSavedLists(latestAll, latestSavedPins, places = latestPlaces, homeId = latestHome, workId = latestWork, style = latestStyle)
         }
     }
 

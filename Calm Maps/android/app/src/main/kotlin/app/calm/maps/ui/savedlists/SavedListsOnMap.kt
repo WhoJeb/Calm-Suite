@@ -11,6 +11,8 @@ import app.calm.maps.ui.map.MapEvent
 import app.calm.maps.ui.map.MapPin
 import app.calm.maps.ui.map.PinGroups
 import app.calm.maps.ui.map.PinIcon
+import app.calm.maps.ui.map.MultiListStyle
+import app.calm.maps.data.places.SavedList
 import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.theme.ListColours
 
@@ -79,12 +81,41 @@ fun withoutRoles(lists: List<ListWithPlaces>, roleIds: Set<String>): List<ListWi
     else lists.map { it.copy(places = it.places.filter { p -> p.id?.toString() !in roleIds }) }
 
 /**
- * Puts saved lists' pins on the map, one pin group per list ([PinGroups.list]) in the list's colour and icon, plus
- * Home, Work and places in no list ([ownPins], [PinGroups.OWN]). With [only] set, just that list shows (mockup 08's
- * map strip shows only the open list), even if it is hidden on the map; otherwise each list shows when [savedPinsOn]
- * (the layers sheet's "Saved pins") and the list's own switch are both on, and the user's own pins with
- * [savedPinsOn].
+ * One pin per saved place across every shown list ([PinGroups.LISTS]): a place in several shown lists gets one pin
+ * in all their colours, in list order, drawn as [style] says (split body, or the first colour with dots), with the
+ * first list's icon. With [only] set, just that list shows in its own look (mockup 08's map strip), even if it is
+ * hidden on the map; otherwise a list shows when [savedPinsOn] (the layers sheet's "Saved pins") and its own switch
+ * are both on. Places holding a role ([roleIds]) are left to [ownPins].
  */
+fun listPins(
+    lists: List<ListWithPlaces>,
+    savedPinsOn: Boolean,
+    only: String? = null,
+    roleIds: Set<String> = emptySet(),
+    style: MultiListStyle = MultiListStyle.SPLIT,
+): List<MapPin> {
+    val shown = when {
+        only != null -> lists.filter { it.list.id == only }
+        savedPinsOn -> lists.filter { it.list.shownOnMap }
+        else -> emptyList()
+    }
+    val byPlace = LinkedHashMap<String, Pair<Place, MutableList<SavedList>>>()
+    for ((list, members) in shown) for (place in members) {
+        if (only == null && place.id?.toString() in roleIds) continue
+        byPlace.getOrPut(pinId(place)) { place to mutableListOf() }.second += list
+    }
+    return byPlace.map { (id, entry) ->
+        val (place, inLists) = entry
+        val first = inLists.first()
+        val colours = inLists.map { it.colour.color }.distinct()
+        MapPin(
+            id = id, point = place.point, color = colours.first(), label = place.label ?: place.name,
+            icon = first.icon.pinIcon, extraColors = colours.drop(1), style = style,
+        )
+    }
+}
+
+/** Puts [listPins] and [ownPins] on the map (Home, Work and places in no list draw only when not showing [only]). */
 fun MapController.showSavedLists(
     lists: List<ListWithPlaces>,
     savedPinsOn: Boolean,
@@ -92,16 +123,9 @@ fun MapController.showSavedLists(
     places: List<Place> = emptyList(),
     homeId: String? = null,
     workId: String? = null,
+    style: MultiListStyle = MultiListStyle.SPLIT,
 ) {
-    val drawn = if (only != null) lists else withoutRoles(lists, setOfNotNull(homeId, workId))
-    for ((list, members) in drawn) {
-        val shown = if (only != null) list.id == only else savedPinsOn && list.shownOnMap
-        setPins(
-            PinGroups.list(list.id),
-            if (!shown) emptyList()
-            else members.map { MapPin(id = pinId(it), point = it.point, color = list.colour.color, label = it.label ?: it.name, icon = list.icon.pinIcon) },
-        )
-    }
+    setPins(PinGroups.LISTS, listPins(lists, savedPinsOn, only, setOfNotNull(homeId, workId), style))
     setPins(PinGroups.OWN, if (only == null && savedPinsOn) ownPins(places, homeId, workId) else emptyList())
 }
 
@@ -109,6 +133,6 @@ fun MapController.showSavedLists(
 fun savedPlaceAt(event: MapEvent, lists: List<ListWithPlaces>, own: List<Place> = emptyList()): Place? {
     if (event !is MapEvent.PinTap) return null
     if (event.group == PinGroups.OWN) return own.firstOrNull { pinId(it) == event.pinId }
-    val list = lists.firstOrNull { PinGroups.list(it.list.id) == event.group } ?: return null
-    return list.places.firstOrNull { pinId(it) == event.pinId }
+    if (event.group != PinGroups.LISTS) return null
+    return lists.asSequence().flatMap { it.places }.firstOrNull { pinId(it) == event.pinId }
 }
