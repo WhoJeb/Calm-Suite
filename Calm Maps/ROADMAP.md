@@ -105,7 +105,27 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Rain radar:** RainViewer, the past 2 hours with playback, and a "Rain nearby" chip.
 - **Small extras:** English labels abroad, and reporting map problems to OpenStreetMap as anonymous notes.
 
+## Built in the fourth round (2026-12-19)
+- **Driver mode:** rally-style pace notes ("6 right into 3 left") timed to your speed, for closed courses only.
+  - Courses: OpenStreetMap circuits within 50 km, or a sighting lap you record.
+  - Opened from Layers â†’ Driving. See ADR 0009.
+- **Voice search:** the mic on Home and Search. It uses the phone's own recogniser if there is one, otherwise a free on-phone engine (Vosk, a 41 MB one-time download). Spoken addresses become typed ones ("3/12 smith st").
+- **Offline maps:**
+  - Suggested places from where you are and the places you use, replacing the fixed city list.
+  - The search box has its own card.
+  - Each download turns on its states' camera lists.
+- **Mobile camera alerts switch** in Driving data.
+- **Compass button** on Home when the map is turned. The map library's own compass, hidden under the status bar, is gone.
+- **Offline routing confirmed on the Pixel:** Melbourne's route files built on the phone, and trips are answered from them.
+
 ## Known gaps
+- **School zones aren't used by the speed ring yet,** though term dates are built in.
+- **Peak-hour slowdowns use Victoria's holidays** in every state.
+- **Voice search:** the on-phone engine doesn't know some Australian names (Chadstone, Bunnings, Toorak, Frankston, Glenelg, Maccas).
+- **Driver mode:**
+  - It can't delete a saved course or reverse a circuit.
+  - It can't read circuits from a downloaded city.
+  - The call timing (4 s ahead) and corner grades need trying on a track.
 - **Road hazards:** waiting on a free API key, which only the user can register for. Left out for now.
 - **Fuel prices:** VIC Servo Saver and NSW FuelCheck both need keys.
 - **Hook turns:** there's no official list, and only 6 of about 49 are known.
@@ -119,7 +139,6 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 ## Later features
 - **More weather,** and weather along the route.
 - **Public transport:** bus, train, tram and ferry, through Transitous.
-- **Driver mode:** rally-style calls ("10 left in 200") paced to your speed, for track days, motorkhana and khanacross.
 - **Learning speeds from your own drives** (depends on the Melbourne test).
 - **Home-screen widgets** (Home, Work, "leave in 12 min") and a quick "save parking" tile.
 - **Sunrise and sunset** on the trip card.
@@ -127,7 +146,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - Record your own tracks; GPX import and export.
   - Hiking style, bike routes, elevation profiles.
 - **Import saved places from Google** (Takeout).
-- **Smaller extras:** right entrances to large places, "closing soon" warnings, voice search.
+- **Smaller extras:** right entrances to large places, "closing soon" warnings.
 - **Android Auto:** low priority.
 
 ## Won't do

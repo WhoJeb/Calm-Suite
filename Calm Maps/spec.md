@@ -346,7 +346,7 @@ These features shape the data, the screens or the services, so they're designed 
 - Live location and arrival-time sharing without a big-tech account. Needs a small web service somewhere, so maybe never.
 - Routing to the right entrance of large places, "closing soon" warnings, voice search, indoor maps.
 
-### Later: Driver mode (rally-style calls)
+### Driver mode (rally-style calls)
 
 For track days, motorkhana or khanacross, Driver mode reads the road ahead like a rally co-driver, so you can keep your eyes on the driving.
 
@@ -356,7 +356,7 @@ For track days, motorkhana or khanacross, Driver mode reads the road ahead like 
 - **Tracks:** circuits mapped in OpenStreetMap work straight away. For others, drive a slow sighting lap and the app records the line to build notes from.
 - **Closed courses only:** it's built for tracks and events, and asks you to confirm you're on one before starting.
 
-Nothing is built for it now. Two things keep it possible: routes keep their full road shape, and the voice timing is its own part of the app.
+Built 2026-12-19: see ADR 0009 for how corners are graded, the call wording and the timing.
 
 ## What it won't do
 
