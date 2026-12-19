@@ -40,6 +40,7 @@ fi
 # 2. GEOSMakeValid instead of ST_MakeValid (librttopo doesn't cross-compile under vcpkg for Android).
 # 3. NDK libc++: streampos - int64_t is ambiguous.
 # 4. The JNI library target, appended once.
+# 5. LuaJIT's compiler turned off (below).
 python3 - "$WORK/src/valhalla" "$HERE/jni/CMakeLists.calm.txt" <<'PY'
 import sys, pathlib
 root, calm = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]).read_text()
@@ -53,6 +54,12 @@ patch("CMakeLists.txt", [("if(NOT SPATIALITE_TOOL_EXECUTABLE OR NOT SPATIALITE_E
 patch("src/mjolnir/adminbuilder.cc", [
     ("ST_MakeValid(CastToMulti(GeomFromText(?, 4326)))", "CastToMulti(GEOSMakeValid(GeomFromText(?, 4326)))"),
     ("GEOSMakeValid(CastToMulti(GeomFromText(?, 4326)))", "CastToMulti(GEOSMakeValid(GeomFromText(?, 4326)))"),
+])
+# 5. LuaJIT's compiler off: Android (Advanced Protection's TSEC_FLAG_DENY_EXECMEM) refuses an app executable memory,
+#    and LuaJIT then panics and exit(1)s the route build part-way. The interpreter runs the tag scripts fine.
+patch("src/mjolnir/luatagtransform.cc", [
+    ("#include <lualib.h>\n}", "#include <lualib.h>\n#include <luajit.h>\n}"),
+    ("  luaL_openlibs(state_);\n  luaL_dostring", "  luaL_openlibs(state_);\n  luaJIT_setmode(state_, 0, LUAJIT_MODE_ENGINE | LUAJIT_MODE_OFF);\n  luaL_dostring"),
 ])
 patch("src/mjolnir/graphtilebuilder.cc", [(
     "int64_t edge_info_size = in_mem.tellp() - current_size;",
