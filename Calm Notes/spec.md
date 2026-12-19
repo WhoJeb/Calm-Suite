@@ -3,8 +3,8 @@
 Status: ready-for-agent
 
 Design reasoning: `.scratch/calm-notes/design-read.md`. Order of work: `.scratch/calm-notes/build-plan.md`.
-Look: **Switchboard** (`.scratch/calm-notes/ui-concepts.md`, mockups in `.scratch/calm-notes/mockups/*.html|png`;
-the mockup HTML is the visual reference — match it).
+Look: **Meridian**, the suite look of Calm Calendar (mockups in `.scratch/suite-meridian/mockups/01-03-notes-*.html|png`;
+the mockup HTML is the visual reference — match it). It replaced the earlier Switchboard look (§13).
 
 This file is the contract between the server, the editor package, the Mac app and the Android app.
 **If code and this file disagree, this file wins.** If this file is ambiguous, pick the simplest reading,
@@ -50,7 +50,7 @@ Every row: `id` (client UUID, lowercase), `version` (int, server bumps), `create
 | `favourites` | `page_id`, `position` |
 | `assets` | `sha256` (also the id's natural key; id is a UUID), `mime`, `bytes` (int), `filename`, `width`, `height` (ints or null) |
 
-Not synced (per device): expanded/collapsed tree nodes, window state, selected view per database, theme choice.
+Not synced (per device): expanded/collapsed tree nodes, window state, selected view per database.
 
 Database rows are pages with `database_id` set. A database is a page with `is_database = true`; it may also
 have blocks (description). The Journal database is a normal database created on first use, with a `Date`
@@ -257,7 +257,7 @@ createEditor(el: HTMLElement, opts: {
 For Android the same calls travel as JSON messages over `window.CalmBridge.post(json)` /
 `window.calmEditor.receive(json)`. Each ProseMirror top-level/nested block node carries `id`; the package
 diffs the document into row patches (new ids for new blocks, fractional positions, `parent_block_id` from
-nesting). Features: everything in §5, the Switchboard **type gutter** (¶ H1 H2 H3 • 1. ☐ ▸ ” ! — ``` ◇ ▣ ⌗),
+nesting). Features: everything in §5, the **type gutter** (¶ H1 H2 H3 • 1. ☐ ▸ ” ! — ``` ◇ ▣ ⌗),
 slash menu (grouped, filterable, keyboard), block drag handle, ⌘⇧↑/↓ move, Tab/⇧Tab nest, markdown input
 rules, inline toolbar on selection, `@` mentions, paste of Markdown/HTML, code highlighting (Shiki or
 highlight.js, themed), Mermaid preview under the source (rendered lazily), image upload/paste/drop,
@@ -265,15 +265,36 @@ bookmark on pasted bare URL, conflict-copy styling, Ada `a` badge in the gutter.
 engine and filter/sort evaluator (`query.ts`) used by views on both platforms. Unit tests with vitest
 (including the shared vectors) and a demo page (`npm run dev`) with mock host.
 
-## 13. Look (Switchboard theme)
+## 13. Look (Meridian)
 
-Add theme `switchboard` to `design/tokens.json` (default for Calm Notes; Paper selectable):
-day = background `#EFE9DF`, band `#E5DDD0`, surface `#F7F3EB`, ink `#1A1A1A`, ink-secondary `#5E584D`,
-hairline `#D3C9B6`, accent `#FF5A1F` / accent-strong `#C93D08`; night = Instrument's night values.
-Fonts Geist Sans (UI + body 15px) and Geist Mono (numbers, dates, gutter, command strip). Signal orange only
-for "live": the focused block's gutter bar, the active cell, a sync in flight. Selection is inverted ink.
-Layout per mockup: tree (≈250px) · editor (720px max) · inspector (≈290px, ⌘I) · command strip (bottom,
-context shortcuts, ⌘K opens upward from it).
+One look for the whole suite: theme `meridian` in `design/tokens.json` (`npm run tokens` in `mac/`), light
+and dark following the system; there is no theme picker. Navy / warm off-white, one peach accent
+(`#FFB99F`, strong `#B4532F` in light), teal for "synced / now", the calendar's swatches (rose, blue,
+green, violet, terracotta, ochre, teal, periwinkle, olive, orange, leaf, grey) for colours. Inter only
+(variable, bundled; code blocks use the system monospace). Notes-only values (surface-2, overdue rose,
+status neutral) live in the app CSS, not in the tokens.
+
+- Type: letter-spaced uppercase **eyebrows** (section labels, breadcrumbs) over a 900-weight page title
+  (42px Mac, 32px phone, -0.03em). Headings 800/700, body 16px.
+- Pills and chips: a status is a filled pill in its colour with dark text (doing = peach, done = green,
+  to do = neutral); other properties are outlined chips ("Due Tue 22 Dec", a select with its swatch).
+  Option colour names map to swatches (red→rose, orange→terracotta, yellow→ochre, purple→violet,
+  brown→orange). Pages and databases have no colour of their own: a stable swatch is derived from the
+  id; a database row takes the colour of its first coloured select, else its database's.
+- Selection is a peach tint (`segment-active`), never inverted ink; focus rings are peach.
+- Mac layout: a title band (traffic lights · back/forward · "Calm Notes" · sync dot "Synced with Tower");
+  sidebar (≈264px) with the "Search or command ⌘K" box, FAVOURITES / PAGES / DATABASES with coloured
+  squares; a page shows its breadcrumb eyebrow, star / export / panel buttons, the editor, a database
+  row's properties as pills under the title (editor host hook `renderTitleAccessory`), and the right
+  panel (⌘I): On this page, Linked from, edited/created/words, Ada note, icon/cover/template. A database
+  shows "DATABASE · N ROWS", its title, the saved views as a pill segmented control, the filter and
+  sorts as chips, Group / properties chips and a peach "+ New"; tables have letter-spaced heads, a
+  colour bar on the Name cell, group headers as eyebrow + count. Errors and notices are toasts; key
+  hints sit in the ⌘K footer (there is no command strip any more).
+- Android: Compose in the same look (bottom navigation, peach rounded-square FAB, bottom sheets with a
+  grab handle, keyboard bar `Aa ☐ • B I @ / ⋯ ↵` driving the WebView through the `toggleMark` /
+  `insertText` bridge commands). A row's property chips sit above the title there (the title is the
+  WebView's first line).
 
 ## Decisions made while building
 
@@ -525,3 +546,11 @@ context shortcuts, ⌘K opens upward from it).
   "within". (2) A Status option made on the Mac (in a cell or by CSV import) joins the "todo" group;
   removed options leave their group. (3) The editor binds ⌘⇧I (italic) and ⌘⇧K (open the toolbar's link
   field on selected text), since ⌘I and ⌘K belong to the app; the toolbar tooltips say so.
+- **2026-12-19, Meridian rebuild agent — the suite look replaces Switchboard.** §13 now describes
+  Meridian; Switchboard/Paper, the theme picker and the stored theme setting (Mac and Android) are gone.
+  Older entries above that mention signal orange, Geist, inverted selection, the command strip or the
+  inspector describe the earlier look: read them as peach, Inter, the peach tint, the ⌘K footer plus
+  toasts, and the page's right panel. The type gutter's glyphs are hidden except on the block being
+  edited (the bar is peach); Ada's "a" marks stay. Option glyphs are no longer drawn in views or filters
+  (colours carry the meaning); they are still stored. Editor bridge gained `toggleMark` (b/i/u/s/c) and
+  `insertText`, and `selection` messages carry `marks`, for the Android keyboard bar.

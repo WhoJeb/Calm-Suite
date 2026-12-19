@@ -1,5 +1,8 @@
 <!--
-  A database as a table (Switchboard database mockup).
+  A database as a table (Meridian database mockup): letter-spaced column
+  heads, the Name cell with a bar in the row's colour (its first coloured
+  select, else the database's), statuses as filled pills, dates as words,
+  group headers as an eyebrow with a count, a summary row at the foot.
 
   Keys (when the table has focus): j/k or ↓/↑ move the row, h/l or ←/→ move
   the cell, ⏎ edits the cell (space flips a checkbox), ⌘⏎ opens the row as a
@@ -15,7 +18,8 @@
 -->
 <script lang="ts">
   import { app } from "$lib/app.svelte";
-  import { chipClass, display, groupRows, isReadOnly, setValue, summary, visibleProperties, type ViewContext } from "$lib/views";
+  import { rowColour } from "$lib/look";
+  import { display, groupRows, isReadOnly, setValue, summary, visibleProperties, type ViewContext } from "$lib/views";
   import type { DatabaseData, Page, Property, ViewConfig } from "$lib/types";
   import Value from "./Value.svelte";
   import PropEditor from "./PropEditor.svelte";
@@ -56,10 +60,6 @@
   let editing = $state<{ prop: Property; row: Page; anchor: DOMRect } | null>(null);
   let tableEl: HTMLElement;
 
-  const GLYPH: Record<string, string> = {
-    title: "Aa", text: "≡", number: "#", select: "◉", multi_select: "☰", status: "◐", date: "◷", checkbox: "☑",
-    url: "↗", email: "@", phone: "☏", relation: "⇄", rollup: "Σ", formula: "ƒ", created_time: "◷", last_edited_time: "◷",
-  };
 
   function width(p: Property): number | undefined {
     return config.widths?.[p.id] ?? (p.type === "title" ? 300 : undefined);
@@ -146,10 +146,10 @@
         onclick={() => { selRow = r; selCol = c; if (p.type === "checkbox") edit(r, c); }}
         ondblclick={(e) => { if (p.type !== "title") { e.stopPropagation(); edit(r, c); } }}
       >
-        <Value {d} />
+        {#if p.type === "title"}<span class="lb" style:background={rowColour(row, db.properties, db.page.id)}></span>{/if}<Value {d} />
         {#if p.type === "title"}
           {#if row.ada_unreviewed}<span class="av" title="Added by Ada">a</span>{/if}
-          <button class="open" onclick={(e) => { e.stopPropagation(); onopen(row); }}>open ⌘⏎</button>
+          <button class="open" title="Open as a page (⌘⏎)" onclick={(e) => { e.stopPropagation(); onopen(row); }}>Open</button>
         {/if}
       </td>
     {/each}
@@ -172,7 +172,7 @@
             title={onheader && p.type !== "title" ? `${p.name} · ${p.type.replaceAll("_", " ")} — click for settings` : undefined}
             onclick={() => onheader && p.type !== "title" && onheader(p)}
           >
-            <span class="ty">{p.id.startsWith("rev:") ? "⇆" : (GLYPH[p.type] ?? "·")}</span>{p.name}
+            {#if p.id.startsWith("rev:")}<span class="ty">⇆</span>{/if}{p.name}
             {#if sortedBy.has(p.id)}{(config.sorts ?? []).find((s) => s.property === p.id)?.direction === "desc" ? " ↓" : " ↑"}{/if}
             {#if onconfig}<span class="grip" onpointerdown={(e) => startResize(e, p)} role="separator"></span>{/if}
           </th>
@@ -186,7 +186,7 @@
             <td colspan={columns.length}>
               <!-- sticky, so the group's name stays in view when the table scrolls sideways -->
               <span class="gk">
-              <span class="chip {chipClass(g.option, groupProp)}">{#if g.option?.glyph}<span class="gl">{g.option.glyph}</span>{/if}{g.label}</span>
+              <span class="eyebrow sm">{g.label}</span>
               <span class="cnt">{g.rows.length}</span>
               </span>
             </td>
@@ -201,7 +201,7 @@
         {/each}
       {/if}
       {#if onnew}
-        <tr class="new"><td colspan={columns.length}><button class="tool" onclick={() => onnew({})}>+ New row</button></td></tr>
+        <tr class="new"><td colspan={columns.length}><button class="newrow" onclick={() => onnew({})}>+ New row</button></td></tr>
       {/if}
       {#if !compact}
         <tr class="sum">
@@ -231,7 +231,7 @@
     border-collapse: separate;
     border-spacing: 0;
     min-width: 100%;
-    font-size: 13px;
+    font-size: 14.5px;
     table-layout: auto;
   }
   /* The Name column stays put while the rest scrolls under it. */
@@ -240,56 +240,52 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    background: var(--surface);
-    box-shadow: inset -1px 0 0 var(--hair2);
-  }
-  tr.sel td.nm {
-    background: var(--ink);
+    background: var(--bg);
   }
   /* (opaque, so scrolled cells don't show through the pinned column) */
-  tbody tr:not(.grp):not(.sum):not(.sel):hover td.nm {
-    background: color-mix(in srgb, var(--ink) 7%, var(--surface));
-  }
-  th.clickable:hover {
-    color: var(--ink);
-    background: var(--hair2);
+  tbody tr:not(.grp):not(.sum):not(.sel):not(.new):hover td {
+    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
   }
   th {
-    font: 500 11px/16px var(--sans);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
     color: var(--ink2);
     text-align: left;
-    padding: 8px 10px;
+    padding: 0 14px;
+    height: 40px;
     border-bottom: 1px solid var(--hair);
     white-space: nowrap;
     position: relative;
   }
-  th .ty {
-    font-family: var(--mono);
-    color: var(--ink3);
-    margin-right: 5px;
-    letter-spacing: 0;
-    text-transform: none;
+  th.clickable {
+    cursor: pointer;
   }
+  th.clickable:hover,
   th.sorted {
     color: var(--ink);
+  }
+  th .ty {
+    margin-right: 6px;
+    letter-spacing: 0;
   }
   .grip {
     position: absolute;
     right: -3px;
-    top: 6px;
-    bottom: 6px;
+    top: 8px;
+    bottom: 8px;
     width: 6px;
     cursor: col-resize;
     z-index: 1;
+    border-radius: 3px;
   }
   .grip:hover {
     background: var(--hair);
   }
   td {
-    padding: 0 10px;
-    height: 33px;
+    padding: 0 14px;
+    height: 46px;
     border-bottom: 1px solid var(--hair2);
     white-space: nowrap;
     max-width: 420px;
@@ -297,93 +293,99 @@
     text-overflow: ellipsis;
   }
   .compact td {
-    height: 30px;
+    height: 40px;
   }
   td.num,
   th.num {
     text-align: right;
-    font-family: var(--mono);
-    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   td.nm {
-    font-weight: 500;
+    font-weight: 600;
+  }
+  .lb {
+    display: inline-block;
+    width: 4px;
+    height: 24px;
+    border-radius: 2px;
+    margin-right: 14px;
+    vertical-align: middle;
   }
   td.focus {
-    box-shadow: inset 0 0 0 1.5px var(--acc);
-    border-radius: 3px;
+    box-shadow: inset 0 0 0 2px var(--acc);
+    border-radius: 8px;
   }
   tr.grp td {
     /* visible, so the sticky group name below sticks to the table's scroll box, not this cell */
     overflow: visible;
-    height: 36px;
-    border-bottom: 1px solid var(--hair);
-    font: 500 12px var(--sans);
-    color: var(--ink2);
-    padding-top: 8px;
+    height: 44px;
+    padding-top: 12px;
+    border-bottom: 1px solid var(--hair2);
   }
   tr.grp .gk {
     position: sticky;
-    left: 16px;
+    left: 14px;
     display: inline-flex;
     align-items: center;
+    gap: 10px;
   }
-  tr.grp .chip {
-    margin-right: 8px;
+  tr.grp .eyebrow {
+    color: var(--ink);
   }
   .cnt {
-    font-family: var(--mono);
-    color: var(--ink3);
-  }
-  tbody tr:not(.grp):not(.sum):not(.sel):hover td {
-    background: var(--hair2);
+    font-size: 13px;
+    color: var(--ink2);
+    font-variant-numeric: tabular-nums;
   }
   tr.sel td {
-    background: var(--ink);
-    color: var(--surface);
-  }
-  tr.sel td :global(.chip) {
-    color: var(--surface);
-    background: color-mix(in srgb, var(--surface) 14%, transparent);
-  }
-  tr.sel td :global(.over) {
-    color: var(--surface);
-  }
-  tr.sel td.focus {
-    box-shadow: inset 0 0 0 1.5px var(--acc);
+    background: var(--seg-on);
   }
   tr.sum td {
     border-bottom: 0;
     border-top: 1px solid var(--hair);
-    font: 11.5px var(--mono);
+    font-size: 13px;
+    font-weight: 400;
     color: var(--ink2);
-    height: 32px;
+    height: 42px;
   }
   tr.new td {
     border-bottom: 0;
+    height: 42px;
+  }
+  .newrow {
+    font-size: 14px;
+    color: var(--ink2);
+    padding-left: 18px;
+  }
+  .newrow:hover {
+    color: var(--accs);
   }
   .open {
-    font: 11px var(--mono);
+    font-size: 12px;
+    font-weight: 600;
     color: var(--ink2);
     border: 1px solid var(--hair);
-    border-radius: 4px;
-    padding: 1px 5px;
-    margin-left: 8px;
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-left: 10px;
     background: var(--surface);
     visibility: hidden;
+    vertical-align: 1px;
+  }
+  .open:hover {
+    color: var(--ink);
   }
   tr:hover .open,
   tr.sel .open {
     visibility: visible;
   }
   .av {
-    font: 600 9px var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
     border: 1px solid var(--hair);
-    border-radius: 3px;
-    padding: 0 3px;
+    border-radius: 4px;
+    padding: 0 4px;
     color: var(--ink2);
-    margin-left: 6px;
-  }
-  tr.sel .av {
-    color: var(--surface);
+    margin-left: 8px;
   }
 </style>

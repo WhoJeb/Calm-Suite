@@ -12,6 +12,8 @@
     fetchBookmark → Rust fetches the page's title/description (never the server)
     renderLinkedView → mounts LinkedView.svelte inside the block (with a way to
                     save the block's own view config)
+    renderTitleAccessory → mounts PropChips.svelte under the title (a database
+                    row's properties as pills)
   Rows that a sync pulls in arrive through `applyRemote` (see PageView).
 
   The parent re-creates this component per page ({#key}), so `page`/`blocks`
@@ -24,6 +26,7 @@
   import { app } from "$lib/app.svelte";
   import type { Block, Page, RowPatch } from "$lib/types";
   import LinkedView from "./LinkedView.svelte";
+  import PropChips from "./PropChips.svelte";
 
   let {
     page,
@@ -81,6 +84,10 @@
         renderLinkedView(target, attrs, update) {
           // `update` lets the view change its own block's attrs (its filter, sort, type).
           const comp = mount(LinkedView, { target, props: { attrs, update } });
+          return () => void unmount(comp);
+        },
+        renderTitleAccessory(target) {
+          const comp = mount(PropChips, { target });
           return () => void unmount(comp);
         },
         resolvePage(id) {

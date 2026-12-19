@@ -11,6 +11,7 @@
 // therefore yields one patch for the block, holding its final text.
 
 import "./editor.css";
+import { titleAccessoryPlugin } from "./title-accessory";
 import { baseKeymap, chainCommands, deleteSelection, joinBackward, selectNodeBackward, joinForward, selectNodeForward } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import { undoInputRule } from "prosemirror-inputrules";
@@ -136,6 +137,7 @@ export function createEditor(el: HTMLElement, opts: EditorOptions): EditorHandle
       decorationsPlugin(),
       highlightPlugin(),
       toolbarPlugin(),
+      ...[titleAccessoryPlugin(opts.host)].filter((p) => p !== null),
     ],
   });
 

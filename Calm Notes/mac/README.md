@@ -1,7 +1,7 @@
 # Calm Notes — Mac app
 
-Pages, databases and daily notes in the Switchboard look (tree · editor · inspector ·
-command strip). It works fully on its own; pair it with the home server (`calm-server`)
+Pages, databases and daily notes in the Meridian look of the Calm suite (sidebar ·
+page · right panel; light and dark follow macOS). It works fully on its own; pair it with the home server (`calm-server`)
 and it syncs with your other devices and with Ada.
 
 Tauri 2 (Rust) + SvelteKit (Svelte 5) + TypeScript, built like `Calm Time/mac`. The
@@ -49,10 +49,10 @@ Unpairing keeps your notes on this Mac.
 
 | Key | What it does |
 | --- | --- |
-| ⌘K | search pages and rows (offline), recent pages, commands, templates — opens upward from the strip |
+| ⌘K | search pages and rows (offline), recent pages, commands, templates — the sidebar's "Search or command" box; the keys of the current view are listed in its footer |
 | ⌘N | new page |
 | ⌘D | today's note (Journal database, made on first use) |
-| ⌘I | show/hide the inspector (properties, backlinks, outline, Ada note) |
+| ⌘I | show/hide the page's right panel (on this page, linked from, Ada note, icon / cover) |
 | ⌘⇧B | jump to backlinks (⌘B is bold in the editor) |
 | ⌘[ ⌘] | back / forward |
 | ⌘1 ⌘2 ⌘3 | favourites / pages / databases in the tree (then ↑↓ or j k) |
@@ -67,7 +67,7 @@ Unpairing keeps your notes on this Mac.
 Tree: drag a page onto another (top quarter = before, middle = inside, bottom = after);
 right-click for new subpage, favourite, **Also show in…** (a page in two places), remove
 from here, Trash. Databases: tabs are saved views (right-click to rename, change type,
-duplicate, delete); every underlined word in the filter sentence is clickable; "New ▾"
+duplicate, delete); each part of a filter chip is clickable; "New ▾"
 holds templates. Click a column header (or "6 of 8 properties" → ✎) for its settings:
 formulas show a live preview and say what's wrong; relations pick the database they
 point at (the other side gets a computed, read-only column); rollups read through a

@@ -25,7 +25,7 @@
       var handle = null, kind = null;
       function post(m) { var j = JSON.stringify(m); if (window.CalmBridge) window.CalmBridge.post(j); else console.debug("[views → host]", j); }
       function paint(theme) {
-        document.documentElement.style.background = theme === "dark" ? "#16181A" : "#F7F3EB";
+        document.documentElement.style.background = theme === "dark" ? "#0B1420" : "#F6F3EE";
         document.documentElement.style.colorScheme = theme;
       }
       window.calmViewHost = {

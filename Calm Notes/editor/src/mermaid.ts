@@ -65,7 +65,7 @@ export function renderMermaid(source: string, theme: Theme): Promise<string> {
       startOnLoad: false,
       securityLevel: "strict", // no click handlers or raw HTML from the diagram text
       theme: theme === "dark" ? "dark" : "neutral",
-      fontFamily: "'Geist Sans', system-ui, sans-serif",
+      fontFamily: "'Inter Variable', 'Inter', system-ui, sans-serif",
     });
     const { svg } = await mermaid.render(`calm-mermaid-${++counter}`, source);
     return svg;

@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.calm.notes.core.Capture
@@ -60,6 +61,7 @@ fun CalmRoot(repo: Repository, onFinish: () -> Unit = {}) {
     val stack = remember { mutableStateListOf<Screen>() }
     // Bumped to make the screen on top reload its data (after an edit or a sync).
     var generation by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(HomeTab.HOME) }
     val request by Requests.pending.collectAsState()
 
     fun open(id: String) = scope.launch {
@@ -79,7 +81,7 @@ fun CalmRoot(repo: Repository, onFinish: () -> Unit = {}) {
     }
     LaunchedEffect(Unit) { repo.remoteChanges.collect { generation++ } }
 
-    NotesTheme(snap.theme, dark) {
+    NotesTheme(dark) {
         val c = Calm.colors
         Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
             HomeScreen(
@@ -100,6 +102,8 @@ fun CalmRoot(repo: Repository, onFinish: () -> Unit = {}) {
                         }
                     }
                 },
+                tab = tab,
+                onTab = { tab = it },
             )
             val top = stack.lastOrNull()
             if (top != null) {

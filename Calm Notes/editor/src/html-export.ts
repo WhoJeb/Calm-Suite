@@ -3,7 +3,7 @@
 // Used for "Export page as HTML" and, printed, for PDF. It lives in the editor
 // package (not the Mac app) so Android can export the same way later. The
 // output is plain, semantic HTML with a small embedded stylesheet in the
-// Switchboard spirit (ink on paper, hairlines, mono for code and dates) that
+// Meridian look (light: Inter, a heavy title, peach accents, rounded panels) that
 // also prints well. Nothing here touches the DOM, so it runs anywhere.
 //
 // Input is the block tree from `rowsToTree` (markdown-export.ts). Lists are
@@ -147,24 +147,24 @@ function block(b: ExportBlock, o: HtmlExportOptions): string {
 
 const STYLE = `
 :root { color-scheme: light; }
-body { margin: 0; background: #F7F3EB; color: #1A1A1A; font: 15px/1.6 "Geist Sans", -apple-system, "Helvetica Neue", sans-serif; }
+body { margin: 0; background: #F6F3EE; color: #0B1420; font: 16px/1.65 "Inter Variable", "Inter", -apple-system, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
 main { max-width: 720px; margin: 48px auto; padding: 0 28px; }
-h1 { font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 8px; }
-h2 { font-size: 21px; margin: 28px 0 6px; } h3 { font-size: 17px; margin: 22px 0 4px; } h4 { font-size: 15px; margin: 18px 0 4px; }
-.meta { font: 12px/1.7 "Geist Mono", ui-monospace, Menlo, monospace; color: #5E584D; border-top: 1px solid #D3C9B6; border-bottom: 1px solid #D3C9B6; padding: 8px 0; margin: 12px 0 24px; }
-.meta b { font-weight: 500; color: #1A1A1A; display: inline-block; min-width: 120px; }
-p { margin: 0 0 10px; } ul, ol { margin: 0 0 10px; padding-left: 24px; } ul.todo { list-style: none; padding-left: 4px; }
-li.done { color: #5E584D; text-decoration: line-through; } .box { font-family: "Geist Mono", ui-monospace, monospace; }
-blockquote { margin: 0 0 10px; padding-left: 14px; border-left: 2px solid #1A1A1A; }
-aside.callout { display: flex; gap: 10px; border: 1px solid #D3C9B6; border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; }
-pre.code { font: 13px/1.55 "Geist Mono", ui-monospace, Menlo, monospace; background: #EFE9DF; border: 1px solid #D3C9B6; border-radius: 8px; padding: 12px 14px; white-space: pre-wrap; margin: 0 0 12px; }
-code { font: 13.5px "Geist Mono", ui-monospace, Menlo, monospace; } p code, li code { background: rgba(60,45,20,.07); border-radius: 4px; padding: 0 4px; }
-hr { border: 0; border-top: 1px solid #D3C9B6; margin: 18px 0; }
-a { color: inherit; text-decoration-color: rgba(26,22,16,.4); text-underline-offset: 3px; }
-.mention { font-weight: 500; } figure { margin: 0 0 12px; } img { max-width: 100%; border-radius: 6px; } figcaption, .missing, .file { color: #5E584D; font-size: 13px; }
-details { margin: 0 0 10px; } summary { cursor: default; }
-.t-grey{color:#6f6a60}.t-brown{color:#8a5a3c}.t-orange{color:#b5531c}.t-yellow{color:#8a6d0b}.t-green{color:#2f7a55}.t-blue{color:#3d5a99}.t-purple{color:#7a4fa3}.t-red{color:#b23a3a}
-mark{color:inherit;border-radius:2px;padding:0 2px}.h-grey{background:rgba(60,45,20,.09)}.h-brown{background:rgba(138,90,60,.16)}.h-orange{background:rgba(255,120,40,.2)}.h-yellow{background:rgba(255,200,60,.38)}.h-green{background:rgba(47,122,85,.16)}.h-blue{background:rgba(61,90,153,.14)}.h-purple{background:rgba(122,79,163,.15)}.h-red{background:rgba(178,58,58,.14)}
+h1 { font-size: 42px; font-weight: 900; line-height: 1.08; letter-spacing: -0.03em; margin: 0 0 10px; }
+h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.015em; margin: 28px 0 8px; } h3 { font-size: 18px; font-weight: 800; margin: 22px 0 4px; } h4 { font-size: 16px; font-weight: 700; margin: 18px 0 4px; }
+.meta { font-size: 13px; line-height: 1.8; color: #556171; border-top: 1px solid #DCD5CA; border-bottom: 1px solid #DCD5CA; padding: 10px 0; margin: 14px 0 26px; }
+.meta b { font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #556171; display: inline-block; min-width: 130px; }
+p { margin: 0 0 12px; } ul, ol { margin: 0 0 12px; padding-left: 24px; } ul.todo { list-style: none; padding-left: 4px; }
+li.done { color: #556171; text-decoration: line-through; } .box { color: #B4532F; }
+blockquote { margin: 0 0 12px; padding-left: 14px; border-left: 3px solid #8A93A0; color: #556171; }
+aside.callout { display: flex; gap: 10px; background: #FFFFFF; border-left: 4px solid #FFB99F; border-radius: 14px; padding: 12px 16px; margin: 0 0 12px; }
+pre.code { font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace; background: #F1ECE4; border: 1px solid #DCD5CA; border-radius: 14px; padding: 12px 14px; white-space: pre-wrap; margin: 0 0 12px; }
+code { font: 14px ui-monospace, "SF Mono", Menlo, monospace; } p code, li code { background: #F1ECE4; border: 1px solid #DCD5CA; border-radius: 6px; padding: 0 4px; }
+hr { border: 0; border-top: 1px solid #DCD5CA; margin: 20px 0; }
+a { color: #B4532F; text-decoration-color: rgba(180,83,47,.45); text-underline-offset: 3px; }
+.mention { font-weight: 600; text-decoration: none; } figure { margin: 0 0 12px; } img { max-width: 100%; border-radius: 12px; } figcaption, .missing, .file { color: #556171; font-size: 13px; }
+details { margin: 0 0 12px; } summary { cursor: default; }
+.t-grey{color:#66707d}.t-brown{color:#9a5b2e}.t-orange{color:#b4532f}.t-yellow{color:#8f5f12}.t-green{color:#1f7a5b}.t-blue{color:#2f6fb5}.t-purple{color:#8f4fb0}.t-red{color:#b8324f}
+mark{color:inherit;border-radius:3px;padding:0 2px}.h-grey{background:rgba(124,133,145,.16)}.h-brown{background:rgba(199,116,67,.18)}.h-orange{background:rgba(255,185,159,.45)}.h-yellow{background:rgba(232,178,64,.32)}.h-green{background:rgba(39,145,109,.16)}.h-blue{background:rgba(61,139,216,.16)}.h-purple{background:rgba(179,106,214,.16)}.h-red{background:rgba(217,96,127,.16)}
 @media print { body { background: #fff; } main { margin: 0 auto; } pre.code, aside.callout, figure, li { break-inside: avoid; } h2, h3 { break-after: avoid; } }
 `;
 

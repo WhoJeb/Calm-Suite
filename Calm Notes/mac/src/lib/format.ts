@@ -76,14 +76,15 @@ export function snippetParts(snippet: string): { text: string; hit: boolean }[] 
   return out;
 }
 
-/** The status line's words for a sync status. */
-export function syncLabel(s: { state: string; last_synced_at: string | null; pending_count: number } | null): string {
+/** The title band's words for a sync status ("Synced with Tower", "Offline · 3 waiting"). */
+export function syncLine(s: { state: string; last_synced_at: string | null; pending_count: number } | null): string {
   if (!s) return "";
+  const waiting = s.pending_count ? ` · ${s.pending_count} waiting` : "";
   switch (s.state) {
-    case "unpaired": return s.pending_count ? `local only · ${s.pending_count} waiting` : "local only";
-    case "syncing": return "syncing…";
-    case "offline": return s.pending_count ? `offline · ${s.pending_count} waiting` : "offline";
-    case "error": return "sync problem";
-    default: return s.last_synced_at ? `synced ${clock(s.last_synced_at)}` : "synced";
+    case "unpaired": return `Only on this Mac${waiting}`;
+    case "syncing": return "Syncing…";
+    case "offline": return `Offline${waiting}`;
+    case "error": return `Sync problem${waiting}`;
+    default: return `Synced with Tower${waiting}`;
   }
 }

@@ -1,8 +1,10 @@
 <!--
-  A database page (Switchboard database mockup): title and counts, the saved
-  views as tabs (+ view), the clickable filter sentence with the view tools
-  (group, properties, new row / templates), then the rows as a table, board or
-  list. Rows open as pages (⌘⏎ in the table, a click on a card or list line).
+  A database page (Meridian database mockup): the eyebrow ("DATABASE · 148
+  ROWS") over the big title (editable), the saved views as a pill segmented
+  control (+ to add; right-click or double-click a view for its menu), search
+  and the view's settings (⋯ properties, import/export); then the filters as
+  chips with sort, group and the peach "+ New"; then the rows as a table,
+  board, list, calendar or timeline. Rows open as pages (⌘⏎ in the table, a click on a card or list line).
 
   Saved views are `views` rows (spec §2/§7), so a change to a filter, sort,
   grouping, visible columns or a column width is saved and syncs. Which view is
@@ -19,7 +21,6 @@
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { today } from "$lib/format";
-  import { countConditions } from "$lib/filters";
   import { generateKeyBetween, newId, sortByPosition } from "@calm/notes-editor";
   import { dateProperty, effectiveDb, groupable, newRowValues, pickView, quickFilter, viewRows, type ViewContext } from "$lib/views";
   import { EMPTY_RELATED, loadRelated, withSelf, type Related } from "$lib/relations";
@@ -39,7 +40,10 @@
   let db = $state<DatabaseData | null>(null);
   let viewId = $state<string | null>(null);
   let q = $state("");
+  let searching = $state(false);
+  let searchEl = $state<HTMLInputElement>();
   let menu = $state<{ kind: "addview" | "view" | "group" | "props" | "new" | "date" | "end" | "more"; x: number; y: number; view?: View } | null>(null);
+  const VIEW_ICON: Record<string, string> = { table: "▦", board: "▥", list: "≡", calendar: "▣", timeline: "▬" };
   let rename = $state("");
   /** The property dialog: `property` null = a new one. */
   let propDialog = $state<{ property: Property | null } | null>(null);
@@ -98,9 +102,8 @@
     }
   }
 
-  // The strip shows the table's keys.
+  // The keys that work in this view (listed in the ⌘K footer).
   $effect(() => {
-    app.stripMode = view?.type ?? "table";
     app.hints =
       view?.type === "board"
         ? [{ keys: ["drag"], label: "move card" }, { keys: ["click"], label: "open as page" }]
@@ -114,8 +117,6 @@
             { keys: ["⌘⏎"], label: "open as page" },
             { keys: ["n"], label: "new row" },
           ];
-    app.status = db ? `${rows.length} of ${db.rows.length} rows` : "";
-    return () => (app.status = "");
   });
 
   // ---- saving view changes ----
@@ -274,7 +275,7 @@
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    menu = { kind, x: Math.min(r.left, window.innerWidth - 280), y: r.bottom + 4, view: v };
+    menu = { kind, x: Math.max(8, Math.min(r.left, window.innerWidth - 300)), y: r.bottom + 6, view: v };
     rename = v?.name ?? "";
   }
 
@@ -286,40 +287,45 @@
 
 {#if db}
   <div class="dbh">
-    <div class="dbt">
-      <span class="ic">{db.page.icon ?? "⌗"}</span>
-      <input class="h1" value={db.page.title} placeholder="Untitled database" onchange={renameDb} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
-      <span class="cnt">{rows.length} of {db.rows.length} rows · {db.views.length} view{db.views.length === 1 ? "" : "s"}</span>
+    <div class="head">
+      <div class="eyebrow">Database · {db.rows.length.toLocaleString("en-AU")} row{db.rows.length === 1 ? "" : "s"}{#if rows.length !== db.rows.length}<span class="shown">&nbsp;·&nbsp;{rows.length} shown</span>{/if}</div>
+      <input class="title h1" value={db.page.title} placeholder="Untitled database" onchange={renameDb} onkeydown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
     </div>
-    <div class="tabs">
-      <!-- the view tabs scroll sideways in a narrow window; the controls on the right stay put -->
-      <div class="tabscroll">
+    <!-- the saved views; they scroll sideways in a narrow window -->
+    <div class="seg views" role="tablist">
       {#each sortByPosition(db.views) as v (v.id)}
-        <button class="tab" class:on={v.id === view?.id} onclick={() => choose(v)} oncontextmenu={(e) => openMenu(e, "view", v)} ondblclick={(e) => openMenu(e, "view", v)}>
-          {v.name}<span class="tg">{v.type}</span>
+        <button role="tab" aria-selected={v.id === view?.id} class:on={v.id === view?.id} title="{v.name} · {v.type} (right-click for options)" onclick={() => choose(v)} oncontextmenu={(e) => openMenu(e, "view", v)} ondblclick={(e) => openMenu(e, "view", v)}>
+          {v.name}
         </button>
       {/each}
-      <button class="tab add" onclick={(e) => openMenu(e, "addview")}>+ view</button>
-      </div>
-      <span class="sp"></span>
-      <input class="quick" placeholder="⌕ filter titles" bind:value={q} />
-      <button class="more" title="Import / export" onclick={(e) => openMenu(e, "more")}>⋯</button>
-      <button class="newbtn" onclick={(e) => openMenu(e, "new")}>New ▾</button>
+      <button class="add" title="Add a view" onclick={(e) => openMenu(e, "addview")}>+</button>
     </div>
-    <div class="qsrow">
-      <FilterSentence {config} properties={vdb!.properties} onconfig={saveConfig} titleOf={ctx.titleOf} />
-      <span class="tools">
-        {#if view?.type === "calendar" || view?.type === "timeline"}
-          <button class="tool" onclick={(e) => openMenu(e, "date")}>◷ date: {dateProperty(db.properties, config)?.name ?? "—"}</button>
-          {#if view.type === "timeline"}
-            <button class="tool" onclick={(e) => openMenu(e, "end")}>→ end: {db.properties.find((p) => p.id === config.end_property)?.name ?? "same date"}</button>
-          {/if}
+    <div class="icons">
+      {#if searching || q}
+        <input class="field quick" bind:this={searchEl} placeholder="Filter titles" bind:value={q} onkeydown={(e) => { if (e.key === "Escape") { q = ""; searching = false; } }} onblur={() => { if (!q) searching = false; }} />
+      {/if}
+      <button class="ib" class:on={searching || !!q} title="Filter titles" onclick={() => { searching = !searching; if (searching) queueMicrotask(() => searchEl?.focus()); else q = ""; }}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+      </button>
+      <button class="ib" title="Properties, import and export" onclick={(e) => openMenu(e, "more")}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <FilterSentence {config} properties={vdb!.properties} onconfig={saveConfig} titleOf={ctx.titleOf} />
+    <span class="tools">
+      {#if view?.type === "calendar" || view?.type === "timeline"}
+        <button class="chip mute" onclick={(e) => openMenu(e, "date")}>Dates: {dateProperty(db.properties, config)?.name ?? "—"}</button>
+        {#if view.type === "timeline"}
+          <button class="chip mute" onclick={(e) => openMenu(e, "end")}>Ends: {db.properties.find((p) => p.id === config.end_property)?.name ?? "same date"}</button>
         {/if}
-        <button class="tool" onclick={(e) => openMenu(e, "group")}>⇅ group: {config.group_by ? (db.properties.find((p) => p.id === config.group_by)?.name ?? "—") : "none"}</button>
-        <button class="tool" onclick={(e) => openMenu(e, "props")}>◫ {visibleCount} of {userProps.length} properties</button>
-        {#if countConditions(config.filter)}<span class="tool">{countConditions(config.filter)} filter{countConditions(config.filter) === 1 ? "" : "s"}</span>{/if}
-      </span>
-    </div>
+      {/if}
+      <button class="chip mute" onclick={(e) => openMenu(e, "group")}>Group: {config.group_by ? (db.properties.find((p) => p.id === config.group_by)?.name ?? "—") : "none"}</button>
+      <button class="chip mute" onclick={(e) => openMenu(e, "props")}>{visibleCount} of {userProps.length} properties</button>
+      <button class="btn" onclick={(e) => openMenu(e, "new")}>+ New</button>
+    </span>
   </div>
 
   <div class="body">
@@ -347,14 +353,15 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="menu" style:left="{m.x}px" style:top="{m.y}px" onclick={(e) => e.stopPropagation()}>
     {#if m.kind === "addview"}
+      <div class="ml">New view</div>
       {#each ["table", "board", "list", "calendar", "timeline"] as t (t)}
-        <button class="mi" onclick={() => addView(t as ViewType)}>{t}</button>
+        <button class="mi" onclick={() => addView(t as ViewType)}><span class="vi">{VIEW_ICON[t]}</span>{t[0].toUpperCase() + t.slice(1)}</button>
       {/each}
     {:else if m.kind === "view" && m.view}
       <input bind:value={rename} onkeydown={(e) => e.key === "Enter" && viewAction(m.view!, "rename")} />
       <div class="ml">Show as</div>
       {#each ["table", "board", "list", "calendar", "timeline"] as t (t)}
-        <button class="mi" class:on={m.view.type === t} onclick={() => viewAction(m.view!, t as ViewType)}>{t}</button>
+        <button class="mi" class:on={m.view.type === t} onclick={() => viewAction(m.view!, t as ViewType)}><span class="vi">{VIEW_ICON[t]}</span>{t[0].toUpperCase() + t.slice(1)}</button>
       {/each}
       <hr />
       <button class="mi" onclick={() => viewAction(m.view!, "duplicate")}>Duplicate view</button>
@@ -369,7 +376,7 @@
       {#each userProps as p (p.id)}
         <div class="prow">
           <button class="mi" onclick={() => toggleVisible(p)}>
-            <span class="ck">{(config.visible ?? userProps.map((x) => x.id)).includes(p.id) ? "☑" : "☐"}</span>{p.name}<span class="sc">{p.type.replaceAll("_", " ")}</span>
+            <span class="ck" class:on={(config.visible ?? userProps.map((x) => x.id)).includes(p.id)}></span>{p.name}<span class="sc">{p.type.replaceAll("_", " ")}</span>
           </button>
           <button class="del" title="Edit property" onclick={() => editProperty(p)}>✎</button>
         </div>
@@ -388,6 +395,9 @@
         <div class="ml">No date properties yet.</div>
       {/each}
     {:else if m.kind === "more"}
+      <button class="mi" onclick={(e) => openMenu(e, "props")}>Properties shown in this view…</button>
+      <button class="mi" onclick={() => { menu = null; propDialog = { property: null }; }}>New property…</button>
+      <hr />
       <button class="mi" onclick={() => { menu = null; csvOpen = true; }}>Import CSV into this database…</button>
       <button class="mi" onclick={exportCsv}>Export this view as CSV</button>
     {:else if m.kind === "new"}
@@ -424,137 +434,79 @@
 
 <style>
   .dbh {
-    padding: 26px 36px 0;
-  }
-  .dbt {
     display: flex;
-    align-items: baseline;
-    gap: 12px;
+    align-items: center;
+    gap: 20px;
+    min-height: 86px;
+    padding: 12px 28px 0;
   }
-  .ic {
-    font-size: 16px;
-    color: var(--ink2);
+  .head {
+    flex: 1 0 180px;
+    min-width: 180px;
+    display: flex;
+    flex-direction: column;
+  }
+  .shown {
+    color: var(--ink3);
   }
   .h1 {
-    font: 600 26px/32px var(--sans);
-    letter-spacing: -0.02em;
     border: 0;
     background: transparent;
     outline: none;
     padding: 0;
-    flex: 1;
+    width: 100%;
     min-width: 0;
+    color: var(--ink);
   }
-  .cnt {
-    margin-left: auto;
-    font: 12px var(--mono);
-    color: var(--ink2);
-    white-space: nowrap;
+  .h1::placeholder {
+    color: var(--ink3);
   }
-  .tabs {
-    display: flex;
-    gap: 4px;
-    /* a narrow window keeps every tab on one line: the quick filter shrinks first */
-    white-space: nowrap;
-    min-width: 0;
-    margin-top: 16px;
-    border-bottom: 1px solid var(--hair);
-    align-items: center;
-  }
-  .tabscroll {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    min-width: 0;
+  .views {
     flex: 0 1 auto;
+    min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
-    align-self: stretch;
-    /* reach over the row's hairline so the open tab's underline sits on it */
-    margin-bottom: -1px;
-    height: 34px;
   }
-  .tabscroll .tab {
-    margin-bottom: 0;
+  .views::-webkit-scrollbar {
+    display: none;
   }
-  .tab {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-    height: 34px;
+  .views .add {
     padding: 0 12px;
-    font-size: 13px;
-    color: var(--ink2);
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-  }
-  .tab.on {
-    color: var(--ink);
-    border-color: var(--ink);
+    font-size: 18px;
     font-weight: 500;
   }
-  .tab .tg {
-    font: 10px var(--mono);
-    color: var(--ink3);
-  }
-  .tab.add {
-    color: var(--ink3);
-  }
-  .sp {
-    flex: 1;
+  .icons {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    flex: none;
   }
   .quick {
-    height: 24px;
-    width: 150px;
-    min-width: 60px;
-    flex: 0 1 150px;
-    border: 1px solid var(--hair);
-    border-radius: 6px;
-    background: transparent;
-    padding: 0 8px;
-    font: 12px var(--mono);
-    outline: none;
+    width: 180px;
+    margin-right: 6px;
   }
-  .quick:focus {
-    border-color: var(--ink3);
-  }
-  .more {
-    height: 24px;
-    width: 26px;
-    border-radius: 6px;
-    border: 1px solid var(--hair);
-    color: var(--ink2);
-    font-size: 13px;
-  }
-  .more:hover {
-    color: var(--ink);
-  }
-  .newbtn {
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 6px;
-    background: var(--ink);
-    color: var(--surface);
-    font-size: 12px;
-    font-weight: 500;
-  }
-  .qsrow {
-    margin-top: 12px;
+  .filters {
     display: flex;
-    gap: 20px;
+    gap: 8px;
     align-items: flex-start;
+    padding: 10px 28px 18px;
   }
-  .qsrow > :global(.qs) {
+  .filters > :global(.qs) {
     flex: 1;
+    min-width: 0;
   }
   .tools {
     display: flex;
-    gap: 16px;
+    gap: 8px;
+    align-items: center;
+    flex: none;
     white-space: nowrap;
-    line-height: 26px;
+  }
+  .tools .btn {
+    height: 34px;
   }
   .body {
-    padding: 14px 36px 40px;
+    padding: 0 28px 40px;
   }
   .prow {
     display: flex;
@@ -564,13 +516,38 @@
     flex: 1;
   }
   .del {
-    color: var(--ink3);
-    width: 22px;
+    color: var(--ink2);
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
   }
   .del:hover {
-    color: var(--accs);
+    color: var(--ink);
+    background: var(--seg-on);
   }
   .ck {
-    width: 14px;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 2px solid var(--ink3);
+    flex: none;
+  }
+  .ck.on {
+    background: var(--acc);
+    border-color: var(--acc);
+    box-shadow: inset 0 0 0 3px var(--surface);
+  }
+  .vi {
+    width: 18px;
+    color: var(--ink2);
+    text-align: center;
+  }
+  @media (max-width: 1180px) {
+    .dbh {
+      flex-wrap: wrap;
+    }
+    .filters {
+      flex-wrap: wrap;
+    }
   }
 </style>

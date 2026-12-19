@@ -10,7 +10,7 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from "prosemirror-
 import type { EditorView } from "prosemirror-view";
 import { schema, TINTS } from "./schema";
 
-function markActive(state: EditorState, type: MarkType): boolean {
+export function markActive(state: EditorState, type: MarkType): boolean {
   const { from, to, empty, $from } = state.selection;
   if (empty) return !!type.isInSet(state.storedMarks || $from.marks());
   return state.doc.rangeHasMark(from, to, type);

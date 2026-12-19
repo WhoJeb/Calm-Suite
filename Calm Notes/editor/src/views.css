@@ -1,44 +1,53 @@
 /*
  * Database views drawn by the editor package (calendar.ts, timeline.ts) —
- * Switchboard look (spec §13). Same rules as editor.css: every colour is a
- * --calm-* variable (hosts may point them at their own theme, as the Mac does
- * in global.css), Geist Mono for dates and numbers, hairlines not shadows,
- * signal orange ONLY for what is live: here, "today" / "now".
+ * Meridian look. Same rules as editor.css: every colour is a --calm-* variable
+ * (hosts may point them at their own theme, as the Mac does in global.css),
+ * Inter with tabular numbers, rounded raised chips with a coloured left bar
+ * (the row's colour, --c, else peach), peach for today, pill controls.
  */
 
 .calm-dbview {
-  --calm-bg: #efe9df;
-  --calm-band: #e5ddd0;
-  --calm-surface: #f7f3eb;
-  --calm-ink: #1a1a1a;
-  --calm-ink2: #5e584d;
-  --calm-ink3: rgba(26, 22, 16, 0.4);
-  --calm-hair: #d3c9b6;
-  --calm-hair2: rgba(60, 45, 20, 0.07);
-  --calm-acc: #ff5a1f;
-  --calm-accs: #c93d08;
-  --calm-shadow: 0 1px 3px rgba(17, 19, 21, 0.08), 0 12px 32px rgba(17, 19, 21, 0.14);
-  --calm-sans: "Geist Sans", "Geist", system-ui, -apple-system, sans-serif;
-  --calm-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --calm-bg: #f6f3ee;
+  --calm-band: #ede8e0;
+  --calm-surface: #ffffff;
+  --calm-surface2: #f1ece4;
+  --calm-ink: #0b1420;
+  --calm-ink2: #556171;
+  --calm-ink3: #8a93a0;
+  --calm-hair: #dcd5ca;
+  --calm-hair2: rgba(11, 20, 32, 0.05);
+  --calm-acc: #ffb99f;
+  --calm-accs: #b4532f;
+  --calm-on-acc: #2a1a14;
+  --calm-seg-on: #fbe3d9;
+  --calm-now: #2a8f95;
+  --calm-shadow: 0 18px 50px rgba(11, 20, 32, 0.12);
+  --calm-sans: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --calm-mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
 
   position: relative;
   color: var(--calm-ink);
-  font: 400 13px/20px var(--calm-sans);
+  font: 400 13.5px/20px var(--calm-sans);
+  font-feature-settings: "cv11", "ss01";
+  font-variant-numeric: tabular-nums;
   user-select: none;
   -webkit-user-select: none;
 }
 .calm-dbview.calm-theme-dark {
-  --calm-bg: #0d0e0f;
-  --calm-band: #121314;
-  --calm-surface: #16181a;
-  --calm-ink: #ecedea;
-  --calm-ink2: #9a9ea3;
-  --calm-ink3: rgba(236, 237, 234, 0.34);
-  --calm-hair: #26292c;
-  --calm-hair2: rgba(236, 237, 234, 0.06);
-  --calm-acc: #ff6a2e;
-  --calm-accs: #ff7a45;
-  --calm-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.55);
+  --calm-bg: #0b1420;
+  --calm-band: #0e1826;
+  --calm-surface: #172435;
+  --calm-surface2: #1d2c40;
+  --calm-ink: #f3f0ec;
+  --calm-ink2: #8b96a4;
+  --calm-ink3: #5c6878;
+  --calm-hair: #293a4b;
+  --calm-hair2: rgba(243, 240, 236, 0.05);
+  --calm-acc: #ffb99f;
+  --calm-accs: #ffb99f;
+  --calm-seg-on: #473d3f;
+  --calm-now: #9ddcde;
+  --calm-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 }
 .calm-dbview button {
   font: inherit;
@@ -55,56 +64,61 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  margin-bottom: 8px;
+  height: 40px;
+  margin-bottom: 10px;
 }
 .calm-cal-title {
-  font: 500 13px var(--calm-mono);
-  margin-left: 6px;
+  font: 800 18px var(--calm-sans);
+  letter-spacing: -0.01em;
+  margin-left: 8px;
   white-space: nowrap;
 }
 .calm-vbtn {
-  height: 24px;
-  min-width: 24px;
-  border-radius: 6px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 10px;
   color: var(--calm-ink2);
-  font: 14px var(--calm-mono);
+  font: 600 16px var(--calm-sans);
 }
 .calm-vbtn:hover {
   background: var(--calm-hair2);
   color: var(--calm-ink);
 }
 .calm-vbtn-text {
-  font-size: 11.5px;
-  padding: 0 8px;
+  font-size: 13px;
+  padding: 0 14px;
   border: 1px solid var(--calm-hair);
+  border-radius: 999px;
+  color: var(--calm-ink);
 }
 .calm-spacer {
   flex: 1;
 }
 .calm-seg {
   display: inline-flex;
+  padding: 3px;
   border: 1px solid var(--calm-hair);
-  border-radius: 6px;
-  overflow: hidden;
+  border-radius: 999px;
+  background: var(--calm-surface);
 }
 .calm-seg button {
-  font: 11.5px/22px var(--calm-mono);
-  padding: 0 9px;
+  font: 600 13px/28px var(--calm-sans);
+  padding: 0 12px;
+  border-radius: 999px;
   color: var(--calm-ink2);
 }
-.calm-seg button + button {
-  border-left: 1px solid var(--calm-hair);
+.calm-seg button:hover {
+  color: var(--calm-ink);
 }
 .calm-seg button.on {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
+  background: var(--calm-seg-on);
+  color: var(--calm-accs);
 }
 
 .calm-ada-badge {
-  font: 600 9px/12px var(--calm-mono);
+  font: 700 9px/12px var(--calm-sans);
   border: 1px solid var(--calm-hair);
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 0 3px;
   color: var(--calm-ink2);
   margin-left: 4px;
@@ -121,14 +135,14 @@
   border-bottom: 1px solid var(--calm-hair);
 }
 .calm-cal-wd {
-  font: 500 10.5px/24px var(--calm-mono);
-  letter-spacing: 0.04em;
+  font: 700 11px/28px var(--calm-sans);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--calm-ink2);
   padding: 0 8px;
 }
 .calm-cal-wd.is-today {
-  color: var(--calm-acc);
+  color: var(--calm-accs);
 }
 .calm-cal-grid {
   border-left: 1px solid var(--calm-hair);
@@ -152,32 +166,39 @@
 .calm-cal-day.is-out {
   background: var(--calm-hair2);
 }
+.calm-cal-grid {
+  border-top: 1px solid var(--calm-hair);
+}
 .calm-cal-day.is-out .calm-cal-num {
   color: var(--calm-ink3);
 }
 .calm-cal-day.is-drop {
-  box-shadow: inset 0 0 0 1.5px var(--calm-ink);
-  background: color-mix(in srgb, var(--calm-ink) 5%, transparent);
+  box-shadow: inset 0 0 0 2px var(--calm-acc);
+  background: color-mix(in srgb, var(--calm-acc) 12%, transparent);
 }
 .calm-cal-num {
   display: flex;
   gap: 6px;
   align-items: center;
-  height: 20px;
+  height: 24px;
   padding: 0 3px;
-  font: 500 11.5px var(--calm-mono);
+  font: 600 13px var(--calm-sans);
   color: var(--calm-ink2);
 }
 .calm-cal-mon {
   color: var(--calm-ink);
+  font-weight: 700;
 }
 .calm-cal-day.is-today .calm-cal-n {
-  /* the one live thing in a calendar: today */
+  /* today: a peach dot with dark ink, as in Calm Calendar */
   background: var(--calm-acc);
-  color: #fff;
-  border-radius: 9px;
+  color: var(--calm-on-acc);
+  font-weight: 800;
+  border-radius: 999px;
+  min-width: 24px;
+  text-align: center;
   padding: 0 6px;
-  line-height: 18px;
+  line-height: 24px;
 }
 .calm-cal.is-week .calm-cal-num {
   display: none;
@@ -186,25 +207,27 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 5px;
+  height: 24px;
+  padding: 0 7px 0 6px;
+  border-radius: 7px;
   background: var(--calm-surface);
   border: 1px solid var(--calm-hair);
-  font: 500 12px/1 var(--calm-sans);
+  border-left: 3px solid var(--c, var(--calm-acc));
+  font: 600 12.5px/1 var(--calm-sans);
   min-width: 0;
   touch-action: none; /* a finger drag moves the chip instead of scrolling */
 }
 .calm-cal-chip:hover {
   border-color: var(--calm-ink3);
+  border-left-color: var(--c, var(--calm-acc));
 }
 .calm-cal-chip:focus-visible {
-  outline: 1.5px solid var(--calm-ink);
+  outline: 2px solid var(--calm-acc);
 }
 .calm-cal-chip.is-cont {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
-  border-left-style: dashed;
+  border-left: 1px dashed var(--calm-hair);
 }
 .calm-cal-chip.is-more {
   border-top-right-radius: 0;
@@ -221,17 +244,17 @@
   min-width: 0;
 }
 .calm-cal-glyph {
-  font: 9px var(--calm-mono);
+  font: 9px var(--calm-sans);
   color: var(--calm-ink2);
   flex: none;
 }
 .calm-cal-time {
-  font: 11px var(--calm-mono);
+  font: 500 11.5px var(--calm-sans);
   color: var(--calm-ink2);
   flex: none;
 }
 .calm-cal-more {
-  font: 11px/18px var(--calm-mono) !important;
+  font: 600 12px/20px var(--calm-sans) !important;
   color: var(--calm-ink2) !important;
   text-align: left;
   padding: 0 4px !important;
@@ -244,9 +267,9 @@
   z-index: 20;
   pointer-events: none;
   box-shadow: var(--calm-shadow);
-  background: var(--calm-ink);
-  color: var(--calm-surface);
-  border-color: var(--calm-ink);
+  background: var(--calm-seg-on);
+  color: var(--calm-ink);
+  border-color: var(--calm-acc);
 }
 .calm-cal-ghost .calm-cal-glyph,
 .calm-cal-ghost .calm-cal-time {
@@ -263,7 +286,7 @@
 .calm-tl-frame {
   display: flex;
   border: 1px solid var(--calm-hair);
-  border-radius: 8px;
+  border-radius: 14px;
   overflow: hidden;
   background: var(--calm-surface);
 }
@@ -277,10 +300,12 @@
   width: 170px;
 }
 .calm-tl-corner {
-  height: 44px;
+  height: 48px;
   border-bottom: 1px solid var(--calm-hair);
-  font: 11px/44px var(--calm-mono);
-  color: var(--calm-ink3);
+  font: 700 11px/48px var(--calm-sans);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--calm-ink2);
   padding: 0 12px;
 }
 .calm-tl-name {
@@ -288,11 +313,11 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  height: 34px;
+  height: 38px;
   padding: 0 12px !important;
   border-bottom: 1px solid var(--calm-hair2) !important;
   text-align: left;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
   min-width: 0;
 }
 .calm-tl-name:hover {
@@ -314,19 +339,19 @@
 }
 .calm-tl-axis {
   position: relative;
-  height: 44px;
+  height: 48px;
   border-bottom: 1px solid var(--calm-hair);
 }
 .calm-tl-axis-top,
 .calm-tl-axis-bottom {
   position: relative;
-  height: 22px;
+  height: 24px;
 }
 .calm-tl-tick {
   position: absolute;
   top: 0;
-  height: 22px;
-  font: 11px/22px var(--calm-mono);
+  height: 24px;
+  font: 500 11.5px/24px var(--calm-sans);
   color: var(--calm-ink2);
   padding-left: 5px;
   white-space: nowrap;
@@ -336,7 +361,7 @@
 .calm-tl-axis-top .calm-tl-tick {
   overflow: visible;
   color: var(--calm-ink);
-  font-weight: 500;
+  font-weight: 700;
   border-left-color: var(--calm-hair);
 }
 .calm-tl.is-day .calm-tl-axis-bottom .calm-tl-tick {
@@ -353,8 +378,8 @@
   background: inherit;
 }
 .calm-tl-tick.is-today {
-  color: var(--calm-acc);
-  font-weight: 600;
+  color: var(--calm-accs);
+  font-weight: 700;
 }
 .calm-tl-body {
   position: relative;
@@ -381,15 +406,15 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 1.5px;
-  margin-left: -0.75px;
+  width: 2px;
+  margin-left: -1px;
   background: var(--calm-acc);
   z-index: 2;
   pointer-events: none;
 }
 .calm-tl-track {
   position: relative;
-  height: 34px;
+  height: 38px;
   border-bottom: 1px solid var(--calm-hair2);
 }
 .calm-tl-track.is-empty:hover {
@@ -398,11 +423,12 @@
 }
 .calm-tl-bar {
   position: absolute;
-  top: 6px;
-  height: 22px;
-  border-radius: 5px;
-  background: var(--calm-band);
-  border: 1px solid var(--calm-hair);
+  top: 7px;
+  height: 24px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--c, var(--calm-acc)) 30%, var(--calm-surface));
+  border: 1px solid color-mix(in srgb, var(--c, var(--calm-acc)) 55%, var(--calm-surface));
+  border-left: 4px solid var(--c, var(--calm-acc));
   display: flex;
   align-items: center;
   min-width: 4px;
@@ -414,9 +440,8 @@
   border-color: var(--calm-ink3);
 }
 .calm-tl-bar.is-dragging {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
-  border-color: var(--calm-ink);
+  background: var(--calm-seg-on);
+  border-color: var(--calm-acc);
   box-shadow: var(--calm-shadow);
 }
 /* while dragging, the dates the bar will get, under it */
@@ -425,7 +450,7 @@
   position: absolute;
   top: 24px;
   left: 0;
-  font: 10.5px var(--calm-mono);
+  font: 600 11.5px var(--calm-sans);
   color: var(--calm-ink);
   white-space: nowrap;
 }
@@ -440,7 +465,7 @@
   border-bottom-right-radius: 0;
 }
 .calm-tl-bar-t {
-  font: 500 11.5px/1 var(--calm-sans);
+  font: 600 12px/1 var(--calm-sans);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -479,7 +504,7 @@
   border-radius: 0 4px 4px 0;
 }
 .calm-tl-none {
-  font: 12px/40px var(--calm-mono);
+  font: 13px/40px var(--calm-sans);
   color: var(--calm-ink3);
   padding: 0 12px;
 }

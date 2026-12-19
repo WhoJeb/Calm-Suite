@@ -1,6 +1,6 @@
 // Browser-only stand-in for the Rust commands, used when the UI runs outside
 // Tauri (plain `npm run dev`, and the Playwright screenshots in docs/). It keeps
-// the §2 tables in memory, filled with the sample content of the Switchboard
+// the §2 tables in memory, filled with the sample content of the Meridian
 // mockups, and applies row patches the way `mutation.rs` does (page `prop:<id>`
 // fields into `props`, tombstones on delete). No sync, no FTS5: search is a
 // plain substring match. Never used inside the real app.
@@ -142,7 +142,7 @@ function seed() {
   put("properties", P.name, { database_id: ids.tasks, name: "Name", type: "title", position: "a0" });
   put("properties", P.status, { database_id: ids.tasks, name: "Status", type: "status", position: "a1", config: {
     options: [
-      { id: O.todo, name: "Todo", glyph: "○", colour: "grey" }, { id: O.doing, name: "Doing", glyph: "◆", colour: "orange" },
+      { id: O.todo, name: "To do", glyph: "○", colour: "grey" }, { id: O.doing, name: "Doing", glyph: "◆", colour: "orange" },
       { id: O.review, name: "Review", glyph: "●", colour: "green" }, { id: O.done, name: "Done", glyph: "■", colour: "green" },
     ],
     groups: { todo: [O.todo], doing: [O.doing, O.review], done: [O.done] },
@@ -150,9 +150,9 @@ function seed() {
   put("properties", P.due, { database_id: ids.tasks, name: "Due", type: "date", position: "a2" });
   put("properties", P.effort, { database_id: ids.tasks, name: "Effort", type: "number", position: "a3", config: { format: "integer" } });
   put("properties", P.project, { database_id: ids.tasks, name: "Project", type: "select", position: "a4", config: { options: [
-    { id: O.pNotes, name: "Calm Notes", glyph: "■", colour: "grey" }, { id: O.pTime, name: "Calm Time", glyph: "■", colour: "grey" },
-    { id: O.pHome, name: "Home", glyph: "○", colour: "grey" }, { id: O.pGarden, name: "Garden", glyph: "◆", colour: "green" },
-    { id: O.pReading, name: "Reading", glyph: "▲", colour: "blue" },
+    { id: O.pNotes, name: "Calm Notes", glyph: "■", colour: "green" }, { id: O.pTime, name: "Calm Time", glyph: "■", colour: "purple" },
+    { id: O.pHome, name: "Home", glyph: "○", colour: "blue" }, { id: O.pGarden, name: "Garden", glyph: "◆", colour: "yellow" },
+    { id: O.pReading, name: "Reading", glyph: "▲", colour: "orange" },
   ] } });
   put("properties", P.tags, { database_id: ids.tasks, name: "Tags", type: "multi_select", position: "a5", config: { options: [
     { id: O.tDesign, name: "design", glyph: "○" }, { id: O.tSync, name: "sync", glyph: "○" }, { id: O.tRitual, name: "ritual", glyph: "○" },
@@ -535,3 +535,13 @@ export function simulate(kind: "syncing" | "idle") {
 
 void isoDate;
 void today;
+
+/**
+ * For screenshots: `?open=design` (a key of MOCK_IDS) opens that sample page
+ * at start, as if the app had been launched with a calm-notes:// link.
+ */
+export function launchUrls(): string[] {
+  if (typeof location === "undefined") return [];
+  const key = new URLSearchParams(location.search).get("open") as keyof typeof ids | null;
+  return key && ids[key] ? [`calm-notes://page/${ids[key]}`] : [];
+}

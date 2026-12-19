@@ -10,6 +10,7 @@
   are this window's own state, not synced.
 -->
 <script lang="ts">
+  import { rowColour } from "$lib/look";
   import { onMount } from "svelte";
   import { createCalendarView, type CalendarMode, type ViewHandle, type CalendarOptions } from "@calm/notes-editor";
   import { app } from "$lib/app.svelte";
@@ -58,7 +59,10 @@
 
   function options(): CalendarOptions {
     return {
-      items: calendarItems(rows, db.properties, calConfig),
+      items: calendarItems(rows, db.properties, calConfig).map((it) => {
+        const row = rows.find((r) => r.id === it.id);
+        return { ...it, colour: row ? rowColour(row, db.properties, db.page.id) : null };
+      }),
       today: ctx.today,
       compact,
       mode,
@@ -89,13 +93,14 @@
 </script>
 
 {#if !dateProp}
-  <p class="empty">A calendar needs a date property. Add one under “◫ properties”, then pick it with “date:”.</p>
+  <p class="empty">A calendar needs a date property. Add one from the database’s ⋯ menu, then pick it with the “Dates” chip.</p>
 {/if}
 <div class="cal" bind:this={el}></div>
 
 <style>
   .empty {
-    font: 12px var(--mono);
+    font-size: 14px;
     color: var(--ink2);
+    margin: 0 0 12px;
   }
 </style>

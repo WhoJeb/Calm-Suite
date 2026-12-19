@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,10 +28,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,19 +61,23 @@ fun SearchScreen(repo: Repository, onBack: () -> Unit, onOpen: (String) -> Unit)
     LaunchedEffect(q) { delay(150); results = if (q.isBlank()) emptyList() else repo.search(q) }
     Column(Modifier.fillMaxSize().background(c.background).imePadding()) {
         TopBar(back = "Calm Notes", onBack = onBack)
-        Field(q, { q = it }, "Search pages", Modifier.padding(horizontal = 16.dp).focusRequester(focus),
+        ScreenHeader("Titles, text and properties", "Search", titleStyle = Calm.type.pageTitle)
+        Field(q, { q = it }, "Search pages", Modifier.padding(horizontal = 20.dp).focusRequester(focus),
             keyboard = KeyboardOptions(imeAction = ImeAction.Search))
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             items(results, key = { it.pageId }) { r ->
-                Column(Modifier.fillMaxWidth().clickable { onOpen(r.pageId) }.padding(horizontal = 20.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.icon ?: if (r.database != null) "▤" else "¶", style = Calm.type.mono, color = c.ink2, modifier = Modifier.width(24.dp))
-                        Text(r.title.ifEmpty { "Untitled" }, style = Calm.type.row, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (r.database != null) Text(r.database, style = Calm.type.monoSmall, color = c.ink3, maxLines = 1)
+                Row(Modifier.fillMaxWidth().clickable { onOpen(r.pageId) }.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+                    SquareTile(swatchForId(r.pageId))
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.title.ifEmpty { "Untitled" }, style = Calm.type.row, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (r.database != null) Text(r.database, style = Calm.type.small, color = c.ink2, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                        }
+                        if (r.snippet.isNotEmpty()) Text(r.snippet, style = Calm.type.small, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp))
                     }
-                    if (r.snippet.isNotEmpty()) Text(r.snippet, style = Calm.type.small, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 24.dp, top = 2.dp))
                 }
                 Hairline(color = c.hairline2)
             }
@@ -97,8 +98,8 @@ fun outcomeText(r: SyncOutcome) = when (r) {
 
 /**
  * Settings: the server, pairing (the same pairing-code flow as Calm Calendar:
- * make a code in the server's admin page, type it here), sync status, Trash and
- * the theme.
+ * make a code in the server's admin page, type it here), sync status and Trash.
+ * The look is Meridian only; light or dark follows the phone.
  */
 @Composable
 fun SettingsScreen(repo: Repository, snap: Snapshot, onBack: () -> Unit, onTrash: () -> Unit) {
@@ -111,7 +112,8 @@ fun SettingsScreen(repo: Repository, snap: Snapshot, onBack: () -> Unit, onTrash
     Column(Modifier.fillMaxSize().background(c.background).imePadding()) {
         TopBar(back = "Calm Notes", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Settings", style = Calm.type.pageTitle, color = c.ink)
+            Eyebrow("Calm Notes")
+            Text("Settings", style = Calm.type.display, color = c.ink)
             SectionTitle("Sync")
             Text("Your notes sync only with your own server, over Tailscale.", style = Calm.type.small, color = c.ink2)
             Field(url, { url = it }, "Server URL", keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -145,17 +147,6 @@ fun SettingsScreen(repo: Repository, snap: Snapshot, onBack: () -> Unit, onTrash
             }
             message?.let { Text(it, style = Calm.type.small, color = c.ink2) }
 
-            SectionTitle("Look")
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("switchboard" to "Switchboard", "paper" to "Paper").forEach { (key, label) ->
-                    val on = snap.theme == key
-                    Text(label, style = Calm.type.chip, color = if (on) c.surface else c.ink2,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) c.ink else Color.Transparent)
-                            .clickable { scope.launch { repo.setTheme(key) } }.padding(horizontal = 12.dp, vertical = 9.dp))
-                }
-            }
-            Text("Light or dark follows the phone.", style = Calm.type.small, color = c.ink2)
-
             SectionTitle("Trash")
             TextAction("Open Trash", onClick = onTrash)
             Spacer(Modifier.height(40.dp))
@@ -165,8 +156,8 @@ fun SettingsScreen(repo: Repository, snap: Snapshot, onBack: () -> Unit, onTrash
 
 @Composable
 private fun SectionTitle(text: String) {
-    Spacer(Modifier.height(8.dp))
-    Text(text.uppercase(), style = Calm.type.label, color = Calm.colors.ink2)
+    Spacer(Modifier.height(14.dp))
+    Eyebrow(text, style = Calm.type.label)
     Hairline()
 }
 
@@ -174,7 +165,7 @@ private fun SectionTitle(text: String) {
 private fun FormLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, style = Calm.type.small, color = Calm.colors.ink2, modifier = Modifier.width(140.dp))
-        Text(value, style = Calm.type.mono, color = Calm.colors.ink, modifier = Modifier.weight(1f))
+        Text(value, style = Calm.type.small, color = Calm.colors.ink, modifier = Modifier.weight(1f))
     }
 }
 
@@ -187,12 +178,11 @@ fun TrashScreen(repo: Repository, onBack: () -> Unit) {
     LaunchedEffect(Unit) { pages = repo.trash() }
     Column(Modifier.fillMaxSize().background(c.background)) {
         TopBar(back = "Settings", onBack = onBack)
-        Text("Trash", style = Calm.type.pageTitle, color = c.ink, modifier = Modifier.padding(horizontal = 20.dp))
-        Spacer(Modifier.height(8.dp))
+        ScreenHeader("${pages.size} deleted", "Trash")
         if (pages.isEmpty()) Text("Trash is empty.", style = Calm.type.small, color = c.ink2, modifier = Modifier.padding(20.dp))
         LazyColumn {
             items(pages, key = { it.id }) { p ->
-                ListLine(if (p.bool("is_database")) "⌗" else "¶", p.str("title") ?: "", trailing = "restore") {
+                ListLine(swatchForId(p.id), p.str("title") ?: "", subtitle = if (p.bool("is_database")) "Database" else null, trailing = "Restore") {
                     scope.launch { repo.restorePage(p.id); pages = repo.trash() }
                 }
             }
@@ -241,17 +231,18 @@ fun CaptureScreen(
             TextAction("Add", strong = true, enabled = text.isNotBlank() || images.isNotEmpty()) { save() }
         }
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Quick capture", style = Calm.type.pageTitle, color = c.ink, modifier = Modifier.padding(start = 4.dp))
+            Eyebrow("Capture", modifier = Modifier.padding(start = 4.dp))
+            Text("Quick capture", style = Calm.type.display, color = c.ink, modifier = Modifier.padding(start = 4.dp))
             Field(text, { text = it }, "Write something…", Modifier.focusRequester(focus), singleLine = false, minHeight = 140.dp,
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
-            if (images.isNotEmpty()) Text("${images.size} picture${if (images.size == 1) "" else "s"} attached", style = Calm.type.mono, color = c.ink2)
-            Text("ADD TO", style = Calm.type.label, color = c.ink2)
+            if (images.isNotEmpty()) Text("${images.size} picture${if (images.size == 1) "" else "s"} attached", style = Calm.type.small, color = c.ink2)
+            Eyebrow("Add to", style = Calm.type.label, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
             val t = target
-            ListLine("◇", "Today's note", selected = t == null) { target = null }
-            Text("A database gets a new row; a page gets the text at its end.", style = Calm.type.small, color = c.ink3)
-            if (t != null) ListLine(t.icon ?: "¶", t.title, selected = true) {}
+            ListLine(c.accent, "Today's note", selected = t == null, divider = false) { target = null }
+            Text("A database gets a new row; a page gets the text at its end.", style = Calm.type.small, color = c.ink2, modifier = Modifier.padding(start = 4.dp))
+            if (t != null) ListLine(swatchForId(t.pageId), t.title, selected = true, divider = false) {}
             Field(q, { q = it }, "Or find a page…", keyboard = KeyboardOptions(imeAction = ImeAction.Search), actions = KeyboardActions())
-            results.forEach { r -> ListLine(r.icon ?: "¶", r.title) { target = r; q = "" } }
+            results.forEach { r -> ListLine(swatchForId(r.pageId), r.title) { target = r; q = "" } }
         }
     }
 }

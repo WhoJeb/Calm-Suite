@@ -1,145 +1,116 @@
 <!--
-  The top band: back/forward, the breadcrumb of the path you came through,
-  the ⌘K pill and the sync state. The window has no separate title bar (macOS
-  draws the traffic lights over this band), so the band is the window's drag
-  handle: `data-tauri-drag-region` lets you move the window by it.
+  The title band: macOS draws the traffic lights over its left end; then
+  back/forward, the app's name in the middle and the sync state on the right
+  ("Synced with Tower", a teal dot; peach while syncing). The window has no
+  separate title bar, so the band is the window's drag handle:
+  `data-tauri-drag-region` lets you move the window by it.
 -->
 <script lang="ts">
   import { app } from "$lib/app.svelte";
   import * as api from "$lib/api";
-  import { syncLabel } from "$lib/format";
+  import { syncLine } from "$lib/format";
 
-  const crumbs = $derived(app.route.kind === "page" ? app.route.via : []);
-  const syncing = $derived(app.sync?.state === "syncing");
-  const problem = $derived(app.sync?.state === "error" || app.sync?.state === "offline");
+  const tone = $derived(
+    !app.sync || app.sync.state === "unpaired" ? "off" : app.sync.state === "syncing" ? "busy" : app.sync.state === "idle" ? "ok" : "warn",
+  );
 </script>
 
-<header class="title" data-tauri-drag-region>
+<header class="band" data-tauri-drag-region>
   <div class="lights" data-tauri-drag-region></div>
   <span class="nav">
-    <button title="Back (⌘[)" onclick={() => app.goBack()}>◂</button>
-    <button title="Forward (⌘])" onclick={() => app.goForward()}>▸</button>
+    <button title="Back (⌘[)" aria-label="Back" onclick={() => app.goBack()}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <button title="Forward (⌘])" aria-label="Forward" onclick={() => app.goForward()}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+    </button>
   </span>
-  <div class="crumb" data-tauri-drag-region>
-    {#if app.route.kind === "trash"}
-      <b>Trash</b>
-    {:else if app.route.kind === "settings"}
-      <b>Settings</b>
-    {:else}
-      {#each crumbs as id, i (id + i)}
-        {#if i > 0}<s>/</s>{/if}
-        {#if i === crumbs.length - 1}
-          <b>{app.title(id)}</b>
-        {:else}
-          <button onclick={() => app.open(id, crumbs.slice(0, i + 1))}>{app.title(id)}</button>
-        {/if}
-      {/each}
-    {/if}
-  </div>
-  <button class="kpill" onclick={() => (app.paletteOpen = true)}>
-    <span>⌕&nbsp; Search or run a command</span><kbd>⌘K</kbd>
-  </button>
-  <button class="sync" class:busy={syncing} class:problem title={app.sync?.message ?? "Sync now"} onclick={() => api.syncNow().catch(() => {})}>
-    <i></i>{syncLabel(app.sync)}
+  <span class="name" data-tauri-drag-region>Calm Notes</span>
+  <button class="sync {tone}" title={app.sync?.message ?? "Sync now"} onclick={() => api.syncNow().catch(() => {})}>
+    <i></i>{syncLine(app.sync)}
   </button>
 </header>
 
 <style>
-  .title {
+  .band {
     grid-column: 1 / -1;
+    position: relative;
     display: flex;
     align-items: center;
+    justify-content: center;
     background: var(--band);
     border-bottom: 1px solid var(--hair);
     padding: 0 14px;
-    gap: 14px;
     user-select: none;
     -webkit-user-select: none;
   }
   /* Room for macOS's traffic lights, drawn over this band. */
   .lights {
-    width: 220px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80px;
     height: 100%;
-    flex: none;
   }
   .nav {
+    position: absolute;
+    left: 84px;
     display: flex;
-    gap: 6px;
+    gap: 2px;
   }
   .nav button {
-    color: var(--ink3);
-    font-size: 13px;
-    width: 14px;
+    width: 26px;
+    height: 24px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    color: var(--ink2);
   }
   .nav button:hover {
     color: var(--ink);
+    background: var(--hair2);
   }
-  .crumb {
-    font-size: 12.5px;
+  .name {
+    font-size: 13px;
+    font-weight: 600;
     color: var(--ink2);
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .crumb b {
-    color: var(--ink);
-    font-weight: 500;
-  }
-  .crumb button:hover {
-    color: var(--ink);
-  }
-  .crumb s {
-    text-decoration: none;
-    color: var(--ink3);
-    margin: 0 7px;
-  }
-  .kpill {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 24px;
-    padding: 0 6px 0 10px;
-    border: 1px solid var(--hair);
-    background: var(--surface);
-    border-radius: 7px;
-    font-size: 12px;
-    color: var(--ink2);
-    width: 250px;
-    flex: none;
-  }
-  .kpill span {
-    flex: 1;
-    text-align: left;
   }
   .sync {
-    font: 11px var(--mono);
-    color: var(--ink2);
+    position: absolute;
+    right: 14px;
     display: flex;
     align-items: center;
     gap: 6px;
+    font-size: 12px;
+    color: var(--ink2);
+    padding: 3px 8px;
+    border-radius: 6px;
     white-space: nowrap;
-    flex: none;
+  }
+  .sync:hover {
+    background: var(--hair2);
+    color: var(--ink);
   }
   .sync i {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: var(--ink2);
+    background: var(--ink3);
     display: block;
+  }
+  .sync.ok i {
+    background: var(--now);
   }
   .sync.busy i {
     background: var(--acc);
     animation: pulse 1s ease-in-out infinite alternate;
   }
-  .sync.problem i {
-    background: transparent;
-    border: 1px solid var(--accs);
+  .sync.warn i {
+    background: #e5a04a;
   }
   @keyframes pulse {
     to {
-      opacity: 0.3;
+      opacity: 0.35;
     }
   }
 </style>

@@ -1,5 +1,6 @@
 <!--
-  A database as a plain list: one line per row (icon, title, then the view's
+  A database as a plain list: one line per row (its colour square or chosen
+  icon, title, then the view's
   visible properties on the right). j/k move, ⏎ opens. Good for reading lists
   and journals.
 -->
@@ -7,6 +8,7 @@
   import { display, type ViewContext } from "$lib/views";
   import type { DatabaseData, Page, ViewConfig } from "$lib/types";
   import Value from "./Value.svelte";
+  import { customIcon, rowColour } from "$lib/look";
 
   let {
     db,
@@ -40,7 +42,7 @@
 <div class="list" tabindex="0" onkeydown={key} role="listbox">
   {#each rows as row, i (row.id)}
     <button class="li" class:sel={i === sel} onclick={() => { sel = i; onopen(row); }}>
-      <span class="g">{row.icon ?? "¶"}</span>
+      <span class="g">{#if customIcon(row.icon)}{row.icon}{:else}<i style:background={rowColour(row, db.properties, db.page.id)}></i>{/if}</span>
       <span class="t">{row.title || "Untitled"}</span>
       <span class="props">
         {#each shown as p (p!.id)}
@@ -51,7 +53,7 @@
   {:else}
     <p class="empty">No rows match this view.</p>
   {/each}
-  {#if onnew}<button class="tool add" onclick={() => onnew({})}>+ New row</button>{/if}
+  {#if onnew}<button class="add" onclick={() => onnew({})}>+ New row</button>{/if}
 </div>
 
 <style>
@@ -61,36 +63,35 @@
   .li {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 14px;
     width: 100%;
-    height: 34px;
-    padding: 0 10px;
+    height: 46px;
+    padding: 0 14px;
     border-bottom: 1px solid var(--hair2);
     text-align: left;
-    font-size: 13.5px;
+    font-size: 14.5px;
   }
   .li:hover {
-    background: var(--hair2);
+    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
   }
   .li.sel {
-    background: var(--ink);
-    color: var(--surface);
-  }
-  .li.sel :global(.chip) {
-    color: var(--surface);
-    background: color-mix(in srgb, var(--surface) 14%, transparent);
+    background: var(--seg-on);
   }
   .g {
-    width: 14px;
-    font-size: 10px;
-    color: var(--ink2);
-    text-align: center;
+    width: 16px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    flex: none;
   }
-  .li.sel .g {
-    color: var(--surface);
+  .g i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: block;
   }
   .t {
-    font-weight: 500;
+    font-weight: 600;
     flex: 1;
     white-space: nowrap;
     overflow: hidden;
@@ -98,20 +99,22 @@
   }
   .props {
     display: flex;
-    gap: 14px;
-    font: 12px var(--mono);
+    gap: 18px;
+    font-size: 13.5px;
     color: var(--ink2);
     align-items: center;
   }
-  .li.sel .props {
-    color: var(--surface);
-  }
   .empty {
     color: var(--ink2);
-    font-size: 13px;
-    padding: 10px;
+    font-size: 14px;
+    padding: 12px 14px;
   }
   .add {
-    margin: 8px 10px;
+    margin: 10px 14px;
+    font-size: 14px;
+    color: var(--ink2);
+  }
+  .add:hover {
+    color: var(--accs);
   }
 </style>

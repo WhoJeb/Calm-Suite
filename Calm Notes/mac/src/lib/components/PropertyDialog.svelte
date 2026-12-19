@@ -232,7 +232,7 @@
     position: fixed;
     inset: 0;
     z-index: 59;
-    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
   }
   .dlg {
     position: fixed;
@@ -245,14 +245,15 @@
     overflow-y: auto;
     background: var(--surface);
     border: 1px solid var(--hair);
-    border-radius: 10px;
+    border-radius: 18px;
     box-shadow: var(--shadow);
-    padding: 16px 18px 14px;
-    font-size: 13px;
+    padding: 22px 24px 20px;
+    font-size: 14px;
   }
   .hd {
-    font: 600 15px var(--sans);
-    margin-bottom: 12px;
+    font: 800 22px/1.2 var(--sans);
+    letter-spacing: -0.02em;
+    margin-bottom: 18px;
   }
   .grid {
     display: grid;
@@ -262,8 +263,8 @@
   }
   label,
   .ml {
-    font: 500 10.5px var(--sans);
-    letter-spacing: 0.07em;
+    font: 700 11px var(--sans);
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--ink2);
   }
@@ -273,9 +274,9 @@
   input,
   select,
   textarea {
-    height: 28px;
+    height: 34px;
     border: 1px solid var(--hair);
-    border-radius: 6px;
+    border-radius: 10px;
     background: var(--bg);
     padding: 0 8px;
     font-size: 13px;
@@ -285,7 +286,7 @@
   input:focus,
   select:focus,
   textarea:focus {
-    border-color: var(--ink3);
+    border-color: var(--acc);
   }
   .ro {
     font: 12px var(--mono);
@@ -310,7 +311,7 @@
     font: 11px/20px var(--mono);
     padding: 0 6px;
     border: 1px solid var(--hair);
-    border-radius: 4px;
+    border-radius: 8px;
     color: var(--ink2);
   }
   .pchip:hover {
@@ -319,14 +320,14 @@
   }
   .err {
     font: 11.5px/18px var(--mono);
-    color: var(--accs);
+    color: var(--over);
   }
   .err.ok {
     color: var(--ink2);
   }
   .pv {
     border: 1px solid var(--hair);
-    border-radius: 6px;
+    border-radius: 10px;
   }
   .pr {
     display: flex;
@@ -366,12 +367,12 @@
     color: var(--accs);
   }
   .primary {
-    height: 28px;
-    padding: 0 14px;
-    border-radius: 6px;
-    background: var(--ink);
-    color: var(--surface);
-    font-weight: 500;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--acc);
+    color: var(--on-acc);
+    font-weight: 700;
   }
   .primary:disabled {
     opacity: 0.4;

@@ -47,7 +47,7 @@ body {
 body {
   background: var(--bg);
   color: var(--ink);
-  font: 400 15px/24px "Geist Sans", system-ui, sans-serif;
+  font: 400 15px/24px "Inter Variable", system-ui, sans-serif;
 }
 .win {
   position: absolute;
@@ -85,11 +85,11 @@ body {
   margin: 0 7px;
 }
 .demo-tag {
-  font: 11px "Geist Mono", monospace;
+  font: 11px ui-monospace, monospace;
   color: var(--ink3);
 }
 .pill {
-  font: 11px "Geist Mono", monospace;
+  font: 11px ui-monospace, monospace;
   color: var(--ink2);
   background: var(--surface);
   border: 1px solid var(--hair);
@@ -104,7 +104,7 @@ body {
   font-size: 10px;
 }
 .sync {
-  font: 11px "Geist Mono", monospace;
+  font: 11px ui-monospace, monospace;
   color: var(--ink2);
   display: flex;
   align-items: center;
@@ -125,7 +125,7 @@ body {
   max-width: 754px;
   margin: 0 auto;
   padding: 18px 24px 0 calc(24px + 34px);
-  font: 11.5px "Geist Mono", monospace;
+  font: 11.5px ui-monospace, monospace;
   color: var(--ink2);
   display: flex;
   gap: 14px;
@@ -147,7 +147,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font: 500 10.5px/16px "Geist Sans", sans-serif;
+  font: 500 10.5px/16px "Inter Variable", sans-serif;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--ink2);
@@ -162,7 +162,7 @@ body {
   display: grid;
   grid-template-columns: 30px 44px 36px 1fr;
   gap: 4px;
-  font: 11px/18px "Geist Mono", monospace;
+  font: 11px/18px ui-monospace, monospace;
   color: var(--ink2);
   border-bottom: 1px solid var(--hair2);
   padding: 2px 0;
@@ -187,7 +187,7 @@ body {
   align-items: center;
   gap: 18px;
   padding: 0 14px;
-  font: 11.5px "Geist Mono", monospace;
+  font: 11.5px ui-monospace, monospace;
   color: var(--ink2);
 }
 .strip .cmd {
@@ -205,7 +205,7 @@ body {
   flex: 1;
 }
 kbd {
-  font: 500 10px/1 "Geist Mono", monospace;
+  font: 500 10px/1 ui-monospace, monospace;
   color: var(--ink2);
   border: 1px solid var(--hair);
   border-bottom-width: 1.5px;
@@ -240,11 +240,11 @@ kbd {
 }
 .lvh .lv-glyph,
 .lvh .dim {
-  font-family: "Geist Mono", monospace;
+  font-family: ui-monospace, monospace;
   color: var(--ink2);
 }
 .lvh .q {
-  font: 11.5px "Geist Mono", monospace;
+  font: 11.5px ui-monospace, monospace;
   color: var(--ink2);
 }
 .lvh .q u {
@@ -265,12 +265,12 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  font: 500 11.5px/20px "Geist Sans";
+  font: 500 11.5px/20px "Inter Variable";
   color: var(--ink2);
   margin-bottom: 6px;
 }
 .bh .n {
-  font-family: "Geist Mono", monospace;
+  font-family: ui-monospace, monospace;
   color: var(--ink3);
 }
 .card {
@@ -282,7 +282,7 @@ kbd {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 .card .t {
-  font: 500 12.5px/18px "Geist Sans";
+  font: 500 12.5px/18px "Inter Variable";
 }
 .card .m {
   display: flex;
@@ -296,7 +296,7 @@ kbd {
   height: 20px;
   padding: 0 7px;
   border-radius: 5px;
-  font: 500 11.5px/1 "Geist Mono", monospace;
+  font: 500 11.5px/1 ui-monospace, monospace;
   color: var(--ink);
   white-space: nowrap;
 }

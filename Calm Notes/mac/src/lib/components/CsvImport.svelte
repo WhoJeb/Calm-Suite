@@ -171,15 +171,15 @@
 </div>
 
 <style>
-  /* checkboxes in ink, not the system blue */
+  /* checkboxes in peach, not the system blue */
   .dlg input[type="checkbox"] {
-    accent-color: var(--ink);
+    accent-color: var(--accs);
   }
   .scrim {
     position: fixed;
     inset: 0;
     z-index: 59;
-    background: color-mix(in srgb, var(--ink) 12%, transparent);
+    background: color-mix(in srgb, var(--ink) 18%, transparent);
   }
   .dlg {
     position: fixed;
@@ -192,14 +192,15 @@
     overflow-y: auto;
     background: var(--surface);
     border: 1px solid var(--hair);
-    border-radius: 10px;
+    border-radius: 18px;
     box-shadow: var(--shadow);
-    padding: 16px 18px 14px;
-    font-size: 13px;
+    padding: 22px 24px 20px;
+    font-size: 14px;
   }
   .hd {
-    font: 600 15px var(--sans);
-    margin-bottom: 12px;
+    font: 800 22px/1.2 var(--sans);
+    letter-spacing: -0.02em;
+    margin-bottom: 18px;
   }
   .src {
     display: flex;
@@ -208,7 +209,7 @@
   }
   .pickf {
     border: 1px solid var(--hair);
-    border-radius: 6px;
+    border-radius: 10px;
     padding: 3px 10px;
     color: var(--ink);
   }
@@ -221,8 +222,8 @@
   }
   label,
   .ml {
-    font: 500 10.5px var(--sans);
-    letter-spacing: 0.07em;
+    font: 700 11px var(--sans);
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--ink2);
   }
@@ -232,7 +233,7 @@
   .name,
   textarea {
     border: 1px solid var(--hair);
-    border-radius: 6px;
+    border-radius: 10px;
     background: var(--bg);
     font-size: 13px;
     outline: none;
@@ -251,7 +252,7 @@
   .pvwrap {
     overflow-x: auto;
     border: 1px solid var(--hair);
-    border-radius: 6px;
+    border-radius: 10px;
   }
   table {
     border-collapse: collapse;
@@ -278,7 +279,7 @@
   th select {
     font: 11px var(--mono);
     border: 1px solid var(--hair);
-    border-radius: 4px;
+    border-radius: 8px;
     background: var(--surface);
     height: 22px;
   }
@@ -315,12 +316,12 @@
     margin-top: 16px;
   }
   .primary {
-    height: 28px;
-    padding: 0 14px;
-    border-radius: 6px;
-    background: var(--ink);
-    color: var(--surface);
-    font-weight: 500;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--acc);
+    color: var(--on-acc);
+    font-weight: 700;
   }
   .primary:disabled {
     opacity: 0.4;

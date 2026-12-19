@@ -22,7 +22,6 @@ object Keys {
     const val CURSOR = "cursor"
     const val LAST_SYNC = "last_sync"
     const val LAST_STATUS = "last_status"
-    const val THEME = "theme"
     /**
      * calm-server on Tower, reached over Tailscale. `tailscale serve` gives it a
      * real HTTPS certificate, so no cleartext exception is needed for it.

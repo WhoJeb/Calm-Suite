@@ -13,8 +13,10 @@ export interface SuggestItem {
   id: string;
   label: string;
   group?: string;
-  /** Small mono glyph in a box on the left. */
+  /** Small glyph in a box on the left. */
   icon?: string;
+  /** A quiet second line under the label ("Big section title"). */
+  detail?: string;
   /** Right-aligned mono hint (the markdown shortcut). */
   hint?: string;
   /** Anything the select handler needs. */
@@ -114,7 +116,15 @@ export function suggestPlugin(cfg: SuggestConfig): Plugin<SuggestState> {
         em.textContent = item.label[at];
         label.append(em, item.label.slice(at + 1));
       } else label.textContent = item.label;
-      row.append(label);
+      if (item.detail) {
+        const text = document.createElement("span");
+        text.className = "calm-menu-text";
+        const detail = document.createElement("span");
+        detail.className = "calm-menu-detail";
+        detail.textContent = item.detail;
+        text.append(label, detail);
+        row.append(text);
+      } else row.append(label);
       if (item.hint) {
         const hint = document.createElement("span");
         hint.className = "calm-menu-hint";

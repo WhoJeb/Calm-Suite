@@ -23,7 +23,6 @@
   });
 
   $effect(() => {
-    app.stripMode = "trash";
     app.hints = [{ keys: ["click"], label: "restore" }];
   });
 
@@ -39,14 +38,17 @@
 </script>
 
 <div class="trash">
-  <h1>Trash</h1>
+  <div class="eyebrow">Trash · {pages.length} page{pages.length === 1 ? "" : "s"}</div>
+  <h1 class="title">Trash</h1>
   <p class="sub">Deleted pages stay here for 30 days, on every device.</p>
   {#each pages as p (p.id)}
     <div class="tr">
-      <span class="g">{p.icon ?? (p.is_database ? "⌗" : "¶")}</span>
-      <span class="t">{p.title || "Untitled"}{#if p.database_id}<span class="in"> · {app.title(p.database_id)}</span>{/if}</span>
-      <span class="when">deleted {stamp(p.deleted_at!)} · {daysLeft(p.deleted_at!)}d left</span>
-      <button class="restore" onclick={() => restore(p)}>Restore</button>
+      <span class="g"><i style:background={app.colourOf(p.id)}></i></span>
+      <span class="tt">
+        <span class="t">{p.title || "Untitled"}</span>
+        <span class="when">{#if p.database_id}{app.title(p.database_id)} · {/if}deleted {stamp(p.deleted_at!)} · {daysLeft(p.deleted_at!)} days left</span>
+      </span>
+      <button class="btn ghost" onclick={() => restore(p)}>Restore</button>
     </div>
   {:else}
     <p class="none">Nothing in the Trash.</p>
@@ -55,58 +57,59 @@
 
 <style>
   .trash {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 30px 24px;
+    max-width: 820px;
+    padding: 34px 56px 60px;
   }
-  h1 {
-    font: 600 26px/32px var(--sans);
-    letter-spacing: -0.02em;
-    margin: 0;
+  .title {
+    margin: 2px 0 0;
   }
   .sub {
-    font: 11.5px var(--mono);
+    font-size: 14px;
     color: var(--ink2);
-    margin: 6px 0 18px;
+    margin: 10px 0 22px;
   }
   .tr {
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 36px;
+    gap: 14px;
+    padding: 12px 0;
     border-bottom: 1px solid var(--hair2);
-    font-size: 13.5px;
   }
   .g {
-    width: 14px;
-    font-size: 10px;
-    color: var(--ink2);
-    text-align: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--surface);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .g i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: block;
+  }
+  .tt {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .t {
-    flex: 1;
-    font-weight: 500;
-  }
-  .in {
-    color: var(--ink2);
-    font-weight: 400;
+    font-size: 15px;
+    font-weight: 600;
   }
   .when {
-    font: 11.5px var(--mono);
+    font-size: 13px;
     color: var(--ink2);
   }
-  .restore {
-    font: 11px var(--mono);
-    border: 1px solid var(--hair);
-    border-radius: 4px;
-    padding: 1px 7px;
-    background: var(--surface);
-  }
-  .restore:hover {
-    border-color: var(--ink);
+  .tr .btn {
+    height: 32px;
   }
   .none {
     color: var(--ink2);
-    font-size: 13px;
+    font-size: 14px;
   }
 </style>

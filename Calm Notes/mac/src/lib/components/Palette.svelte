@@ -1,17 +1,17 @@
 <!--
-  ⌘K — opens UPWARD from the command strip (Switchboard). One list:
+  ⌘K — drops down from the sidebar's "Search or command" box. One list:
     • pages and database rows from the offline FTS5 index as you type
       (recent pages when nothing is typed), with a snippet of the match;
-    • commands (new page, new database, today's note, toggle inspector, theme…);
+    • commands (new page, new database, today's note, toggle inspector…);
     • "New from template: …" for every template.
-  ↑/↓ (or ⌃N/⌃P) choose, ⏎ opens or runs, Esc closes.
+  ↑/↓ (or ⌃N/⌃P) choose, ⏎ opens or runs, Esc closes. The footer also
+  lists the keys that work in the open view (app.hints).
 -->
 <script lang="ts">
   import { app } from "$lib/app.svelte";
   import * as api from "$lib/api";
   import { filterCommands, moveSelection, type Command } from "$lib/palette";
   import { snippetParts } from "$lib/format";
-  import { THEMES } from "$lib/theme";
   import { exportHtml, exportMarkdown, printPdf } from "$lib/exporter";
   import type { Page, SearchHit } from "$lib/types";
 
@@ -33,7 +33,6 @@
     { id: "back", label: "Show backlinks", key: "⌘⇧B", group: "Commands", run: () => { app.inspector = true; app.focusSection = "backlinks"; } },
     ...(app.pageId ? [{ id: "fav", label: app.isFavourite(app.pageId) ? "Remove from favourites" : "Add to favourites", group: "Commands" as const, run: () => app.toggleFavourite(app.pageId!) }] : []),
     ...(app.pageId ? [{ id: "del", label: "Move page to Trash", group: "Commands" as const, run: () => app.deletePage(app.pageId!) }] : []),
-    ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.label}`, group: "Commands" as const, keywords: "look appearance", run: () => app.setTheme(t.id) })),
     { id: "sync", label: "Sync now", group: "Commands", run: () => api.syncNow() },
     // Import / export (issue #33). Exports go to ~/Downloads and show in Finder.
     { id: "csv-new", label: "Import CSV as a new database…", group: "Commands", keywords: "spreadsheet excel numbers", run: () => (app.csvImportOpen = true) },
@@ -133,15 +132,20 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="scrim" onclick={close}>
+<div class="pscrim" onclick={close}>
   <div class="pal" onclick={(e) => e.stopPropagation()}>
+    <div class="inp">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+      <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Search pages, rows and commands" spellcheck="false" />
+      <kbd>esc</kbd>
+    </div>
     <div class="list" bind:this={listEl}>
       {#each items as it, i (it.kind === "page" ? "p" + it.hit.page_id : "c" + it.cmd.id)}
         {@const g = groupLabel(i)}
         {#if g}<div class="gl">{g}</div>{/if}
         <button class="it" class:on={i === sel} onmouseenter={() => (sel = i)} onclick={() => choose(it)}>
           {#if it.kind === "page"}
-            <span class="ico">{it.hit.icon ?? (it.hit.is_database ? "⌗" : "¶")}</span>
+            <span class="ico"><i style:background={app.colourOf(it.hit.page_id)}></i></span>
             <span class="tx">
               <span class="t">{it.hit.title || "Untitled"}{#if it.hit.database}<span class="in">&nbsp;· {it.hit.database}</span>{/if}</span>
               {#if it.hit.snippet}
@@ -158,78 +162,105 @@
         <div class="none">No pages or commands match “{q}”.</div>
       {/each}
     </div>
-    <div class="inp">
-      <b>›</b>
-      <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Search pages, rows and commands" spellcheck="false" />
-      <span class="hint"><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>⏎</kbd> open <kbd>esc</kbd></span>
+    <div class="foot">
+      <span class="h"><kbd>↑</kbd><kbd>↓</kbd> choose</span><span class="h"><kbd>⏎</kbd> open</span>
+      {#each app.hints as h (h.label)}
+        <span class="h">{#each h.keys as k (k)}<kbd>{k}</kbd>{/each} {h.label}</span>
+      {/each}
     </div>
   </div>
 </div>
 
 <style>
-  .scrim {
+  .pscrim {
     position: fixed;
     inset: 0;
     z-index: 40;
+    background: rgba(4, 9, 15, 0.25);
   }
-  /* Anchored to the strip's top edge, growing upward. */
+  /* Drops down from the sidebar's search box. */
   .pal {
     position: absolute;
-    left: 10px;
-    bottom: 4px;
-    width: 560px;
-    max-width: calc(100vw - 20px);
+    left: 14px;
+    top: 52px;
+    width: 600px;
+    max-width: calc(100vw - 28px);
     background: var(--surface);
     border: 1px solid var(--hair);
-    border-radius: 10px;
+    border-radius: 14px;
     box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
+  .inp {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--hair);
+    padding: 0 14px;
+    height: 50px;
+    color: var(--ink2);
+  }
+  .inp input {
+    flex: 1;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: 16px;
+    color: var(--ink);
+    caret-color: var(--accs);
+  }
+  .inp input::placeholder {
+    color: var(--ink2);
+  }
   .list {
-    max-height: min(440px, 60vh);
+    max-height: min(460px, 60vh);
     overflow: auto;
-    padding: 6px;
+    padding: 8px;
   }
   .gl {
-    font: 500 10px/16px var(--sans);
-    letter-spacing: 0.07em;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--ink2);
-    padding: 6px 8px 2px;
+    padding: 8px 10px 6px;
   }
   .it {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    min-height: 30px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    font-size: 13px;
+    min-height: 40px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 14px;
     text-align: left;
   }
   .it.on {
-    background: var(--ink);
-    color: var(--surface);
+    background: var(--seg-on);
   }
   .ico {
-    width: 22px;
-    height: 22px;
+    width: 30px;
+    height: 30px;
     border: 1px solid var(--hair);
-    border-radius: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font: 500 10px var(--mono);
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 14px;
+    font-weight: 700;
     color: var(--ink2);
     flex: none;
   }
+  .ico i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: block;
+  }
   .it.on .ico {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--surface) 14%, transparent);
-    color: var(--surface);
+    color: var(--accs);
   }
   .tx {
     display: flex;
@@ -241,19 +272,16 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-weight: 500;
   }
   .in {
     color: var(--ink2);
-    font-size: 12px;
-  }
-  .it.on .in,
-  .it.on .sn {
-    color: var(--surface);
-    opacity: 0.7;
+    font-size: 12.5px;
+    font-weight: 400;
   }
   .sn {
-    font-size: 11.5px;
-    line-height: 16px;
+    font-size: 12.5px;
+    line-height: 18px;
     color: var(--ink2);
     white-space: nowrap;
     overflow: hidden;
@@ -261,57 +289,35 @@
   }
   .sn em {
     font-style: normal;
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: var(--acc);
-  }
-  .it.on .sn em {
-    color: var(--surface);
+    color: var(--accs);
+    font-weight: 600;
   }
   .sc {
     margin-left: auto;
-    font: 11px var(--mono);
-    color: var(--ink3);
-  }
-  .it.on .sc {
-    color: var(--surface);
-    opacity: 0.6;
+    font-size: 12px;
+    color: var(--ink2);
   }
   .none {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink2);
-    padding: 10px;
+    padding: 12px;
   }
-  .inp {
+  .foot {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px 16px;
     border-top: 1px solid var(--hair);
-    padding: 0 10px;
-    height: 36px;
-    font: 12.5px var(--mono);
+    padding: 9px 14px;
+    font-size: 12px;
+    color: var(--ink2);
   }
-  .inp b {
-    color: var(--acc);
-  }
-  .inp input {
-    flex: 1;
-    border: 0;
-    outline: none;
-    background: transparent;
-    font: 13px var(--mono);
-    caret-color: var(--acc);
-  }
-  .hint {
-    color: var(--ink3);
-    font-size: 10.5px;
-    display: flex;
+  .h {
+    display: inline-flex;
     gap: 4px;
     align-items: center;
   }
-  .hint kbd {
-    font-size: 9.5px;
-    padding: 1px 3px;
+  .foot kbd {
+    font-size: 10.5px;
+    padding: 1px 4px;
   }
 </style>

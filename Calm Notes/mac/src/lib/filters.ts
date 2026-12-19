@@ -90,7 +90,7 @@ export function valueLabel(p: Property | undefined, value: unknown, titleOf?: (i
     const opts = options(p);
     const one = (id: unknown) => {
       const o = opts.find((x) => x.id === id);
-      return o ? `${o.glyph ? o.glyph + " " : ""}${o.name}` : "(deleted option)";
+      return o ? o.name : "(deleted option)";
     };
     if (Array.isArray(value)) return value.map(one).join(", ");
     if (p.type === "status" && typeof value === "string" && ["todo", "doing", "done"].includes(value)) return value;

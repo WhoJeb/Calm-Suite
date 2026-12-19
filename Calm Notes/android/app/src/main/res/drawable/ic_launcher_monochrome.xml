@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calm Notes launcher icon: a signal-orange caret beside an ink pilcrow (¶),
-     the same mark as the Mac app's icon (mac/src-tauri/icons). Kept inside the
-     66dp safe zone of the 108dp adaptive-icon canvas. -->
+<!-- Calm Notes launcher icon (monochrome, for themed icons): a page, title bar and bullet lines, the current line in peach.
+     Drawn from design/icons/calm-notes.svg (120-unit grid scaled 0.6, offset 18,
+     into the 108dp adaptive-icon canvas, inside the 66dp safe zone). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FF000000" android:strokeWidth="2.6" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M38,37 L38,71" />
-    <path android:fillColor="#FF000000"
-        android:pathData="M72,35 L56,35 A11,11 0 0,0 56,57 L57,57 L57,73 L61.5,73 L61.5,39.5 L65.5,39.5 L65.5,73 L70,73 L70,39.5 L72,39.5 Z" />
+    <path android:fillColor="#FF000000" android:fillAlpha="0.4" android:pathData="M33.60,48.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M49.80,45.00 h24.00 a3.00,3.00 0 0 1 0,6.00 h-24.00 a3.00,3.00 0 0 1 0,-6.00 Z M49.80,58.20 h18.00 a3.00,3.00 0 0 1 0,6.00 h-18.00 a3.00,3.00 0 0 1 0,-6.00 Z M33.60,74.40 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z M49.80,71.40 h21.60 a3.00,3.00 0 0 1 0,6.00 h-21.60 a3.00,3.00 0 0 1 0,-6.00 Z" />
+    <path android:fillColor="#FF000000" android:pathData="M35.70,32.40 h13.80 a2.10,2.10 0 0 1 0,4.20 h-13.80 a2.10,2.10 0 0 1 0,-4.20 Z M32.40,61.20 a4.80,4.80 0 1,0 9.60,0 a4.80,4.80 0 1,0 -9.60,0 Z" />
 </vector>

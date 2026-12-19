@@ -158,6 +158,12 @@ export interface EditorHost {
    * Without it they show "Untitled" until the user picks the page again.
    */
   resolvePage?(id: string): PageSummary | null;
+  /**
+   * Optional: draw something into `el`, which sits right under the page title
+   * (outside the document: never saved, not editable). The Mac shows a database
+   * row's properties there. Returns a cleanup function.
+   */
+  renderTitleAccessory?(el: HTMLElement): () => void;
 }
 
 export type Theme = "light" | "dark";

@@ -55,7 +55,7 @@ describe("native toolbar commands", () => {
     const { editor } = mount();
     caretIn(editor, A);
     expect(selectionInfo(editor.view)).toEqual({
-      blockId: A, blockType: "bulleted_list_item", canIndent: false, canOutdent: false, canMoveUp: false, canMoveDown: true,
+      blockId: A, blockType: "bulleted_list_item", canIndent: false, canOutdent: false, canMoveUp: false, canMoveDown: true, marks: [],
     });
     caretIn(editor, B);
     expect(selectionInfo(editor.view).canIndent).toBe(true);
@@ -93,6 +93,22 @@ describe("native toolbar commands", () => {
     editor.flush();
     const img = patches.find((p) => p.fields.type === "image");
     expect(img?.fields.attrs).toEqual({ asset: sha, caption: [], width: null });
+  });
+
+  it("toggleMark bolds the selection and reports it; insertText types at the caret", () => {
+    const { editor, patches } = mount();
+    const { view } = editor;
+    view.state.doc.forEach((node, pos) => {
+      if (node.attrs.id === C) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + 1, pos + 6)));
+    });
+    expect(runCommand(view, { name: "toggleMark", mark: "b" })).toBe(true);
+    expect(selectionInfo(view).marks).toEqual(["b"]);
+    caretIn(editor, A);
+    expect(runCommand(view, { name: "insertText", text: "!" })).toBe(true);
+    editor.flush();
+    const c = patches.filter((p) => p.row_id === C).at(-1);
+    expect(JSON.stringify(c?.fields.text)).toContain('"b":true');
+    expect(patches.some((p) => p.row_id === A && JSON.stringify(p.fields.text).includes("!One"))).toBe(true);
   });
 
   it("the title has no block commands", () => {

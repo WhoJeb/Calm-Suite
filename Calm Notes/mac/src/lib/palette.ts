@@ -1,7 +1,7 @@
 // ⌘K: what the palette lists and how typing narrows it (pure; unit-tested).
 //
 // Three kinds of entries: pages (from the offline FTS5 search, or recent pages
-// when nothing is typed), commands (new page, today, toggle inspector, theme…)
+// when nothing is typed), commands (new page, today, toggle the page panel…)
 // and templates ("New from template: Weekly review"). Commands match by a
 // simple subsequence score so "tdy" finds "Today's note" and "insp" finds
 // "Toggle inspector"; pages are already ranked by the search.
