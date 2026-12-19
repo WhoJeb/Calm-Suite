@@ -36,8 +36,10 @@ object DownloadsText {
         val updating = city.city.updatedAt > 0
         // Once the map's bytes are in, the job is on to the other parts: say which, not a frozen "27 of 27 MB".
         val mapIn = map.state == PartState.READY || (map.totalBytes > 0 && map.doneBytes >= map.totalBytes)
+        // A finished part stays RUNNING until the city swaps in, so the most recently started running part is the step.
         val building = listOf(CityPart.SEARCH, CityPart.ADDRESSES, CityPart.ROUTES)
-            .firstOrNull { city.part(it)?.state == PartState.RUNNING }
+            .mapNotNull { city.part(it)?.takeIf { p -> p.state == PartState.RUNNING } }
+            .maxByOrNull { it.updatedAt }?.part
         if (mapIn && building != null) return when (building) {
             CityPart.SEARCH -> "Building search"
             CityPart.ADDRESSES -> "Getting addresses"

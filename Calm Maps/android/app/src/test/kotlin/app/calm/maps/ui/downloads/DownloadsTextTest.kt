@@ -107,6 +107,20 @@ class DownloadsTextTest {
     )
 
     @Test
+    fun aFinishedPartLeftRunningUntilTheSwapDoesntHideTheStepAfterIt() {
+        // Parts stay RUNNING in the database until the whole city swaps in, so the newest running one is the step.
+        val all = city(map(PartState.RUNNING, done = 27_000_000, total = 27_000_000))
+        val c = all.copy(parts = all.parts.map {
+            when (it.part) {
+                CityPart.SEARCH -> it.copy(state = PartState.RUNNING, updatedAt = 1_000)
+                CityPart.ADDRESSES -> it.copy(state = PartState.RUNNING, updatedAt = 2_000)
+                else -> it
+            }
+        })
+        assertEquals("Getting addresses", DownloadsText.status(c, mobileData = false, today, zone))
+    }
+
+    @Test
     fun onceTheMapIsInTheRowSaysWhichPartIsBeingBuilt() {
         val all = city(map(PartState.RUNNING, done = 27_000_000, total = 27_000_000))
         assertEquals(
