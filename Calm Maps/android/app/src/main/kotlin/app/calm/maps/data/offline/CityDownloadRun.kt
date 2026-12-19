@@ -1,18 +1,7 @@
 package app.calm.maps.data.offline
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.util.Log
-import androidx.work.CoroutineWorker
-import androidx.work.ForegroundInfo
-import androidx.work.WorkerParameters
-import androidx.work.workDataOf
-import app.calm.maps.MainActivity
 import app.calm.maps.core.offline.ExtractPlan
 import app.calm.maps.core.offline.ExtractRun
 import app.calm.maps.core.offline.FileRangeSource
@@ -36,24 +25,26 @@ import java.time.Instant
 /**
  * Downloads one city (ADR 0005 decision 2): the map first, cut from the Protomaps build by range requests
  * ([ExtractRun], resumable), then every registered [CityPartBuilder] (search, addresses, routes), then a manifest,
- * then one rename puts the new folder in place. Runs as a foreground `dataSync` job with a progress notification.
+ * then one rename puts the new folder in place. Run by [DownloadJobService], as a user-initiated data transfer job when
+ * the user started it (no 10-minute limit), or as a plain job that Android stops after about 10 minutes and runs
+ * again ([DownloadPlans]).
  *
- * Interrupted (Wi-Fi lost, phone restarted, app killed, the user switched mobile data on or off), it runs again and
- * carries on: the map from its last saved request, a part from its own start. Done markers in the building folder
- * say which steps are finished.
+ * Stopped (Wi-Fi lost, the job's time up, phone restarted, app killed, the user switched mobile data on or off), it runs
+ * again and carries on from what's on disk in `cities/<id>.building/`: the map from its last saved request; a part
+ * from its own checkpoints (the raw extract and G-NAF's entries resume byte by byte, G-NAF's staging file by file).
+ * Done markers in the building folder say which steps are finished.
  */
-class CityDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class CityDownloadRun(context: Context, private val host: TransferHost) {
     private val downloads = CityDownloads.get(context)
     private val dao = downloads.registry
     private val files = downloads.files
+    private val isStopped: Boolean get() = host.isStopped
 
-    override suspend fun doWork(): Result {
-        val id = inputData.getString(KEY_CITY) ?: return Result.failure()
-        val requestedAt = inputData.getLong(KEY_REQUESTED_AT, 0)
-        val city = dao.city(id) ?: return Result.success() // deleted meanwhile
+    suspend fun run(id: String, requestedAt: Long): TransferHost.Result {
+        val city = dao.city(id) ?: return TransferHost.Result.DONE // deleted meanwhile
         val building = files.buildingDir(id)
-        // Already finished (the app was killed between the swap and WorkManager hearing about it).
-        if (city.city.updatedAt >= requestedAt && !building.exists() && files.mapFile(id) != null) return Result.success()
+        // Already finished (the app was killed between the swap and the job hearing about it).
+        if (city.city.updatedAt >= requestedAt && !building.exists() && files.mapFile(id) != null) return TransferHost.Result.DONE
 
         val name = city.city.name
         showProgress(name, "Getting ready", 0, 0)
@@ -61,10 +52,10 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         val mapFile = File(building, OfflineFiles.MAP_FILE)
         return try {
             if (!File(building, MAP_DONE).exists()) {
-                if (!downloadMap(city, building, mapFile)) return Result.retry()
+                if (!downloadMap(city, building, mapFile)) return TransferHost.Result.RETRY
                 File(building, MAP_DONE).createNewFile()
             }
-            val built = buildParts(city, building, mapFile) ?: return Result.retry()
+            val built = buildParts(city, building, mapFile) ?: return TransferHost.Result.RETRY
             // A rerun after a kill may find the map already renamed.
             val named = files.versionedMapIn(building)
             if (named == null) {
@@ -84,26 +75,27 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
                 )
             }
             dao.setUpdatedAt(id, now)
-            Result.success()
+            TransferHost.Result.DONE
         } catch (e: CancellationException) {
-            throw e
+            // Stopped: the job runs again and carries on. Not a failure, so the row stays as it was.
+            if (isStopped) TransferHost.Result.RETRY else throw e
         } catch (e: SourceChanged) {
             // The build was replaced mid-download: start the map again against the new one.
             File(building, OfflineFiles.PLAN_FILE).delete()
             File(building, OfflineFiles.PROGRESS_FILE).delete()
             mapFile.delete()
-            Result.retry()
+            TransferHost.Result.RETRY
         } catch (e: IOException) {
             Log.i(TAG, "Download of $id paused: ${e.message}")
             mapState(id, PartState.QUEUED, error = "Waiting for a connection")
-            Result.retry()
+            TransferHost.Result.RETRY
         } catch (e: NotEnoughSpace) {
             mapState(id, PartState.FAILED, error = e.message)
-            Result.failure()
+            TransferHost.Result.FAILED
         } catch (e: Exception) {
             Log.w(TAG, "Download of $id failed", e)
             mapState(id, PartState.FAILED, error = e.message ?: "Something went wrong")
-            Result.failure()
+            TransferHost.Result.FAILED
         }
     }
 
@@ -121,6 +113,7 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         }
         val have = if (out.isFile) out.length() else 0L
         val need = plan.totalBytes - have
+        host.expectBytes(need)
         if (files.freeBytes() - need < DownloadEstimate.SPACE_MARGIN) {
             throw NotEnoughSpace("Needs ${megabytes(need)} MB free; the phone has ${megabytes(files.freeBytes())} MB")
         }
@@ -135,7 +128,6 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
                     shown = p
                     mapState(id, PartState.RUNNING, p.first, p.second)
                     showProgress(city.city.name, "Map · ${megabytes(p.first)} of ${megabytes(p.second)} MB", p.first, p.second)
-                    setProgress(workDataOf(KEY_DONE to p.first, KEY_TOTAL to p.second))
                 }
                 delay(1_000)
             }
@@ -259,41 +251,12 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         dao.setProgress(id, CityPart.MAP, state, if (total > 0) done else map.doneBytes, if (total > 0) total else map.totalBytes, error, downloads.now())
     }
 
-    private suspend fun showProgress(name: String, text: String, done: Long, total: Long) {
-        runCatching { setForeground(foregroundInfo(name, text, done, total)) }
-            .onFailure { Log.i(TAG, "No foreground notification: ${it.message}") }
-    }
-
-    private fun foregroundInfo(name: String, text: String, done: Long, total: Long): ForegroundInfo {
-        val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "City downloads", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Progress while a city is downloaded for offline use"
-            },
-        )
-        val open = PendingIntent.getActivity(
-            applicationContext, 0, Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val percent = if (total > 0) (done * 100 / total).toInt() else 0
-        val notification = Notification.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Downloading $name")
-            .setContentText(text)
-            .setProgress(100, percent, total <= 0)
-            .setOngoing(true)
-            .setContentIntent(open)
-            .setCategory(Notification.CATEGORY_PROGRESS)
-            .build()
-        return ForegroundInfo(id.hashCode(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-    }
+    private fun showProgress(name: String, text: String, done: Long, total: Long) =
+        host.progress("Downloading $name", text, done, total)
 
     private class NotEnoughSpace(message: String) : Exception(message)
 
     companion object {
-        const val KEY_CITY = "city"
-        const val KEY_REQUESTED_AT = "requestedAt"
-        const val KEY_DONE = "done"
-        const val KEY_TOTAL = "total"
         /** The download notification's channel, shared with the route files job (data/offline/routes). */
         internal const val CHANNEL_ID = "city-downloads"
         private const val MAP_DONE = "map.done"

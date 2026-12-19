@@ -79,6 +79,12 @@ class GnafIndexBuilder(
     /**
      * Builds [out] from the entries [walk] hands over (see [ZipWalk]). [expectedBytes] is the total uncompressed size of
      * the wanted entries (or an estimate), for progress; [meta] goes into the file's `meta` table.
+     *
+     * **Resumable.** The staging file and a checkpoint beside it stay in [workDir] until the build finishes. Called
+     * again after a stop (an exception from [walk] or [progress], or the process ending), it skips the state's files
+     * already staged, stages a file that was cut off mid-way again from its start, and redoes the joins. The checkpoint
+     * belongs to one release, state and box (from [meta]'s `gnaf_url` or `gnaf_release`); another starts over. The
+     * small authority files are read every time: they are kept in memory.
      */
     fun build(
         out: File,
@@ -89,17 +95,40 @@ class GnafIndexBuilder(
     ): GnafBuildStats {
         workDir.mkdirs()
         val stagingFile = File(workDir, "gnaf-staging-$state.sqlite")
-        stagingFile.delete()
-        var done = 0L
+        val key = listOf(meta["gnaf_url"] ?: meta["gnaf_release"].orEmpty(), state, bbox?.toString().orEmpty()).joinToString("|")
+        val checkpoints = StagingCheckpoint.Store(File(workDir, "gnaf-staging-$state.json"))
+        var checkpoint: StagingCheckpoint = checkpoints.load()?.takeIf { it.key == key && stagingFile.isFile }
+            ?: StagingCheckpoint(key).also {
+                deleteStaging(stagingFile)
+                checkpoints.save(it)
+            }
+        prefixes.clear()
+        prefixes.putAll(checkpoint.prefixes)
+        var done = checkpoint.stagedBytes
+        var finished = false
         try {
             opener.write(stagingFile).use { stg ->
                 createStaging(stg)
-                walk(::wants) { name, _, stream ->
+                // A file cut off mid-way: its rows so far go, and it's staged again from its start.
+                checkpoint.current?.let { file ->
+                    TABLE_OF[file.removePrefix("${state}_")]?.let { stg.exec("DELETE FROM $it") }
+                    checkpoint = checkpoint.copy(current = null)
+                    checkpoints.save(checkpoint)
+                }
+                val staged = checkpoint.staged
+                walk({ name -> wants(name) && name.substringAfterLast('/') !in staged }) { name, _, stream ->
+                    val file = name.substringAfterLast('/')
+                    val isStateFile = file in stateFiles
+                    if (isStateFile) checkpoint = checkpoint.copy(current = file).also(checkpoints::save)
                     val counted = Counting(stream) { n ->
                         done += n
                         progress((STAGE_SHARE * done / expectedBytes.coerceAtLeast(1)).toFloat().coerceAtMost(STAGE_SHARE))
                     }
-                    stage(stg, name.substringAfterLast('/'), counted)
+                    stage(stg, file, counted)
+                    if (isStateFile) {
+                        checkpoint = checkpoint.copy(current = null, staged = checkpoint.staged + file, stagedBytes = done, prefixes = HashMap(prefixes))
+                        checkpoints.save(checkpoint)
+                    }
                 }
                 statements.values.forEach { it.close() }
                 statements.clear()
@@ -120,30 +149,51 @@ class GnafIndexBuilder(
                 )
             }
             progress(1f)
+            finished = true
             return stats.copy(bytes = out.length())
         } finally {
-            stagingFile.delete()
-            File(stagingFile.path + "-journal").delete()
+            statements.values.forEach { runCatching { it.close() } }
+            statements.clear()
+            if (finished) {
+                deleteStaging(stagingFile)
+                checkpoints.delete()
+            }
         }
+    }
+
+    /** Throws away a staging file and its checkpoint, for a build that won't be resumed (failed for good, or deleted). */
+    fun discardStaging() {
+        deleteStaging(File(workDir, "gnaf-staging-$state.sqlite"))
+        StagingCheckpoint.Store(File(workDir, "gnaf-staging-$state.json")).delete()
+    }
+
+    private fun deleteStaging(stagingFile: File) {
+        stagingFile.delete()
+        File(stagingFile.path + "-journal").delete()
     }
 
     // ---- Stage ---------------------------------------------------------------------------------------------------
 
     private fun createStaging(stg: SqlDb) {
-        stg.exec("PRAGMA journal_mode=OFF")
+        // A rollback journal (not OFF), so a process ended mid-batch leaves the staging file as it was at the last
+        // commit, which a later run carries on from. synchronous=OFF still: only a power cut could lose a batch, and
+        // the checkpoint is written after the rows, so a lost batch is staged again.
+        stg.exec("PRAGMA journal_mode=TRUNCATE")
         stg.exec("PRAGMA synchronous=OFF")
         stg.exec("PRAGMA cache_size=-32768")
-        stg.exec("CREATE TABLE s_locality(pid TEXT PRIMARY KEY, name TEXT)")
-        stg.exec("CREATE TABLE s_locality_alias(locality_pid TEXT, name TEXT)")
-        stg.exec("CREATE INDEX s_locality_alias_pid ON s_locality_alias(locality_pid)")
-        stg.exec("CREATE TABLE s_street(num INTEGER PRIMARY KEY, pid TEXT, name TEXT, type_code TEXT, suffix_code TEXT, locality_pid TEXT)")
+        stg.exec("CREATE TABLE IF NOT EXISTS s_locality(pid TEXT PRIMARY KEY, name TEXT)")
+        stg.exec("CREATE TABLE IF NOT EXISTS s_locality_alias(locality_pid TEXT, name TEXT)")
+        stg.exec("CREATE INDEX IF NOT EXISTS s_locality_alias_pid ON s_locality_alias(locality_pid)")
+        stg.exec("CREATE TABLE IF NOT EXISTS s_street(num INTEGER PRIMARY KEY, pid TEXT, name TEXT, type_code TEXT, suffix_code TEXT, locality_pid TEXT)")
         stg.exec(
-            "CREATE TABLE s_address(num INTEGER PRIMARY KEY, pid TEXT, street_num INTEGER, flat_type TEXT, flat TEXT, level TEXT, " +
+            "CREATE TABLE IF NOT EXISTS s_address(num INTEGER PRIMARY KEY, pid TEXT, street_num INTEGER, flat_type TEXT, flat TEXT, level TEXT, " +
                 "number_first INTEGER, number_last INTEGER, number_suffix TEXT, lot TEXT, postcode TEXT)",
         )
         // Grows row by row (on disk), so the per-street summaries and the street-by-street join need no sorting.
-        stg.exec("CREATE INDEX s_address_street ON s_address(street_num, postcode)")
-        stg.exec("CREATE TABLE s_geocode(num INTEGER PRIMARY KEY, lat REAL, lon REAL, cell INTEGER)")
+        stg.exec("CREATE INDEX IF NOT EXISTS s_address_street ON s_address(street_num, postcode)")
+        stg.exec("CREATE TABLE IF NOT EXISTS s_geocode(num INTEGER PRIMARY KEY, lat REAL, lon REAL, cell INTEGER)")
+        // What a run stopped during the joins left: made again from the staged rows.
+        for (t in listOf("s_street_centre", "s_street_postcode", "s_flat_type", "s_street_id")) stg.exec("DROP TABLE IF EXISTS $t")
     }
 
     private fun stage(stg: SqlDb, file: String, input: InputStream) {
@@ -353,6 +403,15 @@ class GnafIndexBuilder(
         const val FLAT_TYPE_AUT = "FLAT_TYPE_AUT"
         const val STREET_TYPE_AUT = "STREET_TYPE_AUT"
         const val STREET_SUFFIX_AUT = "STREET_SUFFIX_AUT"
+
+        /** The staging table each of a state's files goes into (file name without the state's prefix). */
+        private val TABLE_OF = mapOf(
+            "${LOCALITY}_psv.psv" to "s_locality",
+            "${LOCALITY_ALIAS}_psv.psv" to "s_locality_alias",
+            "${STREET_LOCALITY}_psv.psv" to "s_street",
+            "${ADDRESS_DETAIL}_psv.psv" to "s_address",
+            "${ADDRESS_DEFAULT_GEOCODE}_psv.psv" to "s_geocode",
+        )
 
         /** Share of progress for staging (reading the files); the joins take the rest. */
         private const val STAGE_SHARE = 0.7f

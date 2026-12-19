@@ -6,6 +6,7 @@ import app.calm.maps.data.offline.CityBuildJob
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityPartBuilder
 import app.calm.maps.data.offline.PartResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -48,10 +50,8 @@ class GnafAddressesBuilder(
         val out = File(job.folder, FILE_NAME)
         val work = File(job.folder, "gnaf-work")
         val release = findRelease()
-        try {
+        keepingWorkForResume(work) {
             job.runReporting { report -> buildFile(state, Bbox.of(job.area), job.cityId, release, out, work, report) }
-        } finally {
-            work.deleteRecursively()
         }
         return PartResult(out.length(), release.version)
     }
@@ -59,7 +59,8 @@ class GnafAddressesBuilder(
     /**
      * All of [state]'s addresses into [out] (`addresses/<state>/gnaf.sqlite`), using [work] for the staging file.
      * [progress] gets thousandths; the build stops (with a cancellation) once [isStopped] turns true. The old file,
-     * if any, keeps working until the new one replaces it.
+     * if any, keeps working until the new one replaces it. Stopped or cut off, [work] is kept and the next call carries
+     * on from it ([GnafIndexBuilder.build]).
      */
     suspend fun buildState(
         state: String,
@@ -69,12 +70,31 @@ class GnafAddressesBuilder(
         isStopped: () -> Boolean = { false },
     ): PartResult {
         val release = findRelease()
-        try {
-            runReporting(progress, isStopped) { report -> buildFile(state, null, state, release, out, work, report) }
-        } finally {
-            withContext(Dispatchers.IO) { work.deleteRecursively() }
+        withContext(Dispatchers.IO) {
+            keepingWorkForResume(work) {
+                runReporting(progress, isStopped) { report -> buildFile(state, null, state, release, out, work, report) }
+            }
         }
         return PartResult(out.length(), release.version)
+    }
+
+    /**
+     * Runs [block], then deletes [work] if it finished or failed for good. A stop (cancellation) or a dropped connection
+     * ([IOException]) keeps it: the downloaded entries and the staging file are where the next run carries on.
+     */
+    private suspend fun <T> keepingWorkForResume(work: File, block: suspend () -> T): T {
+        val result = try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            work.deleteRecursively()
+            throw e
+        }
+        work.deleteRecursively()
+        return result
     }
 
     /** The newest release data.gov.au lists (or the one known to this build when it can't be asked). */
@@ -89,8 +109,25 @@ class GnafAddressesBuilder(
         if (ranged != null) {
             val zip = RangedZip(ranged)
             val expected = zip.entries.filter { builder.wants(it.name) }.sumOf { it.size }
-            builder.build(out, meta, expected, progress) { wanted, use -> ZipWalk.ranged(zip, wanted, use) }
+            // Each entry is saved to disk first (resuming byte by byte), then staged from there. While bytes arrive the
+            // last progress is reported again, which is where a stopped job stops.
+            var last = 0f
+            val tracked: (Float) -> Unit = { f -> last = f; progress(f) }
+            val raw = File(work, "entries")
+            // Saved entries belong to one zip: another release (same file names) starts the folder over.
+            val source = File(raw, "source")
+            val id = "${release.zipUrl} ${ranged.length}"
+            if (runCatching { source.readText() }.getOrNull() != id) {
+                raw.deleteRecursively()
+                raw.mkdirs()
+                source.writeText(id)
+            }
+            builder.build(out, meta, expected, tracked) { wanted, use ->
+                ZipWalk.rangedViaDisk(zip, raw, wanted, checkStopped = { progress(last) }, use = use)
+            }
         } else {
+            // The host doesn't answer ranges: the whole zip is streamed, so a stop means reading it again, but the
+            // state's files already staged are skipped.
             val c = URL(release.zipUrl).openConnection() as HttpURLConnection
             c.setRequestProperty("User-Agent", USER_AGENT)
             c.connectTimeout = 30_000

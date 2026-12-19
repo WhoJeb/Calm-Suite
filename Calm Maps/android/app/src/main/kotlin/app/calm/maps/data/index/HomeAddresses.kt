@@ -1,15 +1,12 @@
 package app.calm.maps.data.index
 
 import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
+import android.util.Log
 import app.calm.maps.core.geo.AuState
 import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
 import app.calm.maps.data.index.gnaf.GnafStates
+import app.calm.maps.data.offline.DownloadJobs
+import app.calm.maps.data.offline.JobReconcile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Clock
-import java.util.concurrent.TimeUnit
 
 /** Where the home state's addresses are: not on the phone, waiting, building, on the phone, or failed. */
 enum class HomeAddressState { NONE, QUEUED, RUNNING, READY, FAILED }
@@ -43,10 +39,11 @@ data class HomeAddressStatus(
 
 /**
  * The home state's G-NAF addresses (ADR 0005 decision 5) as a download the user asks for: `addresses/VIC/gnaf.sqlite`,
- * about 475 MB, built on the phone by [HomeAddressesWorker] from about 250 MB read out of the national zip. Nothing is
- * fetched until the user taps Get. Like city downloads it waits for Wi-Fi unless the downloads screen's mobile data
- * switch is on; it doesn't need charging, but it is best done on charge (about a minute of hard work on a Mac, longer
- * on a phone).
+ * about 475 MB, built on the phone by [HomeAddressesRun] from about 250 MB read out of the national zip. Nothing is
+ * fetched until the user taps Get, which schedules a user-initiated data transfer job ([DownloadJobs]), so the build
+ * isn't cut off after Android's 10 minutes. Like city downloads it waits for Wi-Fi unless the downloads screen's mobile
+ * data switch is on; it doesn't need charging, but it is best done on charge (about a minute of hard work on a Mac,
+ * longer on a phone).
  *
  * The state lives in shared preferences (no Room table): the worker writes it and the screen watches [status].
  */
@@ -55,6 +52,7 @@ class HomeAddresses private constructor(context: Context) {
     private val prefs = app.getSharedPreferences("calm_maps_home_addresses", Context.MODE_PRIVATE)
     private val clock: Clock = Clock.systemDefaultZone()
     private val current = MutableStateFlow(load())
+    private val jobs = DownloadJobs(app)
 
     /** The home state's G-NAF code, and its name for the screen ("Victoria"). */
     val stateCode: String = GnafStates.HOME
@@ -79,23 +77,38 @@ class HomeAddresses private constructor(context: Context) {
         tip.value = false
     }
 
-    /** Starts the download (or an update); [mobileData] lets it run off Wi-Fi. */
+    /** Starts the download (or an update, or carries on after Try again); [mobileData] lets it run off Wi-Fi. */
     fun get(mobileData: Boolean) {
         save(current.value.copy(state = HomeAddressState.QUEUED, done = 0, total = 0, error = null))
-        enqueue(mobileData, ExistingWorkPolicy.KEEP)
+        // A user-initiated job already waiting or running carries on; otherwise (none, or a plain one) it's scheduled
+        // now, from the tap, which is when Android allows a user-initiated one.
+        if (jobs.pendingHomeAddresses() != JobReconcile.Pending.USER_INITIATED) jobs.scheduleHomeAddresses(mobileData)
     }
 
-    /** Re-queues a waiting or running build under a changed mobile data rule (it starts over from its beginning). */
+    /** Re-queues a waiting or running build under a changed mobile data rule (it carries on from its checkpoints). */
     fun mobileDataChanged(mobileData: Boolean) {
         val s = current.value.state
-        if (s == HomeAddressState.QUEUED || s == HomeAddressState.RUNNING) enqueue(mobileData, ExistingWorkPolicy.REPLACE)
+        if (s == HomeAddressState.QUEUED || s == HomeAddressState.RUNNING) jobs.scheduleHomeAddresses(mobileData)
+    }
+
+    /** As [app.calm.maps.data.offline.CityDownloads.reconcileJobs], for the home state's addresses. */
+    fun reconcileJob(mobileData: Boolean, onScreen: Boolean) {
+        val s = current.value.state
+        val wants = s == HomeAddressState.QUEUED || s == HomeAddressState.RUNNING
+        val action = JobReconcile.decide(wants, jobs.pendingHomeAddresses(), jobs.lastExitUserStopped(), onScreen)
+        when (action) {
+            JobReconcile.Action.NOTHING -> Unit
+            JobReconcile.Action.SCHEDULE -> jobs.scheduleHomeAddresses(mobileData)
+            JobReconcile.Action.MARK_STOPPED -> failed(JobReconcile.STOPPED)
+        }
+        if (action != JobReconcile.Action.NOTHING) Log.i("HomeAddresses", "Addresses job: $action")
     }
 
     /** Stops any build and removes the file: search falls back to online addresses. */
     suspend fun delete() {
         // NONE first, so the cancelled worker sees it was deleted rather than paused.
         save(HomeAddressStatus())
-        WorkManager.getInstance(app).cancelUniqueWork(WORK_NAME)
+        jobs.cancelHomeAddresses()
         withContext(Dispatchers.IO) {
             file.delete()
             File(file.path + ".part").delete()
@@ -150,22 +163,10 @@ class HomeAddresses private constructor(context: Context) {
         AndroidSql.read(file).use { db -> db.list("SELECT value FROM meta WHERE key = 'gnaf_release'") { it.string(0) }.firstOrNull() }
     }.getOrNull()
 
-    private fun enqueue(mobileData: Boolean, policy: ExistingWorkPolicy) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (mobileData) NetworkType.CONNECTED else NetworkType.UNMETERED)
-            .setRequiresStorageNotLow(true)
-            .build()
-        val request = OneTimeWorkRequestBuilder<HomeAddressesWorker>()
-            .setConstraints(constraints)
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .build()
-        WorkManager.getInstance(app).enqueueUniqueWork(WORK_NAME, policy, request)
-    }
-
     private fun load(): HomeAddressStatus {
         val s = runCatching { HomeAddressState.valueOf(prefs.getString(KEY_STATE, null) ?: "NONE") }.getOrDefault(HomeAddressState.NONE)
         return HomeAddressStatus(
-            // A build that was running when the app died shows as waiting: WorkManager runs it again.
+            // A build that was running when the app died shows as waiting: its job runs again (or reconcile sees it gone).
             state = if (s == HomeAddressState.RUNNING) HomeAddressState.QUEUED else s,
             sizeBytes = prefs.getLong(KEY_SIZE, 0),
             version = prefs.getString(KEY_VERSION, null),
@@ -193,7 +194,6 @@ class HomeAddresses private constructor(context: Context) {
         /** Room needed while it builds: the staging file, the new file and the old one side by side. */
         const val NEEDED_FREE_BYTES = 1_500_000_000L
 
-        const val WORK_NAME = "home-addresses"
         private const val KEY_STATE = "state"
         private const val KEY_SIZE = "size"
         private const val KEY_VERSION = "version"

@@ -78,39 +78,61 @@ class OsmSearchBuilder(
             return "https://download.bbbike.org/osm/bbbike/$name/$name.osm.pbf"
         }
 
-        /** Downloads [url] to [to], carrying on from a partial file with `Range` when the host allows it. */
-        fun downloadResuming(url: String, to: File, progress: (Float) -> Unit) {
+        /**
+         * Downloads [url] to [to], carrying on from a partial file (`<to>.part`) with a `Range` request when the host
+         * allows it, also across job runs. The partial file's validator (the server's `ETag`, else `Last-Modified`) is
+         * kept beside it (`<to>.part.validator`) and sent as `If-Range`, so a file that changed on the server since
+         * (BBBike's weekly extract) is fetched again from the start instead of being glued onto the old one.
+         *
+         * Returns true when [to] is complete, false when [shouldStop] stopped it part-way (the partial file is kept). A
+         * dropped connection is retried a few times, then thrown as an [IOException].
+         */
+        fun downloadResuming(url: String, to: File, progress: (Float) -> Unit, shouldStop: () -> Boolean = { false }): Boolean {
             val part = File(to.path + ".part")
-            if (to.isFile && to.length() > 0) return
+            val validatorFile = File(to.path + ".part.validator")
+            if (to.isFile && to.length() > 0) return true
             var attempt = 0
             while (true) {
                 try {
-                    val have = if (part.exists()) part.length() else 0L
+                    val validator = validatorFile.takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() }
+                    val have = if (part.exists() && validator != null) part.length() else 0L
                     val c = URL(url).openConnection() as HttpURLConnection
                     c.connectTimeout = 30_000
                     c.readTimeout = 60_000
                     c.setRequestProperty("User-Agent", USER_AGENT)
-                    if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-                    val code = c.responseCode
-                    val append = code == HttpURLConnection.HTTP_PARTIAL
-                    if (code != HttpURLConnection.HTTP_OK && !append) throw IOException("Extract download answered $code")
-                    val total = (if (append) have else 0L) + c.contentLengthLong.coerceAtLeast(0)
-                    var done = if (append) have else 0L
-                    c.inputStream.use { input ->
-                        FileOutputStream(part, append).use { output ->
-                            val buf = ByteArray(1 shl 16)
-                            while (true) {
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                output.write(buf, 0, n)
-                                done += n
-                                if (total > 0) progress((done.toFloat() / total).coerceAtMost(1f))
+                    if (have > 0) {
+                        c.setRequestProperty("Range", "bytes=$have-")
+                        c.setRequestProperty("If-Range", validator)
+                    }
+                    try {
+                        val code = c.responseCode
+                        val append = have > 0 && code == HttpURLConnection.HTTP_PARTIAL
+                        if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) throw IOException("Extract download answered $code")
+                        // A fresh start (no partial file, a changed file, or a host that ignores ranges): remember what
+                        // this copy is, so a later run can ask for the rest of the same one.
+                        if (!append) validatorFile.writeText(c.getHeaderField("ETag") ?: c.getHeaderField("Last-Modified") ?: "")
+                        val total = (if (append) have else 0L) + c.contentLengthLong.coerceAtLeast(0)
+                        var done = if (append) have else 0L
+                        c.inputStream.use { input ->
+                            FileOutputStream(part, append).use { output ->
+                                val buf = ByteArray(1 shl 16)
+                                while (true) {
+                                    if (shouldStop()) return false
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    output.write(buf, 0, n)
+                                    done += n
+                                    if (total > 0) progress((done.toFloat() / total).coerceAtMost(1f))
+                                }
                             }
                         }
+                        if (total > 0 && done < total) throw IOException("Extract download ended early at $done of $total bytes")
+                    } finally {
+                        c.disconnect()
                     }
-                    c.disconnect()
                     if (!part.renameTo(to)) throw IOException("Can't move $part")
-                    return
+                    validatorFile.delete()
+                    return true
                 } catch (e: IOException) {
                     if (++attempt > 5) throw e
                     Thread.sleep(2_000L * attempt)

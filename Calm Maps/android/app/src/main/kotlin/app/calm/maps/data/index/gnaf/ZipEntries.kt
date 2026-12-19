@@ -3,6 +3,7 @@ package app.calm.maps.data.index.gnaf
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -126,16 +127,53 @@ class RangedZip(private val bytes: ByteRanges) {
     val entries: List<ZipEntryInfo> by lazy { readCentralDirectory() }
 
     fun open(entry: ZipEntryInfo): InputStream {
-        // The local header's name and extra field may differ in length from the central directory's; read it first.
-        val headerEnd = minOf(bytes.length, entry.localHeaderOffset + LOCAL_HEADER + 0xFFFF * 2L)
-        val header = bytes.open(entry.localHeaderOffset, minOf(headerEnd, entry.localHeaderOffset + LOCAL_HEADER)).use { it.readExactly(LOCAL_HEADER) }
+        val dataStart = dataStart(entry)
+        return unpack(entry, bytes.open(dataStart, dataStart + entry.compressedSize))
+    }
+
+    /**
+     * Saves [entry]'s stored (compressed) bytes into [to], carrying on from what [to] already holds, so an entry cut off
+     * by a dropped connection or a stopped job is finished where it stopped rather than fetched again. Returns true once
+     * [to] holds the whole entry, false if [shouldStop] stopped it first; a dropped connection is thrown as an
+     * [IOException] (with [HttpRanges], after its own retries). Read it with [openSaved].
+     */
+    fun save(entry: ZipEntryInfo, to: File, shouldStop: () -> Boolean = { false }): Boolean {
+        val have = if (to.isFile) to.length() else 0L
+        if (have > entry.compressedSize) to.delete()
+        val from = if (have > entry.compressedSize) 0L else have
+        if (from == entry.compressedSize) return true
+        val dataStart = dataStart(entry)
+        bytes.open(dataStart + from, dataStart + entry.compressedSize).use { input ->
+            FileOutputStream(to, from > 0).use { output ->
+                val buf = ByteArray(BUFFER)
+                while (true) {
+                    if (shouldStop()) return false
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    output.write(buf, 0, n)
+                }
+            }
+        }
+        if (to.length() != entry.compressedSize) throw IOException("${entry.name} ended early at ${to.length()} of ${entry.compressedSize} bytes")
+        return true
+    }
+
+    /** [entry]'s contents from a file [save] finished. */
+    fun openSaved(entry: ZipEntryInfo, file: File): InputStream = unpack(entry, file.inputStream().buffered(BUFFER))
+
+    /** Where [entry]'s stored bytes start: after its local header, whose name and extra field may differ from the central directory's. */
+    private fun dataStart(entry: ZipEntryInfo): Long {
+        val header = bytes.open(entry.localHeaderOffset, entry.localHeaderOffset + LOCAL_HEADER).use { it.readExactly(LOCAL_HEADER) }
         require(u32(header, 0) == LOCAL_SIG) { "Not a zip entry: ${entry.name}" }
-        val dataStart = entry.localHeaderOffset + LOCAL_HEADER + u16(header, 26) + u16(header, 28)
-        val raw = bytes.open(dataStart, dataStart + entry.compressedSize)
-        return when (entry.method) {
-            0 -> raw
-            8 -> InflaterInputStream(raw, Inflater(true), BUFFER)
-            else -> throw IOException("Unsupported zip method ${entry.method} for ${entry.name}")
+        return entry.localHeaderOffset + LOCAL_HEADER + u16(header, 26) + u16(header, 28)
+    }
+
+    private fun unpack(entry: ZipEntryInfo, raw: InputStream): InputStream = when (entry.method) {
+        0 -> raw
+        8 -> InflaterInputStream(raw, Inflater(true), BUFFER)
+        else -> {
+            raw.close()
+            throw IOException("Unsupported zip method ${entry.method} for ${entry.name}")
         }
     }
 
@@ -223,6 +261,28 @@ object ZipWalk {
     fun ranged(zip: RangedZip, wanted: (String) -> Boolean, use: (name: String, size: Long, stream: InputStream) -> Unit) {
         for (e in zip.entries.filter { !it.name.endsWith("/") && wanted(it.name) }) {
             zip.open(e).use { use(e.name, e.size, it) }
+        }
+    }
+
+    /**
+     * Like [ranged], but each entry is first saved into [dir] ([RangedZip.save], resuming what an earlier run left
+     * there) and read from disk, then deleted. A stop or a dropped connection costs only the bytes since the last
+     * one written, and an entry cut off while it was being used is used again without fetching it. [checkStopped] is
+     * called as bytes arrive and stops the walk by throwing.
+     */
+    fun rangedViaDisk(
+        zip: RangedZip,
+        dir: File,
+        wanted: (String) -> Boolean,
+        checkStopped: () -> Unit,
+        use: (name: String, size: Long, stream: InputStream) -> Unit,
+    ) {
+        dir.mkdirs()
+        for (e in zip.entries.filter { !it.name.endsWith("/") && wanted(it.name) }) {
+            val saved = File(dir, e.name.substringAfterLast('/') + ".z")
+            zip.save(e, saved) { checkStopped(); false }
+            zip.openSaved(e, saved).use { use(e.name, e.size, it) }
+            saved.delete()
         }
     }
 

@@ -5,7 +5,9 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.await
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.calm.maps.core.offline.Bbox
@@ -13,6 +15,7 @@ import app.calm.maps.data.index.osm.OsmSearchBuilder
 import app.calm.maps.data.offline.CityBuildJob
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityPartBuilder
+import app.calm.maps.data.offline.DownloadPlans
 import app.calm.maps.data.offline.PartDeferred
 import app.calm.maps.data.offline.PartResult
 import app.calm.maps.data.routing.OfflineRouters
@@ -32,35 +35,51 @@ class RouteFiles private constructor(context: Context) {
     val routers = OfflineRouters(app)
 
     /**
-     * Queues the route build for a city: on Wi-Fi and while charging (ADR 0005 decision 2), in the background, with
-     * the download notification. A build already queued or running for it is kept. [anyConditions] (debug trigger
-     * only) needs just a connection.
+     * Queues the route build for a city: on Wi-Fi and while charging ([DownloadPlans.routes], ADR 0005 decision 2), in
+     * the background, with the download notification when Android allows it. A build already queued or running for it
+     * is kept. [anyConditions] (debug trigger only) needs just a connection.
      */
     fun enqueue(
         cityId: String, name: String, area: Bbox, osmUrl: String = OsmSearchBuilder.bbbikeUrl(name), anyConditions: Boolean = false,
     ) {
+        val policy = if (anyConditions) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        WorkManager.getInstance(app).enqueueUniqueWork(workName(cityId), policy, request(cityId, name, area, osmUrl, anyConditions))
+    }
+
+    /**
+     * Queues the next run of a build that stopped itself to stay under Android's 10-minute job limit
+     * ([RouteBuildPlan.RUN_BUDGET_MS]): appended to the running one, so it starts once this run ends, under the same
+     * conditions, and carries on at the first unfinished step.
+     */
+    suspend fun continueBuild(cityId: String, name: String, area: Bbox, osmUrl: String, anyConditions: Boolean) {
+        WorkManager.getInstance(app)
+            .enqueueUniqueWork(workName(cityId), ExistingWorkPolicy.APPEND_OR_REPLACE, request(cityId, name, area, osmUrl, anyConditions))
+            .await()
+    }
+
+    private fun request(cityId: String, name: String, area: Bbox, osmUrl: String, anyConditions: Boolean): OneTimeWorkRequest {
+        val plan = DownloadPlans.routes()
         val constraints = if (anyConditions) {
             Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         } else {
             Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.UNMETERED)
-                .setRequiresCharging(true)
-                .setRequiresStorageNotLow(true)
+                .setRequiredNetworkType(if (plan.network == DownloadPlans.Network.UNMETERED) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .setRequiresCharging(plan.charging)
+                .setRequiresStorageNotLow(plan.storageNotLow)
                 .build()
         }
-        val request = OneTimeWorkRequestBuilder<RouteFilesWorker>()
+        return OneTimeWorkRequestBuilder<RouteFilesWorker>()
             .setConstraints(constraints)
             .setInputData(
                 workDataOf(
                     RouteFilesWorker.KEY_CITY to cityId, RouteFilesWorker.KEY_NAME to name, RouteFilesWorker.KEY_URL to osmUrl,
                     RouteFilesWorker.KEY_BBOX to doubleArrayOf(area.west, area.south, area.east, area.north),
+                    RouteFilesWorker.KEY_ANY_CONDITIONS to anyConditions,
                 ),
             )
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .addTag(TAG)
             .build()
-        val policy = if (anyConditions) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-        WorkManager.getInstance(app).enqueueUniqueWork(workName(cityId), policy, request)
     }
 
     /** A city download was deleted: stop its route build and remove its route files. */

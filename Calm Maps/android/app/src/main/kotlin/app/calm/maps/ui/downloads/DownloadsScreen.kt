@@ -197,7 +197,15 @@ fun DownloadsScreen(navigator: Navigator) {
 
     // A file built by the debug trigger, or one that went missing; then whether a newer G-NAF release is out.
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { homeAddresses.refreshFromDisk() }
+        withContext(Dispatchers.IO) {
+            homeAddresses.refreshFromDisk()
+            // On screen, so a download whose job was lost is scheduled again, and a plain job is made user-initiated
+            // (no 10-minute limit), which Android only allows while the app is visible.
+            runCatching {
+                downloads.reconcileJobs(onScreen = true)
+                homeAddresses.reconcileJob(downloads.mobileDataAllowed.value, onScreen = true)
+            }
+        }
         homeAddresses.checkForUpdate()
     }
 

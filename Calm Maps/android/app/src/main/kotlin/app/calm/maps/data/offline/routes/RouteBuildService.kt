@@ -82,7 +82,8 @@ class RouteBuildService : Service() {
     private fun run(spec: RouteBuildSpec, reply: Messenger) {
         check(ValhallaNative.isAvailable) { "Offline routing isn't available on this phone" }
         val work = File(spec.workDir)
-        val steps = RouteBuildPlan.TILE_STEPS + RouteBuildPlan.SPEEDS
+        // The steps this run was given (RouteFilesWorker fits them in its time), else all that are left.
+        val steps = (RouteBuildPlan.TILE_STEPS + RouteBuildPlan.SPEEDS).filter { spec.steps.isEmpty() || it.key in spec.steps }
         for (step in steps) {
             val marker = File(work, "${step.key}.done")
             if (marker.isFile) continue
@@ -130,9 +131,18 @@ class RouteBuildService : Service() {
     }
 }
 
-/** What the build process is asked to do: Valhalla's config, the extracts, the speed profiles and its folder. */
+/**
+ * What the build process is asked to do: Valhalla's config, the extracts, the speed profiles and its folder, and which
+ * native steps to run this time ([steps], by key; empty runs every unfinished one). Finished steps are always skipped.
+ */
 @kotlinx.serialization.Serializable
-data class RouteBuildSpec(val config: String, val inputs: List<String>, val profiles: String, val workDir: String) {
+data class RouteBuildSpec(
+    val config: String,
+    val inputs: List<String>,
+    val profiles: String,
+    val workDir: String,
+    val steps: List<String> = emptyList(),
+) {
     fun encode(): String = Json.encodeToString(serializer(), this)
 
     companion object {

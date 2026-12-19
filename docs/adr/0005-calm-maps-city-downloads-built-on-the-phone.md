@@ -152,3 +152,46 @@ See `Calm Maps/spikes/melbourne-routing.md`.
 - The map file name is versioned (`map.v<N>.pmtiles`), because MapLibre caches PMTiles directories by URL.
 - The builder and the router must come from one pinned Valhalla version.
 - The route build runs in a separate process, and needs charging and Wi-Fi.
+
+## Amendment 2026-12-19 (2): Android's 10-minute job limit
+
+**What went wrong.** On the Pixel 9a (GrapheneOS, Android 16), long downloads never finished. A city download (Adelaide: map, search index, then South Australia's G-NAF addresses) and the home state's addresses (Victoria's G-NAF, about 475 MB built) ran as WorkManager workers that called `setForeground`. The foreground service started, but after 10 minutes JobScheduler stopped both jobs (`Client timed out while executing`). A job that started in the background (its Wi-Fi constraint met later) couldn't start a foreground service at all (`Background started FGS: Disallowed`). And a stopped G-NAF build started again from nothing: its staging file was deleted at the start of each run.
+
+**Why.** Android 16 holds every JobScheduler job to its runtime quota, including jobs running alongside a foreground service, and that includes WorkManager's. Android's own guidance is that a foreground-service worker longer than 10 minutes "will be rescheduled by the system", and that a long transfer the user starts should be a user-initiated data transfer job instead.
+
+**Decision.**
+
+1. **What the user starts with a tap is a user-initiated data transfer (UIDT) job.** That covers a city download, Get addresses, Update and Try again. `DownloadJobService` is our own `JobService`, because WorkManager has no support for UIDT jobs. `DownloadJobs` schedules it with `setUserInitiated(true)`, and `DownloadPlans` holds the rules (tested):
+   - **Network:** Wi-Fi, or any network if the user allows mobile data. A network constraint is required.
+   - **Other constraints:** storage not low; charging not needed. Both are allowed on UIDT jobs.
+   - **Persisted:** yes.
+   - **Estimated bytes:** 250 MB for G-NAF at scheduling. For the map, the job reports its size once it's planned (`updateEstimatedNetworkBytes`).
+   - **Notification:** posted with `setNotification` as the job starts, and updated as it goes.
+   - **Limits:** no 10-minute limit and no standby quota. AOSP guarantees 6 hours and allows up to 12. A UIDT job must be scheduled while the app is visible, but it can start later in the background once its constraints are met.
+   - **Permissions:** `RUN_USER_INITIATED_JOBS`, plus `RECEIVE_BOOT_COMPLETED` for persisted jobs.
+   - **Namespace:** the jobs live in their own JobScheduler namespace, apart from WorkManager's ids.
+
+   If Android refuses a UIDT job because the app isn't on screen, the same job is scheduled as a plain job. Android stops that after about 10 minutes, and it then carries on from its checkpoints.
+
+2. **Reconcile on start and on the downloads screen** (`JobReconcile`, tested).
+   - A download that says it's waiting or running but has no job is scheduled again. This covers updates from the WorkManager version, whose old work is cancelled.
+   - If the app's last exit was the user's doing (Task Manager's Stop or Force stop), the download shows "Stopped before it finished" with Try again instead. Both of those drop the app's jobs without telling it.
+   - A plain job becomes a UIDT job once the downloads screen is open.
+
+3. **Automatic work stays with WorkManager and fits each run under the limit.** Route files wait for Wi-Fi and charging, so they can't be user-initiated: Android says UIDT is "NOT" for automatic features. Each run plans its steps from the Melbourne timings, scaled by extract size and doubled for a phone that's warm and in the background:
+   - parse 26 s, graph 15 s, enhance 26 s, hierarchy 7 s, shortcuts to validate 22 s, cleanup and speeds 1 s each, pack about 5 s;
+   - the run takes only the steps that fit in 9 minutes (`RouteBuildPlan.nativeStepsForRun`, tested), then queues the next run with `APPEND_OR_REPLACE`;
+   - a run that has done nothing yet always takes one step;
+   - Melbourne's whole native build (about 3.3 min with the margin) fits in one run after its download;
+   - an area 12 times Melbourne's takes six runs after its download.
+
+   The build process runs only the steps it's given (`RouteBuildSpec.steps`). The monthly updates (decision 3) aren't built yet; they'll use the same pattern.
+
+4. **Every stage resumes.**
+   - **Map:** from its last saved request (unchanged).
+   - **Raw OSM extract:** resumes with `Range`. It now also sends `If-Range` with the first response's ETag, so a new weekly extract is fetched again rather than glued onto the old one.
+   - **G-NAF entries:** each zip entry is saved to disk byte by byte (`RangedZip.save`, resuming with `Range`), then staged from disk.
+   - **G-NAF staging:** the staging file and a checkpoint stay between runs. It is keyed by release, state and box, and records which files are staged and the id prefixes seen. A stopped build skips the files already staged and stages a file cut off mid-way again from its start. The staging file now uses a rollback journal (`TRUNCATE`, not `OFF`), so a killed process leaves it as it was at the last commit. Only the joins start over.
+   - **Search index build** (OSM to `search.sqlite`, about a minute for a city): restarts, from the extract already on disk.
+
+**Sources** (checked 2026-12-19): [User-initiated data transfer](https://developer.android.com/develop/background-work/background-tasks/uidt), [Data transfer options](https://developer.android.com/develop/background-work/background-tasks/data-transfer-options), [Android 16 behaviour changes: JobScheduler quota](https://developer.android.com/about/versions/16/behavior-changes-all), [`JobInfo.Builder.setUserInitiated`](https://developer.android.com/reference/android/app/job/JobInfo.Builder#setUserInitiated(boolean)), [WorkManager release notes](https://developer.android.com/jetpack/androidx/releases/work) (no UIDT support up to 2.12). AOSP `JobSchedulerService` (main) sets the UIDT runtime guarantee to 6 hours and the cap to 12 hours, with 30 minutes for an app whose UIDT jobs keep timing out. AOSP `JobInfo` checks that a UIDT job has a network constraint, no delay or deadline, no device-idle constraint and isn't periodic.

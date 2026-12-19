@@ -11,7 +11,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- City downloads (data/offline): WorkManager runs the download as a dataSync foreground job with progress. -->
+    <!-- Downloads the user starts (a city, Get addresses, Update, Try again) run as user-initiated data transfer jobs
+         (data/offline/DownloadJobService): no 10-minute limit, their own notification, no foreground service. Android
+         grants this permission at install. Their jobs are persisted, which needs RECEIVE_BOOT_COMPLETED. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Route files build in WorkManager runs (data/offline/routes), shown as a dataSync foreground worker when Android
+         allows it (the app on screen). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Whether the phone is online: the map uses a downloaded city's file when there's no signal. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -142,7 +148,12 @@
             android:name=".data.offline.routes.RouteBuildService"
             android:exported="false"
             android:process=":routebuild" />
-        <!-- WorkManager's foreground service, typed for city downloads (Android 14+ needs the type declared). -->
+        <!-- Runs city downloads and the home state's addresses as user-initiated data transfer jobs (DownloadJobs). -->
+        <service
+            android:name=".data.offline.DownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- WorkManager's foreground service, typed for the route files runs (Android 14+ needs the type declared). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

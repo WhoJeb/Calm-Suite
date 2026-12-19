@@ -6,7 +6,7 @@ import java.io.File
 /**
  * Builds one part of a city download after its map (ADR 0005 decision 2, steps 2–5): the search index
  * ([CityPart.SEARCH]), the addresses of a state that isn't the home state ([CityPart.ADDRESSES]) or the route files
- * ([CityPart.ROUTES]). The download job ([CityDownloadWorker]) calls every registered builder, in the order of
+ * ([CityPart.ROUTES]). The download job ([CityDownloadRun]) calls every registered builder, in the order of
  * [CityPart], once the map part is in place.
  *
  * **How to plug a builder in** (the search index work, ADR 0006):
@@ -30,8 +30,9 @@ import java.io.File
  * A builder throws [PartDeferred] when the part runs as a job of its own with other conditions (route files need
  * charging, ADR 0005 decision 2): the part shows as QUEUED with the exception's message, and that job updates it.
  *
- * The job runs on Wi-Fi by default (or any network if the user allows mobile data) as a foreground `dataSync`
- * worker, so a builder may download and work for a long time, but Android caps `dataSync` at 6 hours a day.
+ * The job runs on Wi-Fi by default (or any network if the user allows mobile data), usually as a user-initiated data
+ * transfer job (about 6 hours guaranteed), but as a plain job it is stopped after about 10 minutes and run again, so a
+ * builder must keep its progress in [CityBuildJob.folder] and carry on from it.
  */
 interface CityPartBuilder {
     /** The part this builds: SEARCH, ADDRESSES or ROUTES. */

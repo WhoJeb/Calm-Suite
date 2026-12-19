@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.SystemClock
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
@@ -14,7 +15,7 @@ import androidx.work.WorkerParameters
 import app.calm.maps.MainActivity
 import app.calm.maps.core.offline.Bbox
 import app.calm.maps.data.index.osm.OsmSearchBuilder
-import app.calm.maps.data.offline.CityDownloadWorker
+import app.calm.maps.data.offline.CityDownloadRun
 import app.calm.maps.data.offline.CityDownloads
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityPartEntity
@@ -34,14 +35,22 @@ import java.time.ZoneOffset
 /**
  * Builds one city's route files on the phone (ADR 0005 decisions 2.5 and 6), on Wi-Fi and while charging:
  * 1. checks there's room (the extract's size on the server, then the extract itself; [RouteSpace]);
- * 2. downloads the city's OpenStreetMap extract (resuming);
+ * 2. downloads the city's OpenStreetMap extract (resuming with `Range` from the bytes on disk);
  * 3. runs Valhalla's tile build and the time-of-week speeds in the `:routebuild` process ([RouteBuildClient]), with
  *    a 256 MB tile cache and 4 threads ([ValhallaConfig.forBuild]) and the bundled admin and time-zone tables;
  * 4. packs the tiles into `routes.tar` ([RouteTar]), writes `area.json` and swaps the route area in.
  *
- * Progress shows in the download notification ("Melbourne: building routes, 3 of 9") and on the downloads screen
- * (the city's ROUTES part). Stopped part-way (unplugged, off Wi-Fi, Android ending the build for memory), it starts
- * again at the first unfinished step. If the build process dies three times running, the part is marked failed.
+ * **Runs, not one job.** The build is automatic (it waits for Wi-Fi and charging), so it can't be a user-initiated
+ * job; it's a plain WorkManager job, which Android stops after about 10 minutes (on Android 16 even with a foreground
+ * service, and a job started in the background can't start one at all). So each run does what fits in
+ * [RouteBuildPlan.RUN_BUDGET_MS] by the steps' estimates ([RouteBuildPlan.nativeStepsForRun]), then queues the next
+ * run ([RouteFiles.continueBuild]) and ends. Every step leaves a done marker in the building folder, Valhalla keeps its
+ * working files between its stages, and the download resumes byte by byte, so a run starts at the first unfinished
+ * step. If Android stops a run anyway, the step it was in starts over in the next.
+ *
+ * Progress shows in the download notification when Android lets the run be a foreground worker ("Melbourne: building
+ * routes, 3 of 9") and on the downloads screen (the city's ROUTES part). If the build process dies three times
+ * running, the part is marked failed.
  */
 class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     private val routeFiles = RouteFiles.get(context)
@@ -59,10 +68,17 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
             return Result.failure()
         }
         val building = files.buildingDir(cityId).apply { mkdirs() }
-        val started = System.currentTimeMillis()
+        val anyConditions = inputData.getBoolean(KEY_ANY_CONDITIONS, false)
         return try {
-            build(cityId, name, url, area, building, registry, started)
-            Result.success()
+            when (build(cityId, name, url, area, building, registry)) {
+                Run.FINISHED -> Result.success()
+                Run.CONTINUES -> {
+                    registry?.waiting(RouteFilesPart.WAITING)
+                    routeFiles.continueBuild(cityId, name, area, url, anyConditions)
+                    Result.success()
+                }
+                Run.STOPPED -> Result.retry()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: NotEnoughSpace) {
@@ -88,9 +104,13 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
     }
 
-    private suspend fun build(
-        cityId: String, name: String, url: String, area: Bbox, building: File, registry: Registry?, started: Long,
-    ) {
+    /** How a run ended: the route files are in, the next run carries on, or Android stopped this one. */
+    private enum class Run { FINISHED, CONTINUES, STOPPED }
+
+    private suspend fun build(cityId: String, name: String, url: String, area: Bbox, building: File, registry: Registry?): Run {
+        val runStarted = SystemClock.elapsedRealtime()
+        val elapsed = { SystemClock.elapsedRealtime() - runStarted }
+        var ranThisRun = false
         val steps = RouteBuildPlan.ALL.size
         suspend fun step(s: RouteBuildPlan.Step) {
             val n = RouteBuildPlan.number(s)
@@ -98,52 +118,68 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
             registry?.progress(n - 1L, steps.toLong())
         }
 
-        // 1–2. Room for it, then the extract.
+        // 1–2. Room for it, then the extract, until this run's time is up.
         val osm = File(building, OSM_FILE)
         val downloaded = File(building, "${RouteBuildPlan.DOWNLOAD.key}.done")
-        var lastModified: Long? = null
+        val lastModified: Long?
         if (!downloaded.isFile) {
             step(RouteBuildPlan.DOWNLOAD)
             val head = withContext(Dispatchers.IO) { head(url) }
             lastModified = head.lastModified
             checkSpace(name, head.bytes ?: 0, building)
-            withContext(Dispatchers.IO) {
+            val complete = withContext(Dispatchers.IO) {
                 var shown = -1
-                OsmSearchBuilder.downloadResuming(url, osm) { f ->
-                    // The screen follows the download by the percent (it calls back every 64 kB).
-                    val percent = (f * 100).toInt()
-                    if (percent != shown) {
-                        shown = percent
-                        registry?.progressBlocking(percent.toLong(), steps * 100L)
-                    }
-                }
+                OsmSearchBuilder.downloadResuming(
+                    url, osm,
+                    progress = { f ->
+                        // The screen follows the download by the percent (it calls back every 64 kB).
+                        val percent = (f * 100).toInt()
+                        if (percent != shown) {
+                            shown = percent
+                            registry?.progressBlocking(percent.toLong(), steps * 100L)
+                        }
+                    },
+                    shouldStop = { isStopped || elapsed() > RouteBuildPlan.RUN_BUDGET_MS },
+                )
             }
+            if (!complete) return if (isStopped) Run.STOPPED else Run.CONTINUES
             downloaded.writeText(lastModified?.toString() ?: "")
+            ranThisRun = true
         } else {
             lastModified = downloaded.readText().toLongOrNull()
         }
         checkSpace(name, osm.length(), building)
-        if (isStopped) return
+        if (isStopped) return Run.STOPPED
 
-        // 3. Valhalla's stages and the speeds, in the build process.
-        val (admins, zones) = withContext(Dispatchers.IO) { files.bundledTables(applicationContext, appVersion()) }
-        val template = applicationContext.assets.open(ValhallaConfig.TEMPLATE_ASSET).bufferedReader().use { it.readText() }
-        val tiles = File(building, TILES_DIR).apply { mkdirs() }
-        val spec = RouteBuildSpec(
-            config = ValhallaConfig.forBuild(template, tiles.absolutePath, admins.absolutePath, zones.absolutePath),
-            inputs = listOf(osm.absolutePath),
-            profiles = RouteBuildPlan.speedProfiles(),
-            workDir = building.absolutePath,
-        )
-        val byKey = (RouteBuildPlan.TILE_STEPS + RouteBuildPlan.SPEEDS).associateBy { it.key }
-        RouteBuildClient(applicationContext).build(spec) { key -> byKey[key]?.let { step(it) } }
-        if (isStopped) return
+        // 3. Valhalla's stages and the speeds, in the build process: the ones that fit in this run.
+        val native = RouteBuildPlan.TILE_STEPS + RouteBuildPlan.SPEEDS
+        fun done() = (native + RouteBuildPlan.DOWNLOAD).map { it.key }.filter { File(building, "$it.done").isFile }.toSet()
+        val thisRun = RouteBuildPlan.nativeStepsForRun(done(), osm.length(), elapsed(), ranThisRun)
+        if (thisRun.isNotEmpty()) {
+            val (admins, zones) = withContext(Dispatchers.IO) { files.bundledTables(applicationContext, appVersion()) }
+            val template = applicationContext.assets.open(ValhallaConfig.TEMPLATE_ASSET).bufferedReader().use { it.readText() }
+            val tiles = File(building, TILES_DIR).apply { mkdirs() }
+            val spec = RouteBuildSpec(
+                config = ValhallaConfig.forBuild(template, tiles.absolutePath, admins.absolutePath, zones.absolutePath),
+                inputs = listOf(osm.absolutePath),
+                profiles = RouteBuildPlan.speedProfiles(),
+                workDir = building.absolutePath,
+                steps = thisRun.map { it.key },
+            )
+            val byKey = native.associateBy { it.key }
+            RouteBuildClient(applicationContext).build(spec) { key -> byKey[key]?.let { step(it) } }
+            ranThisRun = true
+        }
+        if (isStopped) return Run.STOPPED
+        if (native.any { it.key !in done() }) return Run.CONTINUES
 
         // 4. Pack, describe, swap in.
-        step(RouteBuildPlan.PACK)
+        val tiles = File(building, TILES_DIR)
         val tar = File(building, RouteAreaFiles.ROUTES_FILE)
         val packed = File(building, "${RouteBuildPlan.PACK.key}.done")
         if (!packed.isFile) {
+            if (!RouteBuildPlan.fitsInRun(RouteBuildPlan.PACK, osm.length(), elapsed(), ranThisRun)) return Run.CONTINUES
+            step(RouteBuildPlan.PACK)
             withContext(Dispatchers.IO) { RouteTar.write(RouteTar.tilesIn(tiles), tar) }
             packed.createNewFile()
         }
@@ -151,20 +187,21 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val manifest = RouteAreaManifest(
             id = cityId, name = name, cities = listOf(cityId), bbox = listOf(area.west, area.south, area.east, area.north),
             builtAt = System.currentTimeMillis(), valhalla = ValhallaNative.VALHALLA_VERSION, osmUrl = url, osmVersion = version,
-            routesBytes = tar.length(), osmBytes = osm.length(), buildSeconds = (System.currentTimeMillis() - started) / 1000,
+            routesBytes = tar.length(), osmBytes = osm.length(), buildSeconds = elapsed() / 1000,
         )
         withContext(Dispatchers.IO) {
             // Only the archive and its manifest are kept.
             tiles.deleteRecursively()
             osm.delete()
-            building.listFiles { f -> f.name.endsWith(".done") || f.name.endsWith(".part") }?.forEach { it.delete() }
+            building.listFiles { f -> f.name.endsWith(".done") || f.name.endsWith(".part") || f.name.endsWith(".validator") }?.forEach { it.delete() }
             files.writeManifest(building, manifest)
             routeFiles.routers.forget(cityId)
             files.swapIn(cityId)
         }
         routeFiles.onAreaChanged(cityId)
         registry?.ready(manifest.routesBytes, version)
-        Log.i(TAG, "Route files for $cityId: ${manifest.routesBytes} bytes in ${manifest.buildSeconds} s")
+        Log.i(TAG, "Route files for $cityId: ${manifest.routesBytes} bytes (last run ${manifest.buildSeconds} s)")
+        return Run.FINISHED
     }
 
     private fun checkSpace(name: String, osmBytes: Long, building: File) {
@@ -240,16 +277,16 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     private fun foregroundInfo(name: String, text: String, done: Int, total: Int): ForegroundInfo {
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
-        // The same channel as the rest of the download (CityDownloadWorker).
+        // The same channel as the rest of the download (CityDownloadRun).
         manager.createNotificationChannel(
-            NotificationChannel(CityDownloadWorker.CHANNEL_ID, "City downloads", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(CityDownloadRun.CHANNEL_ID, "City downloads", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Progress while a city is downloaded for offline use"
             },
         )
         val open = PendingIntent.getActivity(
             applicationContext, 0, Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = Notification.Builder(applicationContext, CityDownloadWorker.CHANNEL_ID)
+        val notification = Notification.Builder(applicationContext, CityDownloadRun.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("$name: building routes")
             .setContentText(text)
@@ -268,6 +305,7 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
         const val KEY_NAME = "name"
         const val KEY_URL = "url"
         const val KEY_BBOX = "bbox"
+        const val KEY_ANY_CONDITIONS = "anyConditions"
         const val OSM_FILE = "osm-extract.osm.pbf"
         const val TILES_DIR = "tiles"
         private const val MAX_DEATHS = 3

@@ -1,13 +1,8 @@
 package app.calm.maps.data.offline
 
 import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
+import android.util.Log
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import app.calm.maps.CalmMapsApplication
 import app.calm.maps.core.geo.AuState
 import app.calm.maps.core.offline.Bbox
@@ -19,7 +14,10 @@ import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.data.offline.routes.RouteFiles
 import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.ui.map.MapSources
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +31,6 @@ import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 /** What a download would take, worked out from the map build's directories before anything is fetched. */
 data class DownloadEstimate(val area: Bbox, val mapBytes: Long, val tiles: Long, val freeBytes: Long) {
@@ -47,10 +44,12 @@ data class DownloadEstimate(val area: Bbox, val mapBytes: Long, val tiles: Long,
 
 /**
  * City downloads (GLOSSARY "City download", ADR 0005): the registry in Room, the files on disk ([OfflineFiles]) and
- * the background job ([CityDownloadWorker]). Screens and the map reach it through [get].
+ * the job that downloads one ([CityDownloadRun] in [DownloadJobService], a user-initiated data transfer job scheduled
+ * from the tap: [DownloadJobs], [DownloadPlans]). Screens and the map reach it through [get].
  *
  * Downloads run on Wi-Fi only unless the user allows mobile data ([setMobileDataAllowed]). ADR 0005 also asks for
- * charging; that is for the heavy build steps (search index, route files), so the map part doesn't wait for it.
+ * charging; that is for the route files, which build in a WorkManager job of their own, so the map, search and
+ * addresses don't wait for it.
  */
 class CityDownloads private constructor(context: Context) {
     private val app = context.applicationContext
@@ -72,6 +71,8 @@ class CityDownloads private constructor(context: Context) {
     }.flowOn(Dispatchers.IO) // it lists folders
 
     private val cameraLock = Mutex()
+    private val jobLock = Mutex()
+    private val jobs = DownloadJobs(app)
 
     private val mobileData = MutableStateFlow(prefs.getBoolean(KEY_MOBILE_DATA, false))
 
@@ -109,7 +110,7 @@ class CityDownloads private constructor(context: Context) {
         dao.insertCity(CityDownloadEntity(id, name, kind, area.west, area.south, area.east, area.north, maxZoom, now, 0))
         dao.upsertPart(CityPartEntity(id, CityPart.MAP, PartState.QUEUED, 0, null, 0, 0, null, now))
         for (part in CityPartBuilders.PARTS) dao.upsertPart(CityPartEntity(id, part, PartState.NOT_STARTED, 0, null, 0, 0, null, now))
-        enqueue(id, ExistingWorkPolicy.KEEP)
+        enqueue(id)
         runCatching { followCameraStates() }
         return id
     }
@@ -119,12 +120,14 @@ class CityDownloads private constructor(context: Context) {
         val city = dao.city(id) ?: return
         val map = city.part(CityPart.MAP) ?: return
         dao.upsertPart(map.copy(state = PartState.QUEUED, doneBytes = 0, totalBytes = 0, error = null, updatedAt = clock.millis()))
-        enqueue(id, ExistingWorkPolicy.KEEP)
+        // A job already waiting or running for it carries on; one that went (stopped, failed) is scheduled again, and a
+        // plain one becomes user-initiated now that the user asked.
+        if (jobs.pendingCity(id) != JobReconcile.Pending.USER_INITIATED) enqueue(id)
     }
 
     /** Stops any download in progress and removes the city's files and rows. */
     suspend fun delete(id: String) {
-        WorkManager.getInstance(app).cancelUniqueWork(workName(id))
+        jobs.cancelCity(id)
         withContext(Dispatchers.IO) { files.delete(id) }
         RouteFiles.get(app).onCityDeleted(id)
         dao.deleteCity(id)
@@ -160,24 +163,36 @@ class CityDownloads private constructor(context: Context) {
         for (c in dao.allCities()) {
             val state = c.part(CityPart.MAP)?.state
             // Replacing a running job stops it; it resumes from its saved progress under the new rule.
-            if (state == PartState.QUEUED || state == PartState.RUNNING) enqueue(c.city.id, ExistingWorkPolicy.REPLACE)
+            if (state == PartState.QUEUED || state == PartState.RUNNING) enqueue(c.city.id)
+        }
+    }
+
+    /**
+     * Matches the downloads that say they're waiting or running against JobScheduler's jobs ([JobReconcile]): a lost
+     * job is scheduled again, one the user stopped (Task Manager, Force stop) shows as stopped with Try again, and a
+     * plain job becomes user-initiated when [onScreen]. Runs when the app starts and when the downloads screen opens.
+     */
+    suspend fun reconcileJobs(onScreen: Boolean) {
+        val userStopped = jobs.lastExitUserStopped()
+        for (c in dao.allCities()) {
+            val map = c.part(CityPart.MAP)
+            val action = JobReconcile.decide(JobReconcile.cityWantsJob(map?.state), jobs.pendingCity(c.city.id), userStopped, onScreen)
+            when (action) {
+                JobReconcile.Action.NOTHING -> Unit
+                JobReconcile.Action.SCHEDULE -> enqueue(c.city.id)
+                JobReconcile.Action.MARK_STOPPED -> map?.let {
+                    dao.upsertPart(it.copy(state = PartState.FAILED, error = JobReconcile.STOPPED, updatedAt = clock.millis()))
+                }
+            }
+            if (action != JobReconcile.Action.NOTHING) Log.i(TAG, "${c.city.id}: $action")
         }
     }
 
     fun freeBytes(): Long = files.freeBytes()
 
-    private fun enqueue(id: String, policy: ExistingWorkPolicy) {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (mobileData.value) NetworkType.CONNECTED else NetworkType.UNMETERED)
-            .setRequiresStorageNotLow(true)
-            .build()
-        val request = OneTimeWorkRequestBuilder<CityDownloadWorker>()
-            .setConstraints(constraints)
-            .setInputData(workDataOf(CityDownloadWorker.KEY_CITY to id, CityDownloadWorker.KEY_REQUESTED_AT to clock.millis()))
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            .addTag(TAG)
-            .build()
-        WorkManager.getInstance(app).enqueueUniqueWork(workName(id), policy, request)
+    /** Schedules the download's job (replacing any), user-initiated if Android takes it now ([DownloadJobs]). */
+    private suspend fun enqueue(id: String) = jobLock.withLock {
+        jobs.scheduleCity(id, mobileData.value, clock.millis())
     }
 
     private fun newId(name: String): String {
@@ -185,7 +200,21 @@ class CityDownloads private constructor(context: Context) {
         return "$slug-${UUID.randomUUID().toString().take(6)}"
     }
 
-    // The registry, for the worker.
+    /**
+     * Once per process: drops the WorkManager download jobs of earlier versions (their workers are gone; the downloads
+     * carry on as [DownloadJobService] jobs from their folders) and reconciles ([reconcileJobs]).
+     */
+    private fun onProcessStart() {
+        processScope.launch {
+            runCatching {
+                WorkManager.getInstance(app).cancelAllWorkByTag(TAG)
+                WorkManager.getInstance(app).cancelUniqueWork(OLD_HOME_ADDRESSES_WORK)
+                reconcileJobs(onScreen = false)
+            }.onFailure { Log.w(TAG, "Couldn't check the download jobs", it) }
+        }
+    }
+
+    // The registry, for the download run.
     internal val registry: CityDownloadsDao get() = dao
     internal fun now(): Long = clock.millis()
 
@@ -198,14 +227,20 @@ class CityDownloads private constructor(context: Context) {
         private const val KEY_MOBILE_DATA = "mobile_data"
         private const val KEY_CAMERA_STATES = "camera_states"
 
-        fun workName(id: String) = "city-download-$id"
+        /** The home state's addresses' WorkManager job before [DownloadJobService]. */
+        private const val OLD_HOME_ADDRESSES_WORK = "home-addresses"
+
+        private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         private fun planKey(area: Bbox, maxZoom: Int) = "${area.west},${area.south},${area.east},${area.north},$maxZoom"
 
         @Volatile private var shared: CityDownloads? = null
 
         fun get(context: Context): CityDownloads = shared ?: synchronized(this) {
-            shared ?: CityDownloads(context.applicationContext).also { shared = it }
+            shared ?: CityDownloads(context.applicationContext).also {
+                shared = it
+                it.onProcessStart()
+            }
         }
     }
 }
