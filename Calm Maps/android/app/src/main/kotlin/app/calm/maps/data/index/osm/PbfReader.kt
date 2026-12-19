@@ -12,13 +12,16 @@ class OsmNode(val id: Long, val lat: Double, val lon: Double, val tags: Map<Stri
 /** One way: its tags and node ids (refs), in order. */
 class OsmWay(val id: Long, val tags: Map<String, String>, val refs: LongArray)
 
+/** One relation: its tags and members (way members' ids and roles; node and relation members are left out). */
+class OsmRelation(val id: Long, val tags: Map<String, String>, val wayIds: LongArray, val wayRoles: Array<String>)
+
 /** What the file's header says: its replication timestamp (seconds) when it has one. */
 class OsmHeader(val replicationTimestamp: Long?, val source: String?)
 
 /**
  * A small reader for OpenStreetMap's `.osm.pbf` format (the files BBBike and Geofabrik publish), written here instead
- * of pulling in protobuf-java: blobs are zlib or raw, blocks hold plain nodes, dense nodes and ways. Relations are
- * skipped (multipolygon places like big shopping centres are left out for now).
+ * of pulling in protobuf-java: blobs are zlib or raw, blocks hold plain nodes, dense nodes, ways and relations.
+ * Relations are read only when asked for ([wantRelations]): suburb boundaries for the street lines.
  *
  * Memory stays small: one block (at most 32 MB uncompressed by the format's rules, usually about 1 MB) at a time.
  * [read] calls back for each node and way; set [wantNodes] / [wantWays] false to skip decoding the other kind.
@@ -26,7 +29,10 @@ class OsmHeader(val replicationTimestamp: Long?, val source: String?)
 class PbfReader(
     private val wantNodes: Boolean = true,
     private val wantWays: Boolean = true,
+    private val wantRelations: Boolean = false,
 ) {
+    private var onRelation: (OsmRelation) -> Unit = {}
+
     /** Called for every node, tagged or not, without building an [OsmNode]: for looking up way coordinates. */
     private var onCoord: ((id: Long, lat: Double, lon: Double) -> Unit)? = null
 
@@ -41,8 +47,10 @@ class PbfReader(
         onWay: (OsmWay) -> Unit = {},
         onCoord: ((id: Long, lat: Double, lon: Double) -> Unit)? = null,
         onBlock: (bytesRead: Long) -> Unit = {},
+        onRelation: (OsmRelation) -> Unit = {},
     ) {
         this.onCoord = onCoord
+        this.onRelation = onRelation
         val data = DataInputStream(input.buffered(1 shl 16))
         var bytesRead = 0L
         val inflater = Inflater()
@@ -144,6 +152,7 @@ class PbfReader(
                     1 -> if (wantNodes) node(p.subProto(), strings, geo, onNode) else p.skip()
                     2 -> if (wantNodes) dense(p.subProto(), strings, geo, onNode) else p.skip()
                     3 -> if (wantWays) way(p.subProto(), strings, onWay) else p.skip()
+                    4 -> if (wantRelations) relation(p.subProto(), strings) else p.skip()
                     else -> p.skip()
                 }
             }
@@ -244,6 +253,39 @@ class PbfReader(
         val tags = HashMap<String, String>(keys.size * 2)
         for (i in keys.indices) tags[strings[keys[i].toInt()]] = strings[vals[i].toInt()]
         onWay(OsmWay(id, tags, refs))
+    }
+
+    private fun relation(p: Proto, strings: Array<String>) {
+        var id = 0L
+        var keys = LongArray(0)
+        var vals = LongArray(0)
+        var roles = LongArray(0)
+        var memids = LongArray(0)
+        var types = LongArray(0)
+        p.forEach { field, q ->
+            when (field) {
+                1 -> id = q.varint()
+                2 -> keys = q.packed()
+                3 -> vals = q.packed()
+                8 -> roles = q.packed()
+                9 -> memids = q.packed()
+                10 -> types = q.packed()
+                else -> q.skip()
+            }
+        }
+        val tags = HashMap<String, String>(keys.size * 2)
+        for (i in keys.indices) tags[strings[keys[i].toInt()]] = strings[vals[i].toInt()]
+        val wayIds = ArrayList<Long>()
+        val wayRoles = ArrayList<String>()
+        var m = 0L
+        for (i in memids.indices) {
+            m += zigzag(memids[i])
+            if (types.getOrNull(i) == 1L) {
+                wayIds += m
+                wayRoles += roles.getOrNull(i)?.let { strings[it.toInt()] }.orEmpty()
+            }
+        }
+        onRelation(OsmRelation(id, tags, wayIds.toLongArray(), wayRoles.toTypedArray()))
     }
 
     private fun zigzag(v: Long): Long = (v ushr 1) xor -(v and 1)

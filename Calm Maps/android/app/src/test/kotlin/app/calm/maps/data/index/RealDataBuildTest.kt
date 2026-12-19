@@ -1,6 +1,10 @@
 package app.calm.maps.data.index
 
+import app.calm.maps.core.driving.UnmatchedReason
+import app.calm.maps.core.driving.VicCameraReader
+import app.calm.maps.core.driving.matchStreetSites
 import app.calm.maps.core.geo.LatLng
+import app.calm.maps.data.driving.StreetLineFiles
 import app.calm.maps.core.search.Search
 import app.calm.maps.data.index.gnaf.FileRanges
 import app.calm.maps.data.index.gnaf.GnafIndexBuilder
@@ -67,7 +71,44 @@ class RealDataBuildTest {
             OsmIndexBuilder(JdbcSql, Bbox(-38.6, 144.3, -37.4, 145.6)).build(out, file.length(), mapOf("name" to "Melbourne"), {}) { file.inputStream() }
         }
         println("OSM Melbourne: $stats, ${out.length() / 1_000_000} MB")
+        streetLineReport(out)
         timeSearches(out, listOf("servo", "bottle-o", "chemist", "maccas", "bunnings", "cafe", "servo fitzroy", "woolies", "pharmacy"))
+    }
+
+    /**
+     * What the street lines add to a city file (its size with the table emptied and vacuumed, against as built), and
+     * how many of Victoria's real mobile camera sites (the December 2026 list in test resources) they place.
+     */
+    private fun streetLineReport(file: File) {
+        // Both copies vacuumed, so only the table's own pages differ.
+        val with = File(file.path + ".lines")
+        val without = File(file.path + ".no-lines")
+        file.copyTo(with, overwrite = true)
+        file.copyTo(without, overwrite = true)
+        JdbcSql.write(with).use { db -> db.exec("VACUUM") }
+        JdbcSql.write(without).use { db ->
+            db.exec("DELETE FROM street_line")
+            db.exec("VACUUM")
+        }
+        val rows = JdbcSql.read(file).use { db -> db.firstLong("SELECT COUNT(*) FROM street_line") }
+        val suburbs = JdbcSql.read(file).use { db -> db.firstLong("SELECT COUNT(DISTINCT suburb_norm) FROM street_line") }
+        println("Street lines: $rows rows in $suburbs suburbs, adding ${(with.length() - without.length()) / 1_000} kB (${with.length() / 1_000} kB with, ${without.length() / 1_000} kB without, both vacuumed)")
+        with.delete()
+        without.delete()
+
+        val vic = VicCameraReader.readMobileSites(
+            requireNotNull(javaClass.getResourceAsStream("/driving/vic-mobile-camera-locations-december-2026.xlsx")).readBytes(), now,
+        )
+        val t0 = System.nanoTime()
+        val m = StreetLineFiles(listOf(file), JdbcSql).use { matchStreetSites(vic, it) }
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        val inArea = m.shownCount + m.notFoundCount
+        println(
+            "VIC mobile sites: ${vic.size} in the list; ${m.shownCount} shown, ${m.notFoundCount} in a downloaded suburb but not found, " +
+                "${m.needDownloadCount} outside the download. Of the ${inArea} in downloaded suburbs, " +
+                "${"%.1f".format(100.0 * m.shownCount / inArea.coerceAtLeast(1))}% placed. Matching took $ms ms.",
+        )
+        m.unmatched.filter { it.reason == UnmatchedReason.NO_SUCH_STREET }.forEach { println("  not found: ${it.alert.label}") }
     }
 
     /** `INDEX_FILE=/path/x.sqlite INDEX_QUERIES="q1;q2"`: the index's own candidates and the ranked results, no build. */

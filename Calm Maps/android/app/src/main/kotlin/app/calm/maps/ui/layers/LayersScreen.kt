@@ -234,7 +234,7 @@ fun LayersSheetContent(
             DrivingRow(MapLayer.SPEED_CAMERAS, MoreIcons.Camera, c.accent.copy(alpha = 0.16f), c.accentIcon,
                 "Speed cameras", "Fixed and red-light cameras", choices, onLayer)
             DrivingRow(MapLayer.MOBILE_CAMERA_HOTSPOTS, MoreIcons.Hotspot, ListColours.Terracotta.copy(alpha = 0.18f), ListColours.Terracotta,
-                "Mobile camera hotspots", unmatchedLine(driving.unmatchedCount) ?: "Roads where mobile cameras often park", choices, onLayer)
+                "Mobile camera hotspots", hotspotCountLine(driving.shownSiteCount, driving.needDownloadCount) ?: "Roads where mobile cameras often park", choices, onLayer)
             DrivingRow(MapLayer.ROAD_HAZARDS, MoreIcons.Hazard, c.surface2, c.ink2,
                 "Road hazards", "Roadworks, closures, crashes", choices, onLayer)
             DrivingRow(MapLayer.RBT_MARKERS, MoreIcons.Flag, ListColours.Violet.copy(alpha = 0.18f), ListColours.Violet,

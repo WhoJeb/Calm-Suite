@@ -38,6 +38,11 @@ object IndexSchema {
         "CREATE TABLE place_cat(category TEXT NOT NULL, cell INTEGER NOT NULL, place_id INTEGER NOT NULL, PRIMARY KEY(category, cell, place_id)) WITHOUT ROWID",
         "CREATE TABLE term(word TEXT PRIMARY KEY, count INTEGER NOT NULL) WITHOUT ROWID",
         "CREATE TABLE term_del(del TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY(del, word)) WITHOUT ROWID",
+        // Named roads cut into suburbs, for placing street-and-suburb camera sites (ADR 0008 point 3). Keys are `:core`'s
+        // SiteNames; geometry is one or more polyline6 lines separated by spaces; the box is in millionths of a degree.
+        // Keyed by suburb then street without a rowid, so the lookup needs no second index. Only city files fill it.
+        "CREATE TABLE street_line(suburb_norm TEXT NOT NULL, street_norm TEXT NOT NULL, state TEXT, geometry TEXT NOT NULL, " +
+            "south INTEGER, west INTEGER, north INTEGER, east INTEGER, PRIMARY KEY(suburb_norm, street_norm)) WITHOUT ROWID",
     )
 
     /**
@@ -50,6 +55,12 @@ object IndexSchema {
         "CREATE INDEX IF NOT EXISTS address_cell ON address(cell)",
         "CREATE INDEX IF NOT EXISTS locality_name ON locality(name COLLATE NOCASE)",
     )
+
+    /**
+     * The `meta` key a file with street lines carries. `street_line` came without a [SCHEMA] bump (search doesn't read
+     * it, and a bump would hide older cities from search until rebuilt), so a file without this key predates it.
+     */
+    const val STREET_LINES_META = "street_lines"
 
     fun cellOf(lat: Double, lon: Double): Long {
         val x = floor((lon + 180.0) / 360.0 * CELL_SIDE).toLong().coerceIn(0, CELL_SIDE - 1L)

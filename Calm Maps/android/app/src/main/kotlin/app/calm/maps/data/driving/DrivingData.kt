@@ -13,7 +13,11 @@ import androidx.work.WorkerParameters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import app.calm.maps.data.index.AndroidSql
+import app.calm.maps.data.offline.CityDownloads
 import java.io.File
 import java.time.Clock
 import java.util.concurrent.TimeUnit
@@ -37,12 +41,24 @@ class DrivingData private constructor(context: Context) {
         settings = settings,
         clock = Clock.systemDefaultZone(),
         scope = scope,
+        matcher = StreetSiteMatcher(
+            cityFiles = StreetSiteMatcher.citySearchFiles(context.noBackupFilesDir),
+            opener = AndroidSql,
+            cacheDir = File(dir, "street-matches"),
+        ),
     )
 
     val rbtMarkers = RbtMarkerRepository(File(dir, "rbt-markers.json"), Clock.systemDefaultZone())
 
     init {
         scope.launch { cameras.load() }
+        // A city download finishing, updating or going away changes which streets there are: match the sites again.
+        scope.launch {
+            CityDownloads.get(context).cities
+                .map { cameras.citiesStamp() }
+                .distinctUntilChanged()
+                .collect { cameras.rematch() }
+        }
     }
 
     /** Turns a state's lists on or off; turning one on fetches it now if it's due. */

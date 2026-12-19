@@ -408,7 +408,7 @@ class MapLibreController(
         return MapEvent.PinTap(group, id)
     }
 
-    /** A Driving layer marker drawn near [point] (a finger-sized box, as the markers are small), if any. */
+    /** A Driving layer marker or shaded road drawn near [point] (a finger-sized box, as the markers are small), if any. */
     private fun alertAt(point: MlLatLng): MapEvent.AlertTap? {
         val m = map ?: return null
         if (style == null) return null
@@ -418,6 +418,8 @@ class MapLibreController(
         val layers = arrayOf(
             layerId(MapLayer.RBT_MARKERS), layerId(MapLayer.SPEED_CAMERAS), layerId(MapLayer.ROAD_HAZARDS),
             layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS) + "-sites",
+            // Mobile camera sites matched to roads are shaded stretches, not markers.
+            layerId(MapLayer.MOBILE_CAMERA_HOTSPOTS),
         )
         val feature = m.queryRenderedFeatures(box, *layers).firstOrNull() ?: return null
         val layer = feature.getStringProperty(PROP_LAYER)?.let { name -> MapLayer.entries.firstOrNull { it.name == name } } ?: return null

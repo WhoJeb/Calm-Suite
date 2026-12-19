@@ -5,6 +5,8 @@ import app.calm.maps.core.driving.CameraFeed
 import app.calm.maps.core.driving.CameraFeeds
 import app.calm.maps.core.driving.CameraListFormatException
 import app.calm.maps.core.driving.FeedRequest
+import app.calm.maps.core.driving.AlertShape
+import app.calm.maps.core.driving.SiteMatches
 import app.calm.maps.core.driving.StateCameraSource
 import app.calm.maps.core.driving.isCameraListDue
 import app.calm.maps.core.driving.unmatchedSiteCount
@@ -39,14 +41,34 @@ data class StateDrivingStatus(
     val updating: Boolean,
     val alertCount: Int,
     val unmatchedCount: Int,
+    val shownSiteCount: Int = 0,
+    val needDownloadCount: Int = unmatchedCount,
 ) {
     val state: AuState get() = source.state
+
+    /** Street-and-suburb sites that can't be placed even with their suburb downloaded. */
+    val notFoundCount: Int get() = unmatchedCount - needDownloadCount
 }
 
-/** Every enabled state's camera Alerts, and each state's status. */
+/**
+ * Every enabled state's camera Alerts, and each state's status. Street-and-suburb sites matched to a downloaded city's
+ * roads are in [alerts] as road sections (one Alert per stretch, ADR 0008 point 3); unmatched ones stay as they were
+ * published, and are never drawn.
+ */
 data class DrivingDataSnapshot(val alerts: List<Alert>, val states: List<StateDrivingStatus>) {
-    /** Mobile sites named only by street and suburb, not drawn until city downloads can place them (ADR 0008 point 3). */
-    val unmatchedCount: Int get() = states.filter { it.enabled }.sumOf { it.unmatchedCount }
+    private val enabled get() = states.filter { it.enabled }
+
+    /** Sites named only by street and suburb that aren't on the map. */
+    val unmatchedCount: Int get() = enabled.sumOf { it.unmatchedCount }
+
+    /** Street-and-suburb sites drawn on the map. */
+    val shownSiteCount: Int get() = enabled.sumOf { it.shownSiteCount }
+
+    /** Unmatched sites whose suburbs aren't in any city download yet. */
+    val needDownloadCount: Int get() = enabled.sumOf { it.needDownloadCount }
+
+    /** Unmatched sites whose suburb is downloaded but has no such street (or the list gave no suburb). */
+    val notFoundCount: Int get() = enabled.sumOf { it.notFoundCount }
 
     companion object {
         val EMPTY = DrivingDataSnapshot(emptyList(), emptyList())
@@ -67,10 +89,13 @@ class CameraListRepository(
     private val clock: Clock,
     private val scope: CoroutineScope,
     private val sources: (AuState) -> StateCameraSource = CameraFeeds::forState,
+    /** Places street-and-suburb sites on the downloaded cities' roads; null leaves them all unmatched. */
+    private val matcher: StreetSiteMatcher? = null,
 ) {
     private data class Internal(
         val records: Map<String, FeedRecord> = emptyMap(),
         val alerts: Map<String, List<Alert>> = emptyMap(),
+        val matches: Map<String, SiteMatches> = emptyMap(),
         val updating: Set<AuState> = emptySet(),
         val loaded: Boolean = false,
     )
@@ -103,8 +128,33 @@ class CameraListRepository(
                     records = records + (feed.id to stale)
                 }
             }
-            internal.update { it.copy(records = records, alerts = it.alerts + alerts, loaded = true) }
+            val matches = alerts.mapNotNull { (id, list) -> matchFeed(id, records[id], list)?.let { id to it } }.toMap()
+            internal.update { it.copy(records = records, alerts = it.alerts + alerts, matches = it.matches + matches, loaded = true) }
         }
+    }
+
+    /** Which city files the matches were made against; changes when a download finishes, updates or goes. */
+    fun citiesStamp(): String = matcher?.citiesStamp().orEmpty()
+
+    /**
+     * Matches every list's street-and-suburb sites again, for when the city downloads change (a download finishes,
+     * is updated or deleted). Lists whose cities haven't changed reuse their last result.
+     */
+    suspend fun rematch() {
+        load()
+        refreshLock.withLock {
+            withContext(Dispatchers.IO) {
+                val i = internal.value
+                val matches = i.alerts.mapNotNull { (id, list) -> matchFeed(id, i.records[id], list)?.let { id to it } }.toMap()
+                internal.update { it.copy(matches = it.matches + matches) }
+            }
+        }
+    }
+
+    private fun matchFeed(feedId: String, record: FeedRecord?, alerts: List<Alert>): SiteMatches? {
+        val m = matcher ?: return null
+        val fetchedAt = record?.fetchedAtMs?.let(Instant::ofEpochMilli) ?: return null
+        return runCatching { m.match(feedId, fetchedAt, alerts) }.getOrNull()
     }
 
     /** Fetches every enabled state whose lists are due (ADR 0008's schedule, `isCameraListDue`). */
@@ -149,10 +199,16 @@ class CameraListRepository(
 
         fun record(updated: FeedRecord, alerts: List<Alert>? = null) {
             store.saveRecord(feed.id, updated)
+            val matches = alerts?.let { matchFeed(feed.id, updated, it) }
             internal.update {
                 it.copy(
                     records = it.records + (feed.id to updated),
                     alerts = if (alerts != null) it.alerts + (feed.id to alerts) else it.alerts,
+                    matches = when {
+                        alerts == null -> it.matches
+                        matches != null -> it.matches + (feed.id to matches)
+                        else -> it.matches - feed.id
+                    },
                 )
             }
         }
@@ -201,11 +257,21 @@ class CameraListRepository(
     private fun conditional(call: FeedCall, old: FeedRecord, haveCopy: Boolean): FeedCall =
         if (haveCopy && old.url == call.url) call.copy(ifNoneMatch = old.etag, ifModifiedSince = old.lastModified) else call
 
+    /** A feed's Alerts as drawn: matched sites as their road sections in place of the published street and suburb. */
+    private fun shown(i: Internal, feedId: String): List<Alert> {
+        val published = i.alerts[feedId].orEmpty()
+        val matches = i.matches[feedId] ?: return published
+        val placed = matches.matched.mapTo(HashSet()) { SiteMatches.siteIdOf(it.id) }
+        return published.filterNot { it.shape is AlertShape.StreetInSuburb && it.id in placed } + matches.matched
+    }
+
     private fun build(i: Internal, enabled: Set<AuState>): DrivingDataSnapshot {
         val states = AuState.entries.map { state ->
             val source = sources(state)
             val records = source.feeds.mapNotNull { i.records[it.id] }
             val alerts = source.feeds.flatMap { i.alerts[it.id].orEmpty() }
+            val matches = source.feeds.mapNotNull { f -> i.matches[f.id]?.takeIf { f.id in i.alerts } }
+            val unmatched = unmatchedSiteCount(alerts) - matches.sumOf { it.shownCount }
             StateDrivingStatus(
                 source = source,
                 enabled = state in enabled,
@@ -214,10 +280,12 @@ class CameraListRepository(
                 error = records.firstNotNullOfOrNull { it.error },
                 updating = state in i.updating,
                 alertCount = alerts.size,
-                unmatchedCount = unmatchedSiteCount(alerts),
+                unmatchedCount = unmatched,
+                shownSiteCount = matches.sumOf { it.shownCount },
+                needDownloadCount = unmatched - matches.sumOf { it.notFoundCount },
             )
         }
-        val alerts = AuState.entries.filter { it in enabled }.flatMap { s -> sources(s).feeds.flatMap { i.alerts[it.id].orEmpty() } }
+        val alerts = AuState.entries.filter { it in enabled }.flatMap { s -> sources(s).feeds.flatMap { shown(i, it.id) } }
         return DrivingDataSnapshot(alerts, states)
     }
 }

@@ -90,6 +90,32 @@ class CameraListRepositoryTest {
     }
 
     @Test
+    fun streetSitesAreDrawnOnTheRoadsOfACityOnceItIsDownloaded() = runTest {
+        serve(AuState.VIC, "-37.8,145.0\nAlbert Street,East Melbourne\nAdam Street,Golden Square\n")
+        val cities = mutableListOf<java.io.File>()
+        val repo = CameraListRepository(
+            CameraListStore(folder.root), http, settings, clock, CoroutineScope(Dispatchers.Unconfined), ::source,
+            matcher = StreetSiteMatcher({ cities }, app.calm.maps.data.index.JdbcSql, folder.newFolder("matches")),
+        )
+        repo.refreshDue()
+        assertEquals(0, repo.current().shownSiteCount)
+        assertEquals(2, repo.current().needDownloadCount)
+
+        // Melbourne's download finishes.
+        cities += EastMelbourneSample.built
+        repo.rematch()
+        val snapshot = repo.current()
+        assertEquals(1, snapshot.shownSiteCount)
+        assertEquals(1, snapshot.needDownloadCount)
+        assertEquals(0, snapshot.notFoundCount)
+        val albert = snapshot.alerts.filter { it.id.startsWith("VIC-1#") }
+        assertTrue(albert.isNotEmpty())
+        assertTrue(albert.all { it.shape is AlertShape.RoadSection && it.type == AlertType.MOBILE_APPROVED_SITE })
+        // The fixed camera and the site still waiting are as published; the placed site's street-and-suburb form is gone.
+        assertEquals(setOf("VIC-0", "VIC-2"), snapshot.alerts.filterNot { it.id.startsWith("VIC-1#") }.map { it.id }.toSet())
+    }
+
+    @Test
     fun aListIsFetchedAgainOnlyWhenDue() = runTest {
         serve(AuState.VIC, "-37.8,145.0\n")
         val repo = repository()

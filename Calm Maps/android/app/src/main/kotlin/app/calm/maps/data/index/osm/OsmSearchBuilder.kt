@@ -45,7 +45,7 @@ class OsmSearchBuilder(
         val country = if (GnafStates.at(centre.lat, centre.lng) != null) "AU" else "ZZ"
         val stats = job.runReporting { report ->
             download(url, raw) { report(DOWNLOAD_SHARE * it) }
-            OsmIndexBuilder(opener, Bbox.of(job.area), country).build(
+            OsmIndexBuilder(opener, Bbox.of(job.area), country, gnafFiles = homeAddressFiles(job.folder)).build(
                 out, raw.length(),
                 mapOf("osm_url" to url, "credit" to OsmIndexBuilder.CREDIT, "area" to job.cityId, "name" to job.name),
                 { report(DOWNLOAD_SHARE + (1 - DOWNLOAD_SHARE) * it) },
@@ -62,6 +62,15 @@ class OsmSearchBuilder(
         const val RAW_FILE = "osm-extract.osm.pbf"
         const val USER_AGENT = "CalmMaps/0.1 (Android)"
         private const val DOWNLOAD_SHARE = 0.3f
+
+        /**
+         * The home state's `addresses/<state>/gnaf.sqlite`, beside `cities/` (ADR 0005 decision 1), found from the
+         * job's `cities/<id>.building/` folder; their street points name suburbs where OSM has no boundaries.
+         */
+        fun homeAddressFiles(jobFolder: File): List<File> {
+            val root = jobFolder.absoluteFile.parentFile?.parentFile ?: return emptyList()
+            return File(root, "addresses").listFiles()?.map { File(it, "gnaf.sqlite") }?.filter { it.isFile }.orEmpty()
+        }
 
         /** BBBike's ready-cut city extract: `Melbourne` → `…/osm/bbbike/Melbourne/Melbourne.osm.pbf`. */
         fun bbbikeUrl(cityName: String): String {

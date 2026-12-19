@@ -1,5 +1,6 @@
 package app.calm.maps.core.driving
 
+import app.calm.maps.core.geo.Geo
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.geo.positionsOnRoute
 import java.time.Instant
@@ -30,7 +31,7 @@ data class AlertChip(
  *
  * Only Alerts valid at [now], drawn as a point or road section within [ALERT_ON_ROUTE_TOLERANCE_METRES]
  * of the route, and starting between [progressMetres] and [lookAheadMetres] past it, count.
- * Unmatched street-in-suburb Alerts never do. A camera at a point must also watch the route's direction of travel
+ * Unmatched street-in-suburb Alerts never do; a matched one counts where the route joins its street. A camera at a point must also watch the route's direction of travel
  * ([CameraDirection]): one facing the other way, or on the other carriageway, is passed over.
  *
  * @param route the route's full road shape, in driving order.
@@ -72,8 +73,58 @@ private fun startOnRoute(route: List<LatLng>, alert: Alert): Double? = when (val
         .filter { it.sideMetres <= ALERT_ON_ROUTE_TOLERANCE_METRES }
         .filter { CameraDirection.watchesRoute(alert, it.bearing, it.rightMetres) }
         .minOfOrNull { it.alongMetres }
-    is AlertShape.RoadSection -> zoneSpanOnRoute(route, shape)?.start
+    is AlertShape.RoadSection ->
+        if (alert.type in STREET_SITE_TYPES) streetSiteStartOnRoute(route, shape) else zoneSpanOnRoute(route, shape)?.start
     is AlertShape.StreetInSuburb -> null
+}
+
+/** Kinds whose road sections are whole streets matched from a list (ADR 0008 point 3), not zones with set ends. */
+private val STREET_SITE_TYPES = setOf(AlertType.MOBILE_APPROVED_SITE, AlertType.MOBILE_SCHEDULED, AlertType.TRAILER_SITE)
+
+/** How far apart a matched street is sampled to see where the route runs along it. */
+private const val STREET_SAMPLE_METRES = 20.0
+
+/** How long the route must run along a matched street for it to count: crossing it at a corner doesn't. */
+const val STREET_SITE_MIN_OVERLAP_METRES = 60.0
+
+/**
+ * Where the route joins a matched street site: the first stretch of at least [STREET_SITE_MIN_OVERLAP_METRES] where
+ * the street lies along the route, from its start. A street is drawn whole within its suburb, so the route may join
+ * it part way, leave it before its end, or only cross it; a zone's both-ends rule ([zoneSpanOnRoute]) would miss the
+ * first two.
+ */
+private fun streetSiteStartOnRoute(route: List<LatLng>, section: AlertShape.RoadSection): Double? {
+    val along = sampleLine(section.points, STREET_SAMPLE_METRES)
+        .flatMap { positionsOnRoute(route, it, ALERT_ON_ROUTE_TOLERANCE_METRES) }
+        .sorted()
+    if (along.isEmpty()) return null
+    var runStart = along.first()
+    var previous = runStart
+    for (a in along.drop(1) + Double.MAX_VALUE) {
+        if (a - previous > 2 * STREET_SAMPLE_METRES) {
+            if (previous - runStart >= STREET_SITE_MIN_OVERLAP_METRES) return runStart
+            runStart = a
+        }
+        previous = a
+    }
+    return null
+}
+
+/** [points] with extra points put in so none are more than [stepMetres] apart. */
+private fun sampleLine(points: List<LatLng>, stepMetres: Double): List<LatLng> {
+    if (points.size < 2) return points
+    val out = ArrayList<LatLng>()
+    for (i in 0 until points.size - 1) {
+        val a = points[i]
+        val b = points[i + 1]
+        val steps = maxOf(1, kotlin.math.ceil(Geo.distanceMetres(a, b) / stepMetres).toInt())
+        for (k in 0 until steps) {
+            val t = k.toDouble() / steps
+            out += LatLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t)
+        }
+    }
+    out += points.last()
+    return out
 }
 
 /**
