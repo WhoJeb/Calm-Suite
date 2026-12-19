@@ -68,7 +68,8 @@ import kotlin.math.pow
  * ADR 0007), shows the distance and time of each leg under its stop, and can be saved with a name.
  *
  * "Your location" is the phone's position (asked for on the way in). Until there is a fix it is the map's centre,
- * labelled so; the first good fix replaces it and the routes are asked for again. Routes come from online Valhalla;
+ * labelled so; the first good fix replaces it and the routes are asked for again. Routes come from the phone's own
+ * Valhalla when the trip is inside a downloaded city (the sheet notes "offline route"), else from online Valhalla;
  * with no signal or a router error, the sheet says so calmly and a tap tries again. Start begins the drive
  * ([ActiveDrive]); in debug builds, a long-press on Start begins the demo drive instead.
  *
@@ -209,6 +210,7 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         is24h = is24h,
         sheet = sheet,
         save = if (multiStop) SaveState(savedAs) else null,
+        offline = routes.getOrNull(selected)?.let(provider::isOffline) == true,
         actions = RoutePreviewActions(
             onBack = { navigator.back() },
             onReverse = { planner.edit { it.reverse() } },

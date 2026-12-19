@@ -14,6 +14,7 @@ import app.calm.maps.core.offline.ExtractPlan
 import app.calm.maps.core.offline.HttpRangeSource
 import app.calm.maps.core.offline.OfflineMap
 import app.calm.maps.core.offline.PmtilesExtract
+import app.calm.maps.data.offline.routes.RouteFiles
 import app.calm.maps.ui.map.MapSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +117,7 @@ class CityDownloads private constructor(context: Context) {
     suspend fun delete(id: String) {
         WorkManager.getInstance(app).cancelUniqueWork(workName(id))
         withContext(Dispatchers.IO) { files.delete(id) }
+        RouteFiles.get(app).onCityDeleted(id)
         dao.deleteCity(id)
     }
 

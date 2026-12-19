@@ -94,6 +94,12 @@
             android:name=".service.NavigationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <!-- Builds route files (on-phone Valhalla) in its own process, so Android ending it for memory doesn't end
+             the app; bound by the route files job while it runs (data/offline/routes/RouteBuildService). -->
+        <service
+            android:name=".data.offline.routes.RouteBuildService"
+            android:exported="false"
+            android:process=":routebuild" />
         <!-- WorkManager's foreground service, typed for city downloads (Android 14+ needs the type declared). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

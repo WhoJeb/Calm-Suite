@@ -17,6 +17,12 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        // On-phone Valhalla (native/valhalla/build.sh) is built for 64-bit ARM only, the Pixel's; leaving the other
+        // ABIs out also keeps MapLibre's native libraries for them out of the APK.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {

@@ -77,6 +77,8 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
             val size = files.mapFile(id)?.length() ?: error("The map file is missing after the swap")
             dao.upsertPart(CityPartEntity(id, CityPart.MAP, PartState.READY, size, MapSources.BUILD_VERSION, size, size, null, now))
             for ((part, outcome) in built) {
+                // A deferred part's row belongs to its own job from here (buildParts left it QUEUED).
+                if (outcome.state == PartState.QUEUED) continue
                 dao.upsertPart(
                     CityPartEntity(id, part, outcome.state, outcome.result?.sizeBytes ?: 0, outcome.result?.version, 0, 0, outcome.error, now),
                 )
@@ -201,6 +203,15 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
                 throw e
             } catch (e: IOException) {
                 throw e
+            } catch (e: PartDeferred) {
+                // Built by its own job (route files: charging and Wi-Fi), which updates the part from here on; it
+                // keeps the size of what it last finished.
+                dao.city(id)?.part(part)?.let { row ->
+                    if (row.state == PartState.RUNNING && row.totalBytes == 0L) {
+                        dao.upsertPart(row.copy(state = PartState.QUEUED, error = e.message, updatedAt = downloads.now()))
+                    }
+                }
+                out[part] = Outcome(PartState.QUEUED, null, e.message)
             } catch (e: Exception) {
                 Log.w(TAG, "${part.name} for $id failed", e)
                 out[part] = Outcome(PartState.FAILED, null, e.message ?: "Couldn't be built")
@@ -283,7 +294,8 @@ class CityDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         const val KEY_REQUESTED_AT = "requestedAt"
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
-        private const val CHANNEL_ID = "city-downloads"
+        /** The download notification's channel, shared with the route files job (data/offline/routes). */
+        internal const val CHANNEL_ID = "city-downloads"
         private const val MAP_DONE = "map.done"
         private const val TAG = "CityDownload"
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }

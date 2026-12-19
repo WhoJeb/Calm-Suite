@@ -4,7 +4,10 @@ import android.content.Context
 import app.calm.maps.core.search.Search
 import app.calm.maps.data.location.LocationSource
 import app.calm.maps.data.location.PlatformLocationSource
-import app.calm.maps.data.routing.RouteProvider
+import app.calm.maps.data.offline.routes.RouteFiles
+import app.calm.maps.data.offline.routes.RouteFilesPart
+import app.calm.maps.data.routing.OfflineFirstRouteProvider
+import app.calm.maps.data.routing.OfflineFirstSpeedLimits
 import app.calm.maps.data.routing.SpeedLimitProvider
 import app.calm.maps.data.routing.ValhallaOnlineRouteProvider
 import app.calm.maps.data.routing.ValhallaSpeedLimits
@@ -44,11 +47,25 @@ class AppContainer(context: Context) {
     /** Where the phone is: GPS and network, shared by every screen and the drive. */
     val location: LocationSource = PlatformLocationSource(appContext)
 
-    /** Routes from online Valhalla (FOSSGIS by default, ADR 0007); on-phone Valhalla joins later. */
-    val routing: RouteProvider = ValhallaOnlineRouteProvider()
+    /** City downloads' route files: the route areas on the phone, their routers and the job that builds them. */
+    val routeFiles: RouteFiles = RouteFiles.get(appContext)
 
-    /** Speed limits along a route, one `/trace_attributes` call per route (ADR 0008 point 5). */
-    val speedLimits: SpeedLimitProvider = ValhallaSpeedLimits()
+    /**
+     * Routes from the phone's own Valhalla when the whole trip is in one downloaded route area, else from online
+     * Valhalla (FOSSGIS by default), ADR 0007.
+     */
+    val routing: OfflineFirstRouteProvider = OfflineFirstRouteProvider(
+        areas = routeFiles.areas::list,
+        offline = routeFiles.routers::routes,
+        online = ValhallaOnlineRouteProvider(),
+    )
+
+    /** Speed limits along a route, one `trace_attributes` call per route, on the phone where it can (ADR 0008 point 5). */
+    val speedLimits: SpeedLimitProvider = OfflineFirstSpeedLimits(
+        areas = routeFiles.areas::list,
+        offline = routeFiles.routers::speedLimits,
+        online = ValhallaSpeedLimits(),
+    )
 
     /** The app's one Room database (ADR 0004 decision 7); it opens on first use, off the main thread. */
     val database: CalmMapsDatabase = CalmMapsDatabase.open(appContext)
@@ -69,6 +86,7 @@ class AppContainer(context: Context) {
         // A city download builds its search index and, in another Australian state, that state's addresses (ADR 0005).
         CityPartBuilders.register(OsmSearchBuilder(AndroidSql))
         CityPartBuilders.register(GnafAddressesBuilder(AndroidSql))
+        CityPartBuilders.register(RouteFilesPart(routeFiles))
     }
 
     // TODO(storage): TripRepository, SettingsRepository (Room, ADR 0004 decision 7).

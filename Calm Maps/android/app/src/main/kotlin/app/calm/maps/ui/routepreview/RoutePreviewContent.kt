@@ -98,6 +98,7 @@ internal fun RoutePreviewContent(
     sheet: SheetState,
     actions: RoutePreviewActions,
     save: SaveState? = null,
+    offline: Boolean = false,
     onSheetHeight: (Dp) -> Unit = {},
     onTopHeight: (Dp) -> Unit = {},
 ) {
@@ -122,7 +123,7 @@ internal fun RoutePreviewContent(
         }
 
         CalmBottomSheet(sheet, halfFraction = ROUTE_SHEET_FRACTION, onVisibleHeight = onSheetHeight) {
-            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, actions)
+            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, offline, actions)
         }
     }
 }
@@ -271,6 +272,7 @@ private fun RouteSheet(
     error: String?,
     is24h: Boolean,
     save: SaveState?,
+    offline: Boolean,
     actions: RoutePreviewActions,
 ) {
     val c = M.colors
@@ -288,11 +290,18 @@ private fun RouteSheet(
                 choices.size == 1 -> "1 route"
                 else -> "${choices.size} routes"
             }
-            // `.label`
-            Text(
-                label.uppercase(),
-                style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 0.14.em, color = c.ink2),
-            )
+            // `.label`, with the search screen's note style after it when the route came from the phone itself.
+            val labelStyle = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 0.14.em, color = c.ink2)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label.uppercase(), style = labelStyle, maxLines = 1)
+                if (offline && choices.isNotEmpty()) {
+                    Text(
+                        " · offline route",
+                        style = labelStyle.copy(letterSpacing = 0.06.em, fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                    )
+                }
+            }
             if (mode == TravelMode.DRIVING) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AvoidChip(RoutePreviewIcons.Toll, "Avoid tolls", Avoid.TOLLS in avoid) { actions.onToggleAvoid(Avoid.TOLLS) }
