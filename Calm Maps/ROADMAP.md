@@ -50,7 +50,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 ### Online routing
 - Uses the free FOSSGIS routing service with the departure time. It is built but was not yet the default in the first install.
 
-## Being built now (this round)
+## Built in the second round (on the Pixel, not yet tried on a real drive)
 - **Location and real directions:**
   - Your GPS position on the map.
   - Real online routes from where you are, using the time you leave.
@@ -75,11 +75,17 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - The demo drive's numbers agree with each other.
   - Duplicate icons are tidied into one set.
 - **Live camera lists:**
-  - Victoria first, then SA, WA, TAS and NT where a usable list exists, alongside NSW, QLD and ACT.
+  - VIC, NSW, SA, WA (personal use) and ACT. QLD's server refused downloads on 2026-12-19. TAS and NT block automated downloads.
   - Checked once a day, keeping the last good copy.
   - Drawn on the map layers; tap a camera for details.
 - **Breath-test markers:** one tap to drop "RBT here"; fades over 4 hours and never leaves the phone.
 - **Driving data settings:** each state on/off, last updated, Update now, and the source and licence.
+
+## Known gaps found on the phone
+- **Address search is thin online:** "12 smith st fitzroy" found only "8-12 Little Smith St". OpenStreetMap is missing many house numbers. Victoria's official address list (G-NAF) in the next update is the fix.
+- **"Servo" and other categories find few results online:** after a fix they stay local, but only places named like the category match. The on-phone search index from city downloads is the fix.
+- **The map opens on Newtown, Sydney** until location is allowed.
+- **Road hazards:** waiting on a free API key, which only the user can register for.
 
 ## Next updates
 - **Offline city downloads:** Melbourne, Sydney, Chongqing, Dallas and Tennessee (or any area).
