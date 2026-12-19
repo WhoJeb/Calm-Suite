@@ -63,6 +63,16 @@ import app.calm.maps.core.driving.AlertChip
 import app.calm.maps.core.driving.AlertType
 import app.calm.maps.core.driving.SpeedRingState
 import app.calm.maps.core.guidance.GuidanceText
+import app.calm.maps.core.trip.AlongRoute
+import app.calm.maps.core.trip.AlongRoutePlace
+import app.calm.maps.data.alongroute.AlongRouteSearch
+import app.calm.maps.data.alongroute.PhotonAlongRoute
+import app.calm.maps.data.search.OwnPlacesSource
+import androidx.compose.runtime.rememberCoroutineScope
+import app.calm.maps.core.geo.LatLng
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import app.calm.maps.data.routing.RoutingException
 import app.calm.maps.data.routing.formatMinutes
 import app.calm.maps.ui.LocalAppContainer
@@ -106,6 +116,24 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
     var following by remember { mutableStateOf(true) }
     var topInset by remember { mutableFloatStateOf(200f) }
     var bottomInset by remember { mutableFloatStateOf(118f) }
+    var sheetInset by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
+
+    // Search along the route: null while the sheet is closed.
+    var along by remember { mutableStateOf<AlongRouteUi?>(null) }
+    val alongSearch = remember {
+        AlongRouteSearch(
+            search = container.search,
+            ownPlaces = OwnPlacesSource(container.savedPlaces::allStored),
+            index = container.onPhoneIndex,
+            covers = container.onPhoneIndex::covers,
+            online = PhotonAlongRoute.shared,
+            routes = container.routing,
+        )
+    }
+    // The router's minutes for the best few, kept for the query and route they were asked for, so moving along
+    // re-measures the list without asking the router again.
+    var refined by remember { mutableStateOf<Pair<Any, Map<LatLng, Double>>?>(null) }
 
     // Notifications show the next turn with the screen off; location is asked for on the route preview, and again here.
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -157,9 +185,66 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         if (!following) route?.let { map.fitBounds(it.geometry) }
     }
     // Following, the car sits low on the screen (mockup 06: about 70% down), so more of the road ahead shows.
-    LaunchedEffect(topInset, bottomInset, following) {
-        val top = if (following) maxOf(topInset, CAR_HEIGHT_FRACTION_TOP * screenHeight + bottomInset) else topInset
-        map.setInsets(MapInsets(top = top, bottom = bottomInset))
+    LaunchedEffect(topInset, bottomInset, sheetInset, following, along != null) {
+        val bottom = if (along != null) maxOf(bottomInset, sheetInset) else bottomInset
+        val top = if (following) maxOf(topInset, CAR_HEIGHT_FRACTION_TOP * screenHeight + bottom) else topInset
+        map.setInsets(MapInsets(top = top, bottom = bottom))
+    }
+
+    // Re-measured as the car moves on (every half kilometre), and whenever the words or the route change.
+    val alongText = along?.text?.trim()
+    val progressStep = route?.let { r -> frame?.position?.let { AlongRoute.alongOf(r.geometry, it) } }
+        ?.let { (it / ALONG_REFRESH_METRES).toInt() }
+    LaunchedEffect(alongText, route, progressStep) {
+        val text = alongText ?: return@LaunchedEffect
+        val r = route ?: return@LaunchedEffect
+        if (text.isEmpty()) {
+            along = along?.copy(searching = false, outcome = null)
+            return@LaunchedEffect
+        }
+        if (ALONG_ROUTE_CHIPS.none { it.query == text } && along?.outcome?.text != text) delay(ALONG_TYPING_PAUSE_MS)
+        val position = ActiveDrive.frame.value?.position ?: return@LaunchedEffect
+        along = along?.copy(searching = true)
+        val progress = AlongRoute.alongOf(r.geometry, position) ?: 0.0
+        val outcome = alongSearch.find(text, r, progress, container.clock.instant())
+        val key = text to r
+        val known = refined?.takeIf { it.first == key }?.second
+        val measured = outcome.results
+            .map { res -> known?.get(res.place.point)?.let { res.copy(detourSeconds = it, refined = true) } ?: res }
+            .sortedWith(AlongRoute.ORDER)
+        along = along?.copy(searching = known == null && measured.isNotEmpty(), outcome = outcome.copy(results = measured))
+        if (known != null || measured.isEmpty()) return@LaunchedEffect
+        val d = ActiveDrive.drive.value ?: return@LaunchedEffect
+        val better = alongSearch.refine(
+            measured, position, r, d.trip.stops.takeLast(r.legs.size), progress, d.trip, LocalDateTime.now(container.clock),
+        )
+        refined = key to better.filter { it.refined }.associate { it.place.point to it.detourSeconds }
+        along = along?.copy(searching = false, outcome = outcome.copy(results = better))
+    }
+
+    /** Adds [result] as a stop on the way (before the stop that ends its leg) and drives the new route from here. */
+    fun addAlongTheWay(result: AlongRoutePlace) {
+        val d = ActiveDrive.drive.value ?: return
+        val r = ActiveDrive.route.value ?: return
+        val here = ActiveDrive.frame.value?.position ?: return
+        val routeStops = d.trip.stops.takeLast(r.legs.size)
+        if (routeStops.size != r.legs.size) return
+        along = along?.copy(adding = result.place, error = null)
+        scope.launch {
+            try {
+                val progress = AlongRoute.alongOf(r.geometry, here) ?: 0.0
+                val trip = d.trip.copy(stops = AlongRoute.stopsWith(r, routeStops, progress, result), departure = null)
+                val fresh = container.routing.routes(here, trip, LocalDateTime.now(container.clock), choices = false)
+                    .firstOrNull() ?: throw RoutingException("No route found")
+                ActiveDrive.start(context, trip, fresh, demo = d.demo)
+                along = null
+                navigator.replace(Screen.Navigation(trip))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RoutingException) {
+                along = along?.copy(adding = null, error = "Couldn't add the stop: ${e.message}")
+            }
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -176,6 +261,8 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         navigator.home()
     }
     BackHandler { end() }
+    // Registered after, so back closes the sheet first.
+    BackHandler(enabled = along != null) { along = null }
 
     NavigationContent(
         frame = frame,
@@ -187,7 +274,7 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         actions = NavigationActions(
             onEnd = ::end,
             onMute = { ActiveDrive.setMuted(!muted) },
-            onSearch = { navigator.open(Screen.Search()) },
+            onSearch = { along = AlongRouteUi() },
             onOverview = { following = !following },
             onOverviewLongPress = if (BuildConfig.DEBUG) {
                 {
@@ -202,7 +289,26 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         onTopHeight = { topInset = it },
         onBottomHeight = { bottomInset = it },
     )
+    along?.let { ui ->
+        val density = LocalDensity.current
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            AlongRouteSheet(
+                ui = ui,
+                onText = { along = along?.copy(text = it, error = null) },
+                onChip = { chip -> along = along?.copy(text = chip.query, error = null) },
+                onPick = ::addAlongTheWay,
+                onClose = { along = null },
+                modifier = Modifier.onSizeChanged { sheetInset = with(density) { it.height.toDp().value } },
+            )
+        }
+    }
 }
+
+/** Search along the route re-measures after the car has gone this far. */
+private const val ALONG_REFRESH_METRES = 500.0
+
+/** A typed search waits for typing to pause this long (chips search at once). */
+private const val ALONG_TYPING_PAUSE_MS = 400L
 
 private const val FOLLOW_ZOOM = 17.0
 /** Tilted about 45° (the mockup tilts its map further; MapLibre's limit is 60°). */

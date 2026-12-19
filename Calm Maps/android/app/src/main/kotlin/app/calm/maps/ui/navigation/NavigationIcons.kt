@@ -40,6 +40,10 @@ internal object NavigationIcons {
     val Camera = line(2f, "M4 8.2h3.2L8.8 5.5h6.4l1.6 2.7H20v11H4z", circle(12f, 13.2f, 3.3f))
     val Hazard = line(2f, "M12 4 21.5 20h-19z", "M12 10v4.5M12 17.3v.2")
 
+    /** Not in the mockup: the along-the-route chips' toilet (two figures) and food (knife and fork), in the same line style. */
+    val Toilets = line(2f, circle(7f, 5f, 1.8f), circle(17f, 5f, 1.8f), "M5 9h4l.8 6H8.6v5.5h-3.2V15H4.2z", "M15.4 9h3.2l2 7h-2V20.5h-3.2V16h-2z")
+    val Food = line(2f, "M7 3.5v17M4.5 3.5v5a2.5 2.5 0 0 0 5 0v-5", "M17 20.5V3.5c-2 1-3 3.5-3 6.5v3h3")
+
     private val cache = HashMap<Pair<String, Float>, ImageVector>()
 
     /** The arrow for a manoeuvre, at [stroke] width in the 24-unit grid. */

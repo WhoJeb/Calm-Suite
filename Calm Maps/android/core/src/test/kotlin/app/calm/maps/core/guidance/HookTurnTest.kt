@@ -80,9 +80,18 @@ class HookTurnTest {
     }
 
     @Test
-    fun theSeedListCoversFlindersAndElizabeth() {
-        val turn = maneuvers(right("Elizabeth Street", 0.0, at = corner)).single()
-        assertTrue(HookTurnList.MELBOURNE_CBD_SEEDS.isHookTurn(turn))
-        assertFalse(HookTurnList.NONE.isHookTurn(turn))
+    fun theListMatchesTurnsAtTheRealIntersectionNodes() {
+        // Each intersection's OSM nodes (Overpass, 2026-12-19), where a router puts the turn.
+        val list = HookTurnList.MELBOURNE_CBD_SEEDS
+        fun hook(street: String, lat: Double, lng: Double) =
+            list.isHookTurn(maneuvers(right(street, 0.0, at = LatLng(lat, lng))).single())
+        assertTrue(hook("Elizabeth St", -37.8181351, 144.9648646)) // node 2165149751
+        assertTrue(hook("Elizabeth St", -37.818083, 144.9650616)) // node 8956411083
+        assertTrue(hook("William St", -37.8177133, 144.9590549)) // Collins St, node 2189145394
+        assertTrue(hook("William St", -37.8155687, 144.9582682)) // Bourke St, node 2189145397
+        assertTrue(hook("William St", -37.8116584, 144.9564738)) // La Trobe St, node 2189145386
+        assertTrue(hook("A'Beckett St", -37.809257, 144.9607912)) // node 9086096503
+        assertTrue(hook("Exhibition St", -37.80811, 144.96864)) // way 1312349166
+        assertFalse(HookTurnList.NONE.isHookTurn(maneuvers(right("Elizabeth St", 0.0, at = LatLng(-37.8181351, 144.9648646))).single()))
     }
 }

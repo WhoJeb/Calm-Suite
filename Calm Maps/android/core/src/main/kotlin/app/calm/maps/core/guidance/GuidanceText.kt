@@ -1,5 +1,6 @@
 package app.calm.maps.core.guidance
 
+import app.calm.maps.core.trip.Lane
 import app.calm.maps.core.trip.Maneuver
 import app.calm.maps.core.trip.ManeuverModifier
 import app.calm.maps.core.trip.ManeuverModifier.LEFT
@@ -41,6 +42,9 @@ class GuidanceText(private val hookTurns: HookTurnList = HookTurnList.NONE) {
         }
         append('.')
     }
+
+    /** The lanes to light under the Turn card, placed for a chained Then turn ([LaneAdvice]). */
+    fun lanes(cards: GuidanceCards): List<Lane> = LaneAdvice.lanes(cards, hookTurns)
 
     private fun spoken(maneuver: Maneuver): String {
         if (hookTurns.isHookTurn(maneuver)) {

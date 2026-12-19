@@ -16,6 +16,12 @@ class VocabularyTest {
     }
 
     @Test
+    fun foodMeansRestaurantsAndTakeaway() {
+        // The "Food" chip of search along the route.
+        assertEquals(AliasMeaning(categories = setOf("restaurant", "fast_food")), meaning("food"))
+    }
+
+    @Test
     fun everyAliasInTheSpecTableMeansWhatTheTableSays() {
         val table = mapOf(
             "servo" to AliasMeaning(categories = setOf("fuel")),
