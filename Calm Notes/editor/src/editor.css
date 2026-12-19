@@ -1,102 +1,117 @@
 /*
- * Calm Notes editor — Switchboard look (spec §13, mockups in .scratch/calm-notes/mockups/).
+ * Calm Notes editor — Meridian look (the suite's look since Calm Calendar v2;
+ * mockups in .scratch/suite-meridian/mockups/01-notes-mac-page.html and
+ * 03-notes-android.html).
  *
  * Every colour is a CSS variable set by the theme class on the wrapper
- * (.calm-theme-light = warm sand day, .calm-theme-dark = black anodised night),
+ * (.calm-theme-light = warm paper day, .calm-theme-dark = deep navy night),
  * so setTheme() only swaps one class. Values come from design/tokens.json
- * (theme "switchboard") and the mockup HTML.
+ * (theme "meridian"); hosts may point the variables at their own tokens, as the
+ * Mac does in global.css.
  *
- * Rules of the look: Geist Sans for reading, Geist Mono for marks, numbers and
- * code; hairlines, not shadows (only floating things cast one); signal orange
- * only for what is live (the caret's block, the drop line); selection is
- * inverted ink.
+ * Rules of the look: Inter only (code blocks use the system monospace); a
+ * heavy 900 title; one peach accent, always with dark ink on it (checked
+ * to-dos, the caret, selection); raised things (callouts, menus, code) sit on
+ * the surface colour with rounded corners; the page itself is the background.
  */
 
 .calm-editor {
-  --calm-bg: #efe9df;
-  --calm-band: #e5ddd0;
-  --calm-surface: #f7f3eb;
-  --calm-ink: #1a1a1a;
-  --calm-ink2: #5e584d;
-  --calm-ink3: rgba(26, 22, 16, 0.4);
-  --calm-hair: #d3c9b6;
-  --calm-hair2: rgba(60, 45, 20, 0.07);
-  --calm-acc: #ff5a1f;
-  --calm-accs: #c93d08;
-  --calm-shadow: 0 1px 3px rgba(17, 19, 21, 0.08), 0 12px 32px rgba(17, 19, 21, 0.14);
-  --calm-code-bg: #efe9df;
+  /* the page behind the text */
+  --calm-paper: #f6f3ee;
+  --calm-bg: #f6f3ee;
+  --calm-band: #ede8e0;
+  /* raised things: callouts, menus, cards */
+  --calm-surface: #ffffff;
+  --calm-surface2: #f1ece4;
+  --calm-ink: #0b1420;
+  --calm-ink2: #556171;
+  --calm-ink3: #8a93a0;
+  --calm-hair: #dcd5ca;
+  --calm-hair2: rgba(11, 20, 32, 0.05);
+  /* peach, the one accent; --calm-accs is its readable text colour */
+  --calm-acc: #ffb99f;
+  --calm-accs: #b4532f;
+  --calm-on-acc: #2a1a14;
+  --calm-seg-on: #fbe3d9;
+  --calm-select: rgba(255, 185, 159, 0.45);
+  --calm-shadow: 0 18px 50px rgba(11, 20, 32, 0.12);
+  --calm-code-bg: #f1ece4;
   /* code highlighting */
-  --calm-kw: #3d5a99;
-  --calm-str: #2f7a55;
-  --calm-num: #8a4fb8;
-  --calm-com: #8a8f94;
-  --calm-fn: #1a1a1a;
-  /* the muted 8-colour tint palette (text colour / highlight) */
-  --calm-t-grey: #6f6a60;
-  --calm-t-brown: #8a5a3c;
-  --calm-t-orange: #b5531c;
-  --calm-t-yellow: #8a6d0b;
-  --calm-t-green: #2f7a55;
-  --calm-t-blue: #3d5a99;
-  --calm-t-purple: #7a4fa3;
-  --calm-t-red: #b23a3a;
-  --calm-h-grey: rgba(60, 45, 20, 0.09);
-  --calm-h-brown: rgba(138, 90, 60, 0.16);
-  --calm-h-orange: rgba(255, 120, 40, 0.2);
-  --calm-h-yellow: rgba(255, 200, 60, 0.38);
-  --calm-h-green: rgba(47, 122, 85, 0.16);
-  --calm-h-blue: rgba(61, 90, 153, 0.14);
-  --calm-h-purple: rgba(122, 79, 163, 0.15);
-  --calm-h-red: rgba(178, 58, 58, 0.14);
+  --calm-kw: #2f6fb5;
+  --calm-str: #1f7a5b;
+  --calm-num: #8f4fb0;
+  --calm-com: #8a93a0;
+  --calm-fn: #0b1420;
+  /* text colour / highlight: the Meridian swatches, tuned to read on the page */
+  --calm-t-grey: #66707d;
+  --calm-t-brown: #9a5b2e;
+  --calm-t-orange: #b4532f;
+  --calm-t-yellow: #8f5f12;
+  --calm-t-green: #1f7a5b;
+  --calm-t-blue: #2f6fb5;
+  --calm-t-purple: #8f4fb0;
+  --calm-t-red: #b8324f;
+  --calm-h-grey: rgba(124, 133, 145, 0.16);
+  --calm-h-brown: rgba(199, 116, 67, 0.18);
+  --calm-h-orange: rgba(255, 185, 159, 0.45);
+  --calm-h-yellow: rgba(232, 178, 64, 0.32);
+  --calm-h-green: rgba(39, 145, 109, 0.16);
+  --calm-h-blue: rgba(61, 139, 216, 0.16);
+  --calm-h-purple: rgba(179, 106, 214, 0.16);
+  --calm-h-red: rgba(217, 96, 127, 0.16);
 
-  --calm-sans: "Geist Sans", "Geist", system-ui, -apple-system, sans-serif;
-  --calm-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --calm-sans: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --calm-mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
   --calm-gutter: 34px;
   --calm-indent: 24px;
 
   position: relative;
-  background: var(--calm-surface);
+  background: var(--calm-paper);
   color: var(--calm-ink);
-  font: 400 15px/24px var(--calm-sans);
-  font-feature-settings: "ss01";
+  font: 400 16px/26px var(--calm-sans);
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 .calm-editor.calm-theme-dark {
-  --calm-bg: #0d0e0f;
-  --calm-band: #121314;
-  --calm-surface: #16181a;
-  --calm-ink: #ecedea;
-  --calm-ink2: #9a9ea3;
-  --calm-ink3: rgba(236, 237, 234, 0.34);
-  --calm-hair: #26292c;
-  --calm-hair2: rgba(236, 237, 234, 0.06);
-  --calm-acc: #ff6a2e;
-  --calm-accs: #ff7a45;
-  --calm-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.55);
-  --calm-code-bg: #101112;
-  --calm-kw: #8fa8e0;
-  --calm-str: #7cc49a;
-  --calm-num: #c79bea;
-  --calm-com: #6e7378;
-  --calm-fn: #ecedea;
-  --calm-t-grey: #a3a6aa;
-  --calm-t-brown: #c49a7c;
-  --calm-t-orange: #f0955a;
-  --calm-t-yellow: #e0c160;
-  --calm-t-green: #7cc49a;
-  --calm-t-blue: #8fa8e0;
-  --calm-t-purple: #c39be6;
-  --calm-t-red: #ec8a8a;
-  --calm-h-grey: rgba(236, 237, 234, 0.09);
-  --calm-h-brown: rgba(196, 154, 124, 0.2);
-  --calm-h-orange: rgba(255, 106, 46, 0.22);
-  --calm-h-yellow: rgba(255, 200, 60, 0.22);
-  --calm-h-green: rgba(124, 196, 154, 0.18);
-  --calm-h-blue: rgba(143, 168, 224, 0.18);
-  --calm-h-purple: rgba(195, 155, 230, 0.18);
-  --calm-h-red: rgba(236, 138, 138, 0.18);
+  --calm-paper: #0b1420;
+  --calm-bg: #0b1420;
+  --calm-band: #0e1826;
+  --calm-surface: #172435;
+  --calm-surface2: #1d2c40;
+  --calm-ink: #f3f0ec;
+  --calm-ink2: #8b96a4;
+  --calm-ink3: #5c6878;
+  --calm-hair: #293a4b;
+  --calm-hair2: rgba(243, 240, 236, 0.05);
+  --calm-acc: #ffb99f;
+  --calm-accs: #ffb99f;
+  --calm-seg-on: #473d3f;
+  --calm-select: rgba(255, 185, 159, 0.3);
+  --calm-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --calm-code-bg: #0e1826;
+  --calm-kw: #82b6ea;
+  --calm-str: #6cc7a2;
+  --calm-num: #d09aeb;
+  --calm-com: #6b7889;
+  --calm-fn: #f3f0ec;
+  --calm-t-grey: #a3abb6;
+  --calm-t-brown: #e0a070;
+  --calm-t-orange: #ffb99f;
+  --calm-t-yellow: #e3b560;
+  --calm-t-green: #6cc7a2;
+  --calm-t-blue: #82b6ea;
+  --calm-t-purple: #d09aeb;
+  --calm-t-red: #ee8fa6;
+  --calm-h-grey: rgba(124, 133, 145, 0.22);
+  --calm-h-brown: rgba(199, 116, 67, 0.24);
+  --calm-h-orange: rgba(255, 185, 159, 0.26);
+  --calm-h-yellow: rgba(232, 178, 64, 0.24);
+  --calm-h-green: rgba(39, 145, 109, 0.28);
+  --calm-h-blue: rgba(61, 139, 216, 0.26);
+  --calm-h-purple: rgba(179, 106, 214, 0.26);
+  --calm-h-red: rgba(217, 96, 127, 0.26);
 }
 
 /* ------------------------------------------------------------------ document */
@@ -135,30 +150,59 @@
   margin: 0 auto;
   padding: 30px 24px 120px 24px;
   outline: none;
-  caret-color: var(--calm-acc);
+  caret-color: var(--calm-accs);
   word-wrap: break-word;
   white-space: pre-wrap;
   white-space: break-spaces;
   font-variant-ligatures: none;
 }
 
-/* phones (the Android WebView): less side padding, room for Ada's badge */
-@media (max-width: 600px) {
-  .calm-doc {
-    padding: 16px 12px 80px 22px;
-  }
-}
-
 .calm-editor ::selection {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
+  background: var(--calm-select);
 }
 
+/* The page title: the first line of the document, heavy and tight. */
 .calm-title {
-  font: 600 26px/32px var(--calm-sans);
-  letter-spacing: -0.02em;
+  font: 900 42px/1.08 var(--calm-sans);
+  letter-spacing: -0.03em;
   margin: 0 0 18px var(--calm-gutter);
   position: relative;
+}
+
+/* What the host draws under the title (a row's property chips on the Mac). */
+.calm-title-accessory {
+  margin: -2px 0 22px var(--calm-gutter);
+  white-space: normal;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+.calm-title-accessory:empty {
+  display: none;
+}
+
+/* phones (the Android WebView): less side padding, no gutter column (blocks
+   are moved with the toolbar there), a smaller title */
+@media (max-width: 600px) {
+  .calm-editor {
+    --calm-gutter: 0px;
+    --calm-indent: 20px;
+  }
+  .calm-editor .calm-doc {
+    padding: 8px 20px 80px 20px;
+  }
+  .calm-editor .calm-title {
+    font-size: 32px;
+    margin-bottom: 14px;
+  }
+  .calm-editor .calm-gutter {
+    padding: 0;
+    overflow: visible;
+  }
+  .calm-editor .calm-gutter .calm-mark,
+  .calm-editor .calm-gutter .calm-handle {
+    display: none !important;
+  }
 }
 .calm-title.is-empty::before {
   content: attr(data-placeholder);
@@ -205,19 +249,29 @@
 /* the type gutter */
 .calm-gutter {
   position: relative;
-  font: 500 10px/24px var(--calm-mono);
+  font: 600 10px/26px var(--calm-sans);
   color: var(--calm-ink3);
   padding: 2px 0 0 4px;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   user-select: none;
   cursor: grab;
+}
+/* The type marks (¶, H1, ☐ …) stay quiet: shown on the caret's block and
+   on a selected one; hovering a block swaps its mark for the drag handle. */
+.calm-mark {
+  visibility: hidden;
+}
+.calm-doc.ProseMirror-focused .calm-block.is-live > .calm-gutter .calm-mark,
+.calm-block.ProseMirror-selectednode > .calm-gutter .calm-mark,
+.calm-block.is-slash > .calm-gutter .calm-mark {
+  visibility: visible;
 }
 .calm-handle {
   display: none;
   font-size: 11px;
   letter-spacing: -2px;
-  color: var(--calm-ink2);
+  color: var(--calm-ink3);
 }
 .calm-block:hover > .calm-gutter .calm-mark {
   display: none;
@@ -232,32 +286,22 @@
   display: none;
 }
 
-/* Ada's mark: a small boxed mono "a" left of the gutter until a person edits the block */
+/* Ada's mark: a small boxed "a" left of the gutter until a person edits the block */
 .calm-ada {
   position: absolute;
   right: calc(100% + 2px);
-  top: 5px;
-  font: 600 9px/14px var(--calm-mono);
+  top: 6px;
+  font: 700 9px/14px var(--calm-sans);
   color: var(--calm-ink2);
   border: 1px solid var(--calm-hair);
-  border-radius: 3px;
-  padding: 0 3px;
+  border-radius: 4px;
+  padding: 0 4px;
   background: var(--calm-surface);
 }
 
-/* the live block: a 2px signal-orange tick and an orange mark */
-.calm-doc.ProseMirror-focused .calm-block.is-live::before {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--calm-acc);
-}
+/* the live block (the caret's): its mark in peach */
 .calm-doc.ProseMirror-focused .calm-block.is-live > .calm-gutter {
-  color: var(--calm-acc);
+  color: var(--calm-accs);
 }
 .calm-block.is-slash > .calm-gutter .calm-mark {
   font-size: 0;
@@ -267,17 +311,14 @@
   font-size: 10px;
 }
 
-/* a selected block (Esc, or a click on its mark) inverts, as everywhere in the suite */
+/* a selected block (Esc, or a click on its mark): the peach tint, as a
+   selected row or menu item everywhere in the suite */
 .calm-block.ProseMirror-selectednode {
-  background-color: var(--calm-ink);
-  color: var(--calm-surface);
+  background-color: var(--calm-seg-on);
   outline: none;
 }
-.calm-block.ProseMirror-selectednode > .calm-gutter,
-.calm-block.ProseMirror-selectednode .calm-marker,
-.calm-block.ProseMirror-selectednode .calm-twisty {
-  color: var(--calm-surface);
-  opacity: 0.75;
+.calm-block.ProseMirror-selectednode > .calm-gutter {
+  color: var(--calm-accs);
 }
 .calm-block.is-drag-source {
   opacity: 0.4;
@@ -285,7 +326,7 @@
 .calm-drop-line {
   position: absolute;
   right: 24px;
-  height: 2px;
+  height: 3px;
   border-radius: 1px;
   background: var(--calm-acc);
   pointer-events: none;
@@ -294,27 +335,33 @@
 
 /* headings */
 .calm-heading_1 .calm-text {
-  font: 600 21px/28px var(--calm-sans);
+  font: 800 22px/30px var(--calm-sans);
   letter-spacing: -0.015em;
-  padding: 22px 0 4px;
+  padding: 22px 0 6px;
 }
 .calm-heading_2 .calm-text {
-  font: 600 17px/24px var(--calm-sans);
+  font: 800 18px/26px var(--calm-sans);
   letter-spacing: -0.01em;
   padding: 18px 0 4px;
 }
 .calm-heading_3 .calm-text {
-  font: 600 15px/22px var(--calm-sans);
+  font: 700 16px/24px var(--calm-sans);
   padding: 12px 0 2px;
 }
 .calm-heading_1 > .calm-gutter {
-  padding-top: 24px;
+  padding-top: 25px;
 }
 .calm-heading_2 > .calm-gutter {
-  padding-top: 18px;
+  padding-top: 19px;
 }
 .calm-heading_3 > .calm-gutter {
-  padding-top: 11px;
+  padding-top: 12px;
+}
+@media (max-width: 600px) {
+  .calm-editor .calm-heading_1 .calm-text {
+    font-size: 20px;
+    padding-top: 16px;
+  }
 }
 
 /* lists */
@@ -331,26 +378,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* to-dos */
+/* to-dos: a rounded square; checked = peach with a dark tick */
 .calm-check {
   flex: none;
-  width: 15px;
-  height: 15px;
-  margin-top: 6.5px;
-  border: 1.5px solid var(--calm-ink2);
-  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  margin-top: 5px;
+  border: 2px solid var(--calm-ink3);
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 800;
   line-height: 1;
   cursor: pointer;
   user-select: none;
 }
 .calm-to_do.is-checked .calm-check {
-  background: var(--calm-ink);
-  border-color: var(--calm-ink);
-  color: var(--calm-surface);
+  background: var(--calm-acc);
+  border-color: var(--calm-acc);
+  color: var(--calm-on-acc);
 }
 .calm-to_do.is-checked .calm-text {
   color: var(--calm-ink2);
@@ -362,36 +410,49 @@
 .calm-twisty {
   flex: none;
   width: 12px;
-  padding-top: 2px;
+  padding-top: 3px;
   color: var(--calm-ink2);
   font-size: 11px;
   cursor: pointer;
   user-select: none;
   transition: transform 0.12s ease;
-  transform-origin: 50% 13px;
+  transform-origin: 50% 16px;
 }
 .calm-toggle.is-open .calm-twisty {
   transform: rotate(90deg);
 }
 .calm-toggle:not(.is-open) .calm-text::after {
   content: var(--calm-count, "");
-  font: 11px var(--calm-mono);
+  font: 12.5px var(--calm-sans);
   color: var(--calm-ink3);
   margin-left: 6px;
 }
 
 /* quotes and callouts */
 .calm-quote .calm-text {
-  border-left: 2px solid var(--calm-ink);
-  padding-left: 12px;
+  border-left: 3px solid var(--calm-ink3);
+  padding-left: 14px;
   margin: 2px 0;
+  color: var(--calm-ink2);
 }
+/* callouts: a raised, rounded panel with a peach bar on the left */
 .calm-callout .calm-body {
-  background: var(--calm-hair2);
-  border: 1px solid var(--calm-hair);
-  border-radius: 8px;
-  padding: 6px 12px;
-  margin: 4px 0;
+  background: var(--calm-surface);
+  border-radius: 14px;
+  padding: 12px 16px 12px 32px;
+  margin: 8px 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+.calm-callout .calm-body::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--calm-acc);
 }
 .calm-callout-icon {
   flex: none;
@@ -420,8 +481,8 @@
 .calm-block.is-conflict .calm-body {
   border-left: 2px dashed var(--calm-accs);
   padding-left: 10px;
-  background: color-mix(in srgb, var(--calm-acc) 6%, transparent);
-  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--calm-acc) 12%, transparent);
+  border-radius: 0 8px 8px 0;
 }
 .calm-conflict {
   position: absolute;
@@ -432,7 +493,7 @@
   user-select: none;
 }
 .calm-conflict-tag {
-  font: 500 10px/16px var(--calm-mono);
+  font: 600 11px/16px var(--calm-sans);
   color: var(--calm-accs);
   background: none;
   border: 0;
@@ -446,10 +507,10 @@
   position: absolute;
   right: 0;
   top: 20px;
-  width: 230px;
+  width: 240px;
   padding: 8px;
   border: 1px solid var(--calm-hair);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--calm-surface);
   box-shadow: var(--calm-shadow);
   text-align: left;
@@ -463,25 +524,24 @@
   margin: 0 4px 6px;
 }
 .calm-conflict-choice {
-  font: 500 12px/26px var(--calm-mono);
+  font: 500 13px/30px var(--calm-sans);
   color: var(--calm-ink);
   background: none;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   text-align: left;
   padding: 0 8px;
   cursor: default;
 }
 .calm-conflict-choice:hover {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
+  background: var(--calm-seg-on);
 }
 /* the gutter's quiet marker for a conflict copy */
 .calm-conflict-mark {
   position: absolute;
   right: calc(100% + 2px);
-  top: 4px;
-  font: 600 11px/16px var(--calm-mono);
+  top: 5px;
+  font: 700 11px/16px var(--calm-sans);
   color: var(--calm-accs);
 }
 /* while choosing: the original that would be overwritten / kept */
@@ -496,44 +556,40 @@
 /* ------------------------------------------------------------------ inline */
 
 .calm-editor strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 .calm-inline-code {
-  font: 13.5px var(--calm-mono);
-  background: var(--calm-hair2);
+  font: 14px var(--calm-mono);
+  background: var(--calm-surface2);
   border: 1px solid var(--calm-hair);
-  border-radius: 4px;
-  padding: 0 4px;
+  border-radius: 6px;
+  padding: 0 5px;
 }
-.calm-link,
-.calm-mention {
-  color: var(--calm-ink);
+/* links and @mentions: peach text (mentions bold, links underlined) */
+.calm-link {
+  color: var(--calm-accs);
   text-decoration: underline;
-  text-decoration-color: var(--calm-ink3);
+  text-decoration-color: color-mix(in srgb, var(--calm-accs) 45%, transparent);
   text-underline-offset: 3px;
 }
 .calm-mention {
+  color: var(--calm-accs);
   cursor: pointer;
-  font-weight: 500;
+  font-weight: 600;
+  text-decoration: none;
 }
-/* inside a selected (inverted) block, links and mentions take the inverted colour (not ink on ink) */
-.calm-block.ProseMirror-selectednode .calm-mention,
-.calm-block.ProseMirror-selectednode .calm-link {
-  color: inherit;
-  text-decoration-color: currentColor;
-}
-.calm-block.ProseMirror-selectednode .calm-inline-code {
-  border-color: color-mix(in srgb, currentColor 40%, transparent);
+.calm-mention:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .calm-mention.ProseMirror-selectednode {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
-  border-radius: 3px;
+  background: var(--calm-seg-on);
+  border-radius: 4px;
 }
 .calm-editor mark {
   color: inherit;
   padding: 0 2px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 .calm-bg-grey { background: var(--calm-h-grey); }
 .calm-bg-brown { background: var(--calm-h-brown); }
@@ -561,7 +617,7 @@
 }
 .calm-codebox {
   border: 1px solid var(--calm-hair);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--calm-code-bg);
   overflow: hidden;
 }
@@ -570,10 +626,10 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 28px;
-  padding: 0 6px 0 4px;
+  height: 32px;
+  padding: 0 8px 0 6px;
   border-bottom: 1px solid var(--calm-hair);
-  font: 11px var(--calm-mono);
+  font: 600 12px var(--calm-sans);
   color: var(--calm-ink2);
   user-select: none;
 }
@@ -585,10 +641,10 @@
   -webkit-appearance: none;
   border: 0;
   background: transparent;
-  font: 11px var(--calm-mono);
+  font: 600 12px var(--calm-sans);
   color: var(--calm-ink2);
-  padding: 2px 16px 2px 6px;
-  border-radius: 5px;
+  padding: 3px 16px 3px 8px;
+  border-radius: 999px;
   cursor: pointer;
   background-image: linear-gradient(45deg, transparent 50%, var(--calm-ink3) 50%), linear-gradient(135deg, var(--calm-ink3) 50%, transparent 50%);
   background-position: calc(100% - 8px) 50%, calc(100% - 5px) 50%;
@@ -602,17 +658,17 @@
 .calm-codebtn {
   border: 0;
   background: transparent;
-  font: 11px var(--calm-mono);
+  font: 600 12px var(--calm-sans);
   color: var(--calm-ink2);
-  padding: 2px 6px;
-  border-radius: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
   cursor: pointer;
 }
 .calm-codemain {
   display: grid;
   grid-template-columns: 34px 1fr;
-  padding: 8px 0;
-  font: 12.5px/20px var(--calm-mono);
+  padding: 10px 0;
+  font: 13px/21px var(--calm-mono);
 }
 .calm-lines {
   color: var(--calm-ink3);
@@ -644,7 +700,7 @@
   justify-content: center;
   background: var(--calm-surface);
   min-height: 40px;
-  font: 11.5px var(--calm-mono);
+  font: 12.5px var(--calm-sans);
   color: var(--calm-ink3);
   user-select: none;
 }
@@ -720,12 +776,12 @@
 .calm-url-input {
   width: 100%;
   text-align: left;
-  font: 13px var(--calm-sans);
+  font: 14px var(--calm-sans);
   color: var(--calm-ink2);
-  background: var(--calm-hair2);
+  background: var(--calm-surface);
   border: 1px dashed var(--calm-hair);
-  border-radius: 8px;
-  padding: 9px 12px;
+  border-radius: 12px;
+  padding: 11px 14px;
   cursor: pointer;
 }
 .calm-url-input {
@@ -734,7 +790,8 @@
 }
 .calm-url-input:focus {
   border-style: solid;
-  border-color: var(--calm-ink3);
+  border-color: var(--calm-acc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--calm-acc) 35%, transparent);
 }
 .calm-figure {
   margin: 4px 0;
@@ -742,7 +799,7 @@
 .calm-figure img {
   display: block;
   max-width: 100%;
-  border-radius: 6px;
+  border-radius: 12px;
   border: 1px solid var(--calm-hair);
 }
 .calm-caption {
@@ -752,13 +809,13 @@
   border: 0;
   background: transparent;
   outline: none;
-  font: 12.5px var(--calm-sans);
+  font: 13px var(--calm-sans);
   color: var(--calm-ink2);
 }
 .calm-bm-card {
   display: flex;
   border: 1px solid var(--calm-hair);
-  border-radius: 10px;
+  border-radius: 14px;
   overflow: hidden;
   text-decoration: none;
   color: inherit;
@@ -766,7 +823,7 @@
   background: var(--calm-surface);
 }
 .calm-bm-card:hover {
-  background: var(--calm-hair2);
+  border-color: var(--calm-ink3);
 }
 .calm-bm-text {
   flex: 1;
@@ -774,14 +831,14 @@
   padding: 10px 12px;
 }
 .calm-bm-title {
-  font: 500 13.5px/20px var(--calm-sans);
+  font: 600 15px/22px var(--calm-sans);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .calm-bm-desc {
-  font-size: 12px;
-  line-height: 17px;
+  font-size: 13px;
+  line-height: 19px;
   color: var(--calm-ink2);
   margin-top: 2px;
   display: -webkit-box;
@@ -790,7 +847,7 @@
   overflow: hidden;
 }
 .calm-bm-site {
-  font: 11px var(--calm-mono);
+  font: 600 11.5px var(--calm-sans);
   color: var(--calm-ink3);
   margin-top: 6px;
 }
@@ -810,14 +867,15 @@
 }
 .calm-pagelink-arrow,
 .calm-file-icon {
-  font: 11px var(--calm-mono);
-  color: var(--calm-ink2);
+  font: 600 12px var(--calm-sans);
+  color: var(--calm-accs);
 }
 .calm-pagelink-title {
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--calm-ink);
   text-decoration: underline;
-  text-decoration-color: var(--calm-ink3);
-  text-underline-offset: 3px;
+  text-decoration-color: var(--calm-hair);
+  text-underline-offset: 4px;
 }
 .calm-file-hash {
   font: 11px var(--calm-mono);
@@ -828,11 +886,11 @@
 }
 .calm-linked-view.is-placeholder {
   border: 1px solid var(--calm-hair);
-  border-radius: 10px;
-  padding: 8px 12px;
-  font: 12.5px var(--calm-sans);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font: 13.5px var(--calm-sans);
   color: var(--calm-ink2);
-  background: var(--calm-bg);
+  background: var(--calm-surface);
 }
 .calm-toc {
   display: flex;
@@ -842,65 +900,75 @@
 .calm-toc-item {
   color: var(--calm-ink2);
   text-decoration: none;
-  font-size: 13px;
-  line-height: 22px;
+  font-size: 14px;
+  line-height: 26px;
+  padding-left: 12px;
+  border-left: 2px solid var(--calm-hair);
 }
 .calm-toc-item:hover {
   color: var(--calm-ink);
-  text-decoration: underline;
-  text-decoration-color: var(--calm-ink3);
+  border-left-color: var(--calm-acc);
 }
-.calm-toc-heading_2 { padding-left: 12px; }
-.calm-toc-heading_3 { padding-left: 24px; }
+.calm-toc-heading_2 { padding-left: 26px; }
+.calm-toc-heading_3 { padding-left: 40px; }
 .calm-toc-empty {
-  font: 12px var(--calm-mono);
+  font: 13px var(--calm-sans);
   color: var(--calm-ink3);
 }
 
 /* ------------------------------------------------------------------ floating menus */
 
+/* The slash and @ menus: a raised, rounded card; an eyebrow per group; rows
+   with a boxed icon, the label and a quiet line under it; the active row
+   takes the peach tint. */
 .calm-menu {
   position: absolute;
   z-index: 10;
-  width: 330px;
-  max-height: 380px;
+  width: 320px;
+  max-height: 400px;
   overflow-y: auto;
   background: var(--calm-surface);
   border: 1px solid var(--calm-hair);
-  border-radius: 10px;
+  border-radius: 14px;
   box-shadow: var(--calm-shadow);
-  padding: 6px;
-  font: 13px/1 var(--calm-sans);
+  padding: 8px;
+  font: 14px/1.25 var(--calm-sans);
   color: var(--calm-ink);
 }
 .calm-menu-group {
-  font: 500 10px/16px var(--calm-sans);
-  letter-spacing: 0.07em;
+  font: 700 11px/16px var(--calm-sans);
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--calm-ink2);
-  padding: 6px 8px 2px;
+  padding: 8px 10px 6px;
 }
 .calm-menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 6px;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 10px;
   cursor: pointer;
   white-space: nowrap;
 }
 .calm-menu-icon {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--calm-hair);
-  border-radius: 5px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 500 10px var(--calm-mono);
+  font: 700 12px var(--calm-sans);
   color: var(--calm-ink2);
+}
+.calm-menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
 }
 .calm-menu-label {
   overflow: hidden;
@@ -909,39 +977,37 @@
 .calm-menu-label em {
   font-style: normal;
   text-decoration: underline;
+  text-decoration-color: var(--calm-accs);
   text-underline-offset: 3px;
+}
+.calm-menu-detail {
+  font-size: 12px;
+  color: var(--calm-ink2);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .calm-menu-hint {
   margin-left: auto;
-  font: 11px var(--calm-mono);
+  font: 12px var(--calm-mono);
   color: var(--calm-ink3);
 }
 .calm-menu-item.is-active {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
+  background: var(--calm-seg-on);
 }
 .calm-menu-item.is-active .calm-menu-icon {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--calm-surface);
-}
-.calm-theme-dark .calm-menu-item.is-active .calm-menu-icon {
-  background: rgba(0, 0, 0, 0.1);
-}
-.calm-menu-item.is-active .calm-menu-hint {
-  color: var(--calm-surface);
-  opacity: 0.6;
+  border-color: color-mix(in srgb, var(--calm-accs) 35%, transparent);
+  color: var(--calm-accs);
 }
 .calm-menu-empty {
-  padding: 8px;
+  padding: 10px;
   color: var(--calm-ink3);
-  font: 12px var(--calm-mono);
+  font: 13px var(--calm-sans);
 }
 .calm-menu-footer {
   border-top: 1px solid var(--calm-hair);
-  margin-top: 4px;
-  padding: 7px 8px 2px;
-  font: 10.5px var(--calm-mono);
+  margin-top: 6px;
+  padding: 8px 10px 2px;
+  font: 11.5px var(--calm-sans);
   color: var(--calm-ink3);
   white-space: pre;
 }
@@ -958,52 +1024,52 @@
   z-index: 11;
   display: flex;
   flex-wrap: wrap;
-  max-width: 300px;
+  max-width: 320px;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   background: var(--calm-surface);
   border: 1px solid var(--calm-hair);
-  border-radius: 8px;
+  border-radius: 12px;
   box-shadow: var(--calm-shadow);
 }
 .calm-tb-btn {
-  min-width: 26px;
-  height: 26px;
+  min-width: 30px;
+  height: 30px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 8px;
   background: transparent;
   color: var(--calm-ink);
-  font: 13px var(--calm-sans);
+  font: 600 14px var(--calm-sans);
   cursor: pointer;
-  padding: 0 6px;
+  padding: 0 7px;
 }
 .calm-tb-btn.is-mono {
-  font: 11px var(--calm-mono);
+  font: 12px var(--calm-mono);
 }
 .calm-tb-btn:hover {
   background: var(--calm-hair2);
 }
 .calm-tb-btn.is-on {
-  background: var(--calm-ink);
-  color: var(--calm-surface);
+  background: var(--calm-seg-on);
+  color: var(--calm-accs);
 }
 .calm-tb-hl {
   background: var(--calm-h-yellow);
   padding: 0 3px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 .calm-tb-swatch span {
   padding: 0 2px;
-  border-radius: 2px;
-  font-weight: 600;
+  border-radius: 3px;
+  font-weight: 700;
 }
 .calm-tb-input {
   width: 240px;
-  height: 26px;
+  height: 30px;
   border: 0;
   outline: none;
   background: transparent;
-  font: 12px var(--calm-mono);
+  font: 13px var(--calm-sans);
   color: var(--calm-ink);
-  padding: 0 6px;
+  padding: 0 8px;
 }

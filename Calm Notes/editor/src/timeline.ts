@@ -16,8 +16,8 @@
 // per day` — the same sum at every scale. A drag converts pixels back into
 // whole days by dividing and rounding.
 //
-// Switchboard look: hairline grid, Geist Mono dates, bars in the band colour
-// with ink text; signal orange ONLY for the "today" line.
+// Meridian look: hairline grid, Inter dates, bars tinted with the row's colour
+// (peach when it has none), a peach "today" line.
 
 import "./views.css";
 import { addDays, addMonths, daysBetween, monthStart, weekStart, MONTHS, WEEKDAYS, weekday } from "./dates";
@@ -32,6 +32,8 @@ export interface TimelineItem {
   end: string | null;
   glyph?: string | null;
   ada?: boolean;
+  /** A CSS colour for the bar (e.g. the row's project); else the accent. */
+  colour?: string | null;
 }
 
 export type TimelineScale = "day" | "week" | "month";
@@ -258,6 +260,7 @@ export function createTimelineView(host: HTMLElement, initial: TimelineOptions):
         const g = barGeometry({ start: it.start, end: it.end }, from, scale);
         const bar = h("div", "calm-tl-bar");
         bar.dataset.id = it.id;
+        if (it.colour) bar.style.setProperty("--c", it.colour);
         bar.style.left = `${g.left}px`;
         bar.style.width = `${g.width}px`;
         const end = it.end && it.end > it.start ? it.end : it.start;

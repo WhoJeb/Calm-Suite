@@ -1,9 +1,12 @@
 <!--
-  The window (Switchboard layout):
+  The window (Meridian layout):
 
-    ┌ title band: ◂▸ breadcrumb · ⌘K pill · sync ┐
-    │ tree │ page or database     │ inspector │
-    └ command strip: › hints · status          ┘
+    ┌ title band: ●●● ‹ › · Calm Notes · ● Synced with Tower ┐
+    │ sidebar │ page (with its "On this page" panel) or database │
+    └─────────┴───────────────────────────────────────────────┘
+
+  The sidebar holds the ⌘K box; a page draws its own right-hand panel
+  (Inspector, ⌘I). Problems and notices show as toasts.
 
   This file wires the app-wide keys (keys.ts) and picks what the middle shows.
   Leaving the window (blur) asks for a sync, so changes go up promptly when you
@@ -18,8 +21,7 @@
   import Sidebar from "$lib/components/Sidebar.svelte";
   import PageView from "$lib/components/PageView.svelte";
   import DatabaseView from "$lib/components/DatabaseView.svelte";
-  import Inspector from "$lib/components/Inspector.svelte";
-  import CommandStrip from "$lib/components/CommandStrip.svelte";
+  import Toast from "$lib/components/Toast.svelte";
   import Palette from "$lib/components/Palette.svelte";
   import Trash from "$lib/components/Trash.svelte";
   import Settings from "$lib/components/Settings.svelte";
@@ -33,7 +35,6 @@
   });
 
   const isDatabase = $derived(app.route.kind === "page" && !!app.pageById.get(app.route.id)?.is_database);
-  const showInspector = $derived(app.inspector && app.route.kind === "page" && !isDatabase);
 
   function onkey(e: KeyboardEvent) {
     const action = actionFor(e);
@@ -60,7 +61,7 @@
 <!-- Capture phase: the app's keys win over the editor's (it leaves ⌘I/⌘K/⌘D to us anyway). -->
 <svelte:window onkeydowncapture={onkey} onblur={() => api.syncNow().catch(() => {})} />
 
-<div class="app win" class:noinsp={!showInspector} class:noside={!sidebarOpen}>
+<div class="app win" class:noside={!sidebarOpen}>
   <TitleBar />
   {#if sidebarOpen}<Sidebar bind:focusSection />{/if}
   <main class="main">
@@ -78,14 +79,14 @@
       <Settings />
     {:else}
       <div class="empty">
-        <p>No page open.</p>
-        <p class="mono"><kbd>⌘N</kbd> new page · <kbd>⌘D</kbd> today · <kbd>⌘K</kbd> search</p>
+        <div class="eyebrow">Calm Notes</div>
+        <div class="title">No page open</div>
+        <p><kbd>⌘N</kbd> new page · <kbd>⌘D</kbd> today · <kbd>⌘K</kbd> search</p>
       </div>
     {/if}
   </main>
-  {#if showInspector}<Inspector />{/if}
-  <CommandStrip />
 </div>
+<Toast />
 
 {#if app.paletteOpen}<Palette />{/if}
 {#if app.csvImportOpen}
@@ -97,20 +98,14 @@
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-rows: 38px minmax(0, 1fr) 30px;
-    grid-template-columns: 248px minmax(0, 1fr) 288px;
-  }
-  .win.noinsp {
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-rows: 38px minmax(0, 1fr);
+    grid-template-columns: 264px minmax(0, 1fr);
   }
   .win.noside {
-    grid-template-columns: minmax(0, 1fr) 288px;
-  }
-  .win.noside.noinsp {
     grid-template-columns: minmax(0, 1fr);
   }
   .main {
-    background: var(--surface);
+    background: var(--bg);
     overflow: auto;
     position: relative;
     min-height: 0;
@@ -120,9 +115,14 @@
     min-width: 0;
   }
   .empty {
-    padding: 80px;
-    text-align: center;
+    padding: 64px 56px;
     color: var(--ink2);
+  }
+  .empty .title {
+    color: var(--ink);
+    margin: 4px 0 18px;
+  }
+  .empty p {
     font-size: 14px;
   }
 </style>

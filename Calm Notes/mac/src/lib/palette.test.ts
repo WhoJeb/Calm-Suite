@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterCommands, moveSelection, score, type Command } from "./palette";
 import { actionFor, combo, isTyping } from "./keys";
-import { resolveTheme } from "./theme";
 
 const cmds: Command[] = [
   { id: "new", label: "New page", key: "⌘N", group: "Commands" },
@@ -39,10 +38,4 @@ describe("keys", () => {
     expect(isTyping({ tagName: "DIV", isContentEditable: false } as unknown as EventTarget)).toBe(false);
     expect(isTyping(null)).toBe(false);
   });
-});
-
-it("theme falls back to the default", () => {
-  const list = [{ id: "switchboard", label: "Switchboard" }, { id: "paper", label: "Paper" }];
-  expect(resolveTheme("paper", list)).toBe("paper");
-  expect(resolveTheme("nope", list)).toBe("switchboard");
 });

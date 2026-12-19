@@ -14,6 +14,7 @@
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { configWithOptions, options } from "$lib/filters";
+  import { chipClass } from "$lib/views";
   import { newId } from "@calm/notes-editor";
   import type { Page, Property, SelectOption } from "$lib/types";
 
@@ -164,18 +165,18 @@
       placeholder={prop.name}
     />
     <div class="row">
-      <button class="tool" onclick={saveText}>save ⏎</button>
-      {#if prop.type !== "title"}<button class="tool" onclick={() => onsave(null)}>clear</button>{/if}
+      <button class="btn" onclick={saveText}>Save ⏎</button>
+      {#if prop.type !== "title"}<button class="btn ghost" onclick={() => onsave(null)}>Clear</button>{/if}
     </div>
   {:else if prop.type === "select" || prop.type === "status" || prop.type === "multi_select"}
     <input bind:this={input} bind:value={q} onkeydown={key} placeholder="Find or create an option" />
     {#each opts as o (o.id)}
       {#if prop.type === "multi_select"}
         <button class="mi" onclick={() => { picked = toggle(o.id, picked); onsave(picked); }}>
-          <span class="ck">{picked.includes(o.id) ? "☑" : "☐"}</span>{o.glyph ?? ""} {o.name}
+          <span class="ck" class:on={picked.includes(o.id)}></span><span class="pill small {chipClass(o, prop)}">{o.name}</span>
         </button>
       {:else}
-        <button class="mi" class:on={current === o.id} onclick={() => onsave(o.id)}>{o.glyph ?? "○"} {o.name}</button>
+        <button class="mi" class:on={current === o.id} onclick={() => onsave(o.id)}><span class="pill small {chipClass(o, prop)}">{o.name}</span></button>
       {/if}
     {/each}
     {#if q.trim() && !options(prop).some((o) => o.name.toLowerCase() === q.trim().toLowerCase())}
@@ -192,7 +193,7 @@
     <div class="rl">
       {#each relList as r, i (r.id)}
         <button class="mi" class:sel={i === relSel} onclick={() => toggleRel(r.id)}>
-          <span class="ck">{picked.includes(r.id) ? "☑" : "☐"}</span>{r.title || "Untitled"}
+          <span class="ck" class:on={picked.includes(r.id)}></span>{r.title || "Untitled"}
         </button>
       {:else}
         {#if !q.trim()}<div class="ro">No rows{prop.config.database_id ? "" : " (this relation has no target database)"}</div>{/if}
@@ -211,28 +212,44 @@
     position: fixed;
     inset: 0;
     z-index: 49;
+    background: transparent;
   }
   .pe input {
-    margin-bottom: 4px;
+    margin-bottom: 6px;
   }
   .row {
     display: flex;
-    gap: 14px;
-    padding: 2px 4px;
+    gap: 8px;
+    padding: 4px 2px 2px;
+  }
+  .row .btn {
+    height: 30px;
+    font-size: 13px;
   }
   .ck {
-    width: 14px;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 2px solid var(--ink3);
+    flex: none;
+  }
+  .ck.on {
+    background: var(--acc);
+    border-color: var(--acc);
+    box-shadow: inset 0 0 0 3px var(--surface);
   }
   .rl {
     max-height: 260px;
     overflow-y: auto;
   }
   .mi.sel {
-    background: var(--hair2);
+    background: var(--seg-on);
   }
   .ro {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink2);
-    padding: 6px;
+    padding: 8px;
+    max-width: 300px;
+    line-height: 1.45;
   }
 </style>

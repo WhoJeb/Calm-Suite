@@ -134,7 +134,7 @@ export async function onEvent<T>(name: "data-changed" | "sync-status", handler: 
 
 /** The URLs the app was launched with (cold start), if any. */
 export async function launchUrls(): Promise<string[]> {
-  if (!isTauri) return [];
+  if (!isTauri) return mock.launchUrls();
   return (await deepLinkCurrent().catch(() => null)) ?? [];
 }
 

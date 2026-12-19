@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Switchboard night = Instrument's night. -->
+<!-- Meridian night (the same values as ui/Theme.kt). -->
 <resources>
-    <color name="calm_background">#0D0E0F</color>
-    <color name="calm_surface">#16181A</color>
-    <color name="calm_ink">#ECEDEA</color>
-    <color name="calm_ink2">#9A9EA3</color>
-    <color name="calm_hairline">#26292C</color>
-    <color name="calm_accent">#FF6A2E</color>
+    <color name="calm_background">#0B1420</color>
+    <color name="calm_surface">#172435</color>
+    <color name="calm_ink">#F3F0EC</color>
+    <color name="calm_ink2">#8B96A4</color>
+    <color name="calm_hairline">#293A4B</color>
+    <color name="calm_accent">#FFB99F</color>
+    <color name="calm_accent_text">#FFB99F</color>
 </resources>

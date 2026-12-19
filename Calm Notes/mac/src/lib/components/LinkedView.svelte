@@ -5,10 +5,11 @@
   `attrs` = { database_id, config } where config is a full view config plus
   `type` (table/board/list/calendar/timeline). An empty config means "the
   database's first saved view" (spec decision). The header names the database
-  and view, reads the filter as a short sentence and counts the rows; "open ↗"
-  goes to the database.
+  and view (with its colour square), reads the filter as a short sentence and
+  counts the rows; "Open" goes to the database. Meridian: a rounded box with
+  an eyebrow header.
 
-  "⚙ view" opens this block's OWN settings, right here in the page: the view
+  "View" opens this block's OWN settings, right here in the page: the view
   type, the filter sentence and sorts (the same clickable sentence as on the
   database, "/" to type it), and the date property for a calendar/timeline.
   Changes go into the block's attrs through `update` (a normal block edit, so
@@ -111,24 +112,26 @@
     <div class="lvh"><span class="q">This database is in the Trash or not here yet.</span></div>
   {:else if db && vdb}
     <div class="lvh">
-      <span>{db.page.icon ?? "⌗"}</span>
+      <span class="sq" style:background={app.colourOf(db.page.id)}></span>
       <b>{db.page.title || "Untitled"}</b>
-      <span class="q">· {type}</span>
+      <span class="eyebrow sm">{type}</span>
       {#if words && !editing}<span class="q sentence">{words}</span>{/if}
-      <span class="q n">{rows.length} rows</span>
-      {#if update}<button class="q open" class:on={editing} title="This view's own filter, sort and type" onclick={toggleEditing}>⚙ view</button>{/if}
-      <button class="q open" onclick={() => app.open(db!.page.id)}>open ↗</button>
+      <span class="q n">{rows.length} row{rows.length === 1 ? "" : "s"}</span>
+      {#if update}<button class="chip mute sm" class:on={editing} title="This view's own filter, sort and type" onclick={toggleEditing}>View</button>{/if}
+      <button class="chip mute sm" onclick={() => app.open(db!.page.id)}>Open</button>
     </div>
     {#if editing && update}
       <div class="lve">
+        <div class="tyrow">
         <div class="seg">
-          {#each TYPES as t (t)}<button class:on={t === type} onclick={() => setType(t)}>{t}</button>{/each}
+          {#each TYPES as t (t)}<button class:on={t === type} onclick={() => setType(t)}>{t[0].toUpperCase() + t.slice(1)}</button>{/each}
           {#if type === "calendar" || type === "timeline"}
-            <span class="q dl">date:</span>
+            <span class="q dl">Dates</span>
             <select value={dateProperty(db.properties, config)?.id ?? ""} onchange={(e) => setConfig({ ...config, date_property: (e.target as HTMLSelectElement).value })}>
               {#each db.properties.filter((p) => p.type === "date") as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
             </select>
           {/if}
+        </div>
         </div>
         <FilterSentence {config} properties={vdb.properties} onconfig={setConfig} titleOf={ctx.titleOf} />
       </div>
@@ -152,30 +155,35 @@
 <style>
   .lv {
     border: 1px solid var(--hair);
-    border-radius: 10px;
-    margin: 6px 0 2px;
+    border-radius: 18px;
+    margin: 8px 0 4px;
     overflow: hidden;
-    background: var(--surface);
-    font: 400 13px/20px var(--sans);
+    background: var(--bg);
+    font: 400 14px/20px var(--sans);
     color: var(--ink);
     user-select: none;
   }
   .lvh {
     display: flex;
     align-items: center;
-    gap: 8px;
-    height: 34px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--hair);
-    font-size: 12.5px;
-    background: var(--bg);
+    gap: 10px;
+    height: 50px;
+    padding: 0 12px 0 16px;
+    border-bottom: 1px solid var(--hair2);
+    font-size: 15px;
     white-space: nowrap;
   }
+  .sq {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex: none;
+  }
   .lvh b {
-    font-weight: 600;
+    font-weight: 700;
   }
   .q {
-    font: 11.5px var(--mono);
+    font-size: 13px;
     color: var(--ink2);
   }
   .sentence {
@@ -186,44 +194,41 @@
   .n {
     margin-left: auto;
   }
-  .open:hover,
-  .open.on {
-    color: var(--ink);
+  .chip.sm {
+    height: 28px;
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .chip.on {
+    background: var(--seg-on);
+    border-color: transparent;
+    color: var(--accs);
   }
   .lve {
-    padding: 8px 12px 6px;
-    border-bottom: 1px solid var(--hair);
-    background: var(--bg);
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--hair2);
     user-select: text;
   }
-  .seg {
+  .tyrow {
     display: flex;
     align-items: center;
-    gap: 2px;
-    margin-bottom: 4px;
-  }
-  .seg button {
-    font: 11.5px/22px var(--mono);
-    padding: 0 8px;
-    border-radius: 5px;
-    color: var(--ink2);
-  }
-  .seg button.on {
-    background: var(--ink);
-    color: var(--surface);
+    gap: 10px;
+    margin-bottom: 10px;
   }
   .dl {
-    margin-left: 12px;
+    margin-left: 10px;
   }
-  .seg select {
-    font: 11.5px var(--mono);
+  .tyrow select {
+    font: 500 13px var(--sans);
     border: 1px solid var(--hair);
-    border-radius: 4px;
-    background: var(--surface);
-    height: 22px;
+    border-radius: 999px;
+    background: var(--bg);
+    height: 30px;
+    padding: 0 10px;
+    color: var(--ink);
   }
   .lvb {
-    padding: 10px 12px 12px;
+    padding: 4px 6px 10px;
     overflow-x: auto;
   }
 </style>

@@ -17,8 +17,8 @@
 // A press only becomes a drag after the pointer moves 4px, so a click is
 // still a click.
 //
-// Switchboard look: hairline grid, Geist Mono day numbers, signal orange ONLY
-// for today's number. Colours are the --calm-* variables (views.css).
+// Meridian look: hairline grid, Inter day numbers, today in a peach dot, chips
+// with the row's colour as a left bar. Colours are the --calm-* variables (views.css).
 
 import "./views.css";
 import { addDays, addMonths, daysBetween, monthGrid, monthLabel, weekDays, WEEKDAYS, MONTHS } from "./dates";
@@ -36,6 +36,8 @@ export interface CalendarItem {
   glyph?: string | null;
   /** Written by Ada and not yet reviewed: a small "a" badge. */
   ada?: boolean;
+  /** A CSS colour for the chip's left bar (e.g. the row's project); else the accent. */
+  colour?: string | null;
 }
 
 export type CalendarMode = "month" | "week";
@@ -139,6 +141,7 @@ export function createCalendarView(host: HTMLElement, initial: CalendarOptions):
     const c = h("div", "calm-cal-chip");
     c.dataset.id = it.id;
     c.tabIndex = 0;
+    if (it.colour) c.style.setProperty("--c", it.colour);
     const multi = !!it.end && it.end > it.start;
     if (multi && day > it.start) c.classList.add("is-cont"); // continues from yesterday
     if (multi && day < it.end!) c.classList.add("is-more"); // continues tomorrow

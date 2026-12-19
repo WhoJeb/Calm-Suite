@@ -7,17 +7,16 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,12 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,7 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.calm.notes.core.DatabaseData
@@ -86,9 +85,11 @@ suspend fun loadDatabaseInfo(repo: Repository, id: String, viewIndex: Int): Data
 }
 
 /**
- * A database (spec §13 Android): its saved views as tabs; a table or list as a
- * list of rows, a board one column at a time (swipe between columns), and the
- * calendar / timeline drawn by the editor package's components in a WebView.
+ * A database (spec §13 Android): the eyebrow "DATABASE · 12 ROWS" over its
+ * title, its saved views as pill chips (the open one tinted), then a table or
+ * list as rows with a colour bar, a board as its columns one under the other
+ * (eyebrow + count, cards with a colour bar), and the calendar / timeline drawn
+ * by the editor package's components in a WebView. The peach "+" adds a row.
  */
 @Composable
 fun DatabaseScreen(
@@ -107,49 +108,72 @@ fun DatabaseScreen(
     val db = info.db
     val titleOf: (String) -> String = { id -> info.ctx.titleOf(id) }
 
-    Column(Modifier.fillMaxSize().background(c.background)) {
-        TopBar(back = "Calm Notes", onBack = onBack) {
-            SyncIndicator(snap, onClick = onSync)
-            IconText("+", "New row") { scope.launch { repo.createRow(db.page.id, "").getOrNull()?.let(onOpenRow) } }
-        }
-        Text(
-            listOfNotNull(db.page.str("icon"), db.page.str("title")?.ifEmpty { "Untitled" } ?: "Untitled").joinToString("  "),
-            style = Calm.type.pageTitle, color = c.ink, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
-        )
-        // View tabs: inverted ink marks the open one.
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            db.views.forEachIndexed { i, v ->
-                val on = i == info.viewIndex
-                Text(
-                    "${viewGlyph(v.str("type"))} ${v.str("name") ?: "View"}", style = Calm.type.chip,
-                    color = if (on) c.surface else c.ink2,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) c.ink else Color.Transparent)
-                        .clickable { onSelectView(i) }.padding(horizontal = 10.dp, vertical = 8.dp),
-                )
+    Box(Modifier.fillMaxSize().background(c.background)) {
+        Column(Modifier.fillMaxSize()) {
+            TopBar(back = "Calm Notes", onBack = onBack) { SyncIndicator(snap, onClick = onSync) }
+            ScreenHeader("Database · ${info.rows.size} row${if (info.rows.size == 1) "" else "s"}", db.page.str("title") ?: "", Modifier.padding(top = 0.dp))
+            // The saved views: outlined pills, the open one tinted peach.
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                db.views.forEachIndexed { i, v ->
+                    OutlineChip(v.str("name") ?: "View", selected = i == info.viewIndex, height = 34.dp, onClick = { onSelectView(i) })
+                }
             }
-            Text("${info.rows.size} rows", style = Calm.type.monoSmall, color = c.ink3, modifier = Modifier.align(Alignment.CenterVertically).padding(start = 6.dp))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (info.type) {
+                    "board" -> BoardView(info, titleOf, onOpenRow,
+                        onMove = { row, prop, key -> scope.launch { repo.setProperty(row, prop.id, Views.valueForGroup(prop, key)); onReload() } },
+                        onNew = { prop, key -> scope.launch {
+                            val v = Views.valueForGroup(prop, key)
+                            repo.createRow(db.page.id, "", if (v != null) mapOf(prop.id to v) else emptyMap()).getOrNull()?.let(onOpenRow)
+                        } })
+                    "calendar", "timeline" -> WebDatabaseView(repo, info, dark, onOpenRow, onReload)
+                    else -> RowList(info, titleOf, onOpenRow)
+                }
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Hairline()
-        when (info.type) {
-            "board" -> BoardView(info, titleOf, onOpenRow,
-                onMove = { row, prop, key -> scope.launch { repo.setProperty(row, prop.id, Views.valueForGroup(prop, key)); onReload() } },
-                onNew = { prop, key -> scope.launch {
-                    val v = Views.valueForGroup(prop, key)
-                    repo.createRow(db.page.id, "", if (v != null) mapOf(prop.id to v) else emptyMap()).getOrNull()?.let(onOpenRow)
-                } })
-            "calendar", "timeline" -> WebDatabaseView(repo, info, dark, onOpenRow, onReload)
-            else -> RowList(info, titleOf, onOpenRow)
+        Fab("New row", Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
+            scope.launch { repo.createRow(db.page.id, "").getOrNull()?.let(onOpenRow) }
         }
     }
 }
 
-private fun viewGlyph(type: String?) = when (type) {
-    "board" -> "▥"; "calendar" -> "▦"; "timeline" -> "▤"; "gallery" -> "▣"; "list" -> "☰"; else -> "▤"
+/** A row's colour (its left bar): its first coloured select option, else its database's colour. */
+@Composable
+fun rowColour(row: JsonObject, info: DatabaseInfo, titleOf: (String) -> String): Color {
+    for (p in info.db.properties) {
+        if (p.type != "select") continue
+        val look = PropertyFormat.looks(p, row, info.ctx, titleOf, info.db.properties).firstOrNull() ?: continue
+        optionColour(look)?.let { return it }
+    }
+    return swatchForId(info.db.page.id)
 }
 
-/** Table and list views: one line per row with its first values as chips. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A row's second line: its other values, the date first. A past date on a row
+ * that isn't done reads "Overdue · Sat 12 Dec", in rose.
+ */
+@Composable
+private fun rowSubtitle(looks: List<ValueLook>, done: Boolean): AnnotatedString {
+    val c = Calm.colors
+    val date = looks.firstOrNull { it.type == "date" }
+    val rest = looks.filter { it !== date && it.type != "status" }.take(2).map { it.text }
+    val overdue = date?.overdue == true && !done
+    return buildAnnotatedString {
+        if (date != null) {
+            if (overdue) withStyle(SpanStyle(color = c.danger)) { append("Overdue · ${date.text}") } else append(date.text)
+        }
+        rest.forEach { if (length > 0) append(" · "); append(it) }
+    }
+}
+
+/** Is the row in its status's "done" group? */
+private fun isDone(row: JsonObject, info: DatabaseInfo, titleOf: (String) -> String): Boolean =
+    info.db.properties.filter { it.type == "status" }.any { p ->
+        PropertyFormat.looks(p, row, info.ctx, titleOf, info.db.properties).any { it.statusGroup == "done" }
+    }
+
+/** Table and list views: one row per line, a colour bar, the title, its status pill and other values. */
 @Composable
 fun RowList(info: DatabaseInfo, titleOf: (String) -> String, onOpenRow: (String) -> Unit) {
     val c = Calm.colors
@@ -160,30 +184,35 @@ fun RowList(info: DatabaseInfo, titleOf: (String) -> String, onOpenRow: (String)
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
+        item { Hairline() }
         items(info.rows, key = { it.id }) { row ->
-            Column(Modifier.fillMaxWidth().clickable { onOpenRow(row.id) }.padding(horizontal = 20.dp, vertical = 10.dp)) {
-                val title = row.str("title") ?: ""
-                Text(listOfNotNull(row.str("icon"), title.ifEmpty { "Untitled" }).joinToString("  "), style = Calm.type.row,
-                    color = if (title.isEmpty()) c.ink3 else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val looks = props.flatMap { p -> PropertyFormat.looks(p, row, info.ctx, titleOf, info.db.properties) }.take(4)
-                if (looks.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        looks.forEach { Chip(it.text, washFor(it), it.glyph) }
-                    }
+            val looks = props.flatMap { p -> PropertyFormat.looks(p, row, info.ctx, titleOf, info.db.properties) }
+            val status = looks.firstOrNull { it.type == "status" }
+            val sub = rowSubtitle(looks, isDone(row, info, titleOf))
+            Row(Modifier.fillMaxWidth().clickable { onOpenRow(row.id) }.height(IntrinsicSize.Min).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(rowColour(row, info, titleOf)))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    val title = row.str("title") ?: ""
+                    Text(title.ifEmpty { "Untitled" }, style = Calm.type.row, color = if (title.isEmpty()) c.ink3 else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) Text(sub, style = Calm.type.small, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp))
                 }
+                if (status != null) { Spacer(Modifier.width(10.dp)); ValueChip(status, height = 24.dp) }
             }
             Hairline(color = c.hairline2)
         }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }
 
 /**
- * A board on a phone: ONE column fills the screen, swipe sideways for the next
- * (a row of column names on top shows where you are and jumps there). Long-press
- * a card to move it to another column.
+ * A board on a phone: its columns one under the other, each an eyebrow with a
+ * count over its cards (colour bar, title, the row's date and values). Tap a
+ * card to open it; long-press to move it to another column; "+ New" under a
+ * column adds a row there.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BoardView(
     info: DatabaseInfo,
@@ -193,7 +222,6 @@ fun BoardView(
     onNew: (PropertyDef, String) -> Unit,
 ) {
     val c = Calm.colors
-    val scope = rememberCoroutineScope()
     val prop = Views.boardProperty(info.db.properties, info.config)
     if (prop == null) {
         Text("A board needs a select or status property to make its columns. Add one on the Mac.", style = Calm.type.small,
@@ -201,64 +229,51 @@ fun BoardView(
         return
     }
     val groups = Views.groupRows(info.rows, prop)
-    val pager = rememberPagerState { groups.size }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(c.band).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            groups.forEachIndexed { i, g ->
-                val on = i == pager.currentPage
-                Text("${g.option?.glyph ?: "○"} ${g.label} ${g.rows.size}", style = Calm.type.chip, color = if (on) c.surface else c.ink2,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) c.ink else Color.Transparent)
-                        .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(horizontal = 10.dp, vertical = 7.dp))
+    val others = info.db.properties.filter { it.type != "title" && it.id != prop.id }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        for (g in groups) {
+            item(key = "h-" + g.key) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Eyebrow(g.label, color = c.ink, style = Calm.type.label)
+                    Spacer(Modifier.width(8.dp))
+                    Text(g.rows.size.toString(), style = Calm.type.mono, color = c.ink2)
+                }
+            }
+            items(g.rows, key = { g.key + "/" + it.id }) { row -> BoardCard(row, g, groups, prop, others, info, titleOf, onOpenRow, onMove) }
+            item(key = "n-" + g.key) {
+                Text("+ New", style = Calm.type.small, color = c.ink2, modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                    .clickable(onClickLabel = "New row in ${g.label}") { onNew(prop, g.key) }.padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 16.dp))
             }
         }
-        Hairline()
-        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-            BoardColumn(groups[page], groups, prop, info, titleOf, onOpenRow, onMove, onNew)
-        }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BoardColumn(
-    g: Group, all: List<Group>, prop: PropertyDef, info: DatabaseInfo, titleOf: (String) -> String,
-    onOpenRow: (String) -> Unit, onMove: (String, PropertyDef, String) -> Unit, onNew: (PropertyDef, String) -> Unit,
+private fun BoardCard(
+    row: JsonObject, g: Group, all: List<Group>, prop: PropertyDef, others: List<PropertyDef>, info: DatabaseInfo,
+    titleOf: (String) -> String, onOpenRow: (String) -> Unit, onMove: (String, PropertyDef, String) -> Unit,
 ) {
     val c = Calm.colors
-    val others = info.db.properties.filter { it.type != "title" && it.id != prop.id }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        item { Spacer(Modifier.height(10.dp)) }
-        items(g.rows, key = { it.id }) { row ->
-            var menu by remember { mutableStateOf(false) }
-            Box(Modifier.padding(bottom = 8.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.surface).border(1.dp, c.hairline, RoundedCornerShape(8.dp))
-                        .combinedClickable(onClick = { onOpenRow(row.id) }, onLongClick = { menu = true }, onLongClickLabel = "Move to column")
-                        .padding(12.dp),
-                ) {
-                    val title = row.str("title") ?: ""
-                    Text(title.ifEmpty { "Untitled" }, style = Calm.type.row, color = if (title.isEmpty()) c.ink3 else c.ink)
-                    val looks = others.flatMap { p -> PropertyFormat.looks(p, row, info.ctx, titleOf, info.db.properties) }.take(3)
-                    if (looks.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            looks.forEach { Chip(it.text, washFor(it), it.glyph) }
-                        }
-                    }
-                }
-                DropdownMenu(menu, { menu = false }, containerColor = c.surface) {
-                    all.filter { it.key != g.key }.forEach { target ->
-                        DropdownMenuItem(text = { Text("→ ${target.label}", style = Calm.type.ui) }, onClick = { menu = false; onMove(row.id, prop, target.key) })
-                    }
-                }
-            }
-        }
-        item {
-            Text("+ New", style = Calm.type.mono, color = c.ink2, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(8.dp)).clickable { onNew(prop, g.key) }.padding(vertical = 14.dp, horizontal = 4.dp))
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface)
+            .combinedClickable(onClick = { onOpenRow(row.id) }, onLongClick = { menu = true }, onLongClickLabel = "Move to column")
+            .height(IntrinsicSize.Min).padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(rowColour(row, info, titleOf)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            val title = row.str("title") ?: ""
+            Text(title.ifEmpty { "Untitled" }, style = Calm.type.row, color = if (title.isEmpty()) c.ink3 else c.ink)
+            val looks = others.flatMap { p -> PropertyFormat.looks(p, row, info.ctx, titleOf, info.db.properties) }
+            val sub = rowSubtitle(looks, isDone(row, info, titleOf))
+            if (sub.isNotEmpty()) Text(sub, style = Calm.type.small, color = c.ink2, modifier = Modifier.padding(top = 3.dp))
         }
     }
+    if (menu) ActionSheet("Move to", all.filter { it.key != g.key }.map { target -> SheetItem(target.label) { onMove(row.id, prop, target.key) } },
+        onDismiss = { menu = false })
 }
 
 /**
@@ -274,7 +289,7 @@ fun WebDatabaseView(repo: Repository, info: DatabaseInfo, dark: Boolean, onOpenR
     val current by rememberUpdatedState(info)
     var web by remember { mutableStateOf<WebView?>(null) }
     var ready by remember { mutableStateOf(false) }
-    val bg = c.surface.toArgb()
+    val bg = c.background.toArgb()
     val theme = if (dark) "dark" else "light"
 
     fun show() {

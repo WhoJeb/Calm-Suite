@@ -42,7 +42,7 @@ import kotlinx.serialization.json.longOrNull
  * There are no foreign keys between synced tables on purpose: rows arrive from
  * the server in any order (a block before its page).
  *
- * Local-only tables: `outbox` (spec §9), `kv` (server URL, token, cursor, theme),
+ * Local-only tables: `outbox` (spec §9), `kv` (server URL, token, cursor),
  * `asset_uploads` (which files the server is known to have) and `search_index`
  * (FTS4 full-text index for offline search).
  */

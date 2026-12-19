@@ -1,6 +1,8 @@
 <!--
-  The left column: Favourites (⌘1), Pages (⌘2, the tree) and Databases (⌘3),
-  then Trash. Each tree row is one PLACEMENT, so a page shown in two places
+  The left column: the "Search or command" box (⌘K), then Favourites (⌘1),
+  Pages (⌘2, the tree) and Databases (⌘3), then Trash and Settings. Rows carry
+  a small coloured square (a page's swatch); a page with subpages shows its
+  disclosure triangle instead. Each tree row is one PLACEMENT, so a page shown in two places
   ("Also show in…") appears twice and each copy expands on its own.
 
   Drag a row onto another: the top quarter drops before it, the bottom quarter
@@ -121,14 +123,19 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav class="side" bind:this={sideEl} onkeydown={keyNav}>
+  <button class="qa" onclick={() => (app.paletteOpen = true)}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
+    <span>Search or command</span><kbd>⌘K</kbd>
+  </button>
+
   <section data-section="favourites">
     <div class="lab"><span>Favourites</span><kbd>⌘1</kbd></div>
     <button class="row" onclick={() => app.today()}>
-      <span class="tw"></span><span class="g">◇</span><span class="t">{todayLabel}</span>
+      <span class="g" style:background="var(--acc)"></span><span class="t">{todayLabel}</span>
     </button>
     {#each favourites as p (p.id)}
       <button class="row" class:sel={selected(p.id)} onclick={() => app.open(p.id)} oncontextmenu={(e) => openMenu(e, p, null)}>
-        <span class="tw"></span><span class="g">{p.icon ?? (p.is_database ? "⌗" : "¶")}</span><span class="t">{p.title || "Untitled"}</span>
+        <span class="g" style:background={app.colourOf(p.id)}></span><span class="t">{p.title || "Untitled"}</span>
         {#if p.is_database}<span class="n">{app.sidebar.row_counts[p.id] ?? 0}</span>{/if}
       </button>
     {/each}
@@ -140,13 +147,14 @@
       <span class="labtools"><button class="add" title="New page (⌘N)" onclick={() => app.newPage(null)}>+</button><kbd>⌘2</kbd></span>
     </div>
     {#each treeRows as row (row.placement.id + row.path.join("/"))}
+      {@const sel = selected(row.page.id, row.path)}
       <button
         class="row"
-        class:sel={selected(row.page.id, row.path)}
+        class:sel
         class:drop-before={dropAt?.id === row.placement.id && dropAt.where === "before"}
         class:drop-after={dropAt?.id === row.placement.id && dropAt.where === "after"}
         class:drop-inside={dropAt?.id === row.placement.id && dropAt.where === "inside"}
-        style:padding-left="{8 + row.depth * 14}px"
+        style:padding-left="{10 + row.depth * 18}px"
         draggable="true"
         ondragstart={(e) => { dragging = row.placement; e.dataTransfer?.setData("text/plain", row.page.id); }}
         ondragend={() => { dragging = null; dropAt = null; }}
@@ -156,12 +164,13 @@
         onclick={() => app.open(row.page.id, row.path)}
         oncontextmenu={(e) => openMenu(e, row.page, row.placement)}
       >
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <span class="tw" onclick={(e) => { if (row.hasChildren) { e.stopPropagation(); app.toggleExpanded(row.placement.id); } }}>
-          {row.hasChildren ? (row.expanded ? "▾" : "▸") : ""}
-        </span>
-        <span class="g">{row.page.icon ?? (row.page.is_database ? "⌗" : "¶")}</span>
+        {#if row.hasChildren}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <span class="tw" onclick={(e) => { e.stopPropagation(); app.toggleExpanded(row.placement.id); }}>{row.expanded ? "▾" : "▸"}</span>
+        {:else}
+          <span class="g" style:background={sel || row.page.is_database ? app.colourOf(row.page.id) : "var(--hair)"}></span>
+        {/if}
         <span class="t">{row.page.title || "Untitled"}</span>
         {#if row.page.ada_unreviewed}<span class="av" title="Added by Ada, not reviewed yet">a</span>{/if}
         {#if !row.expanded && childCount(row.page.id) > 12}<span class="n">{childCount(row.page.id)}</span>{/if}
@@ -177,15 +186,21 @@
     </div>
     {#each databases as p (p.id)}
       <button class="row" class:sel={selected(p.id)} onclick={() => app.open(p.id, [p.id])} oncontextmenu={(e) => openMenu(e, p, app.sidebar.placements.find((pl) => pl.page_id === p.id && !pl.parent_page_id) ?? null)}>
-        <span class="tw"></span><span class="g">{p.icon ?? "⌗"}</span><span class="t">{p.title || "Untitled"}</span>
+        <span class="g" style:background={app.colourOf(p.id)}></span><span class="t">{p.title || "Untitled"}</span>
         <span class="n">{app.sidebar.row_counts[p.id] ?? 0}</span>
       </button>
     {/each}
   </section>
 
   <div class="foot">
-    <button class="row" class:sel={app.route.kind === "trash"} onclick={() => app.go({ kind: "trash" })}><span class="tw"></span><span class="g">⌫</span><span class="t">Trash</span></button>
-    <button class="row" class:sel={app.route.kind === "settings"} onclick={() => app.go({ kind: "settings" })}><span class="tw"></span><span class="g">⚙</span><span class="t">Settings</span><span class="n">⌘,</span></button>
+    <button class="row" class:sel={app.route.kind === "trash"} onclick={() => app.go({ kind: "trash" })}>
+      <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+      <span class="t">Trash</span>
+    </button>
+    <button class="row" class:sel={app.route.kind === "settings"} onclick={() => app.go({ kind: "settings" })}>
+      <svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4" /></svg>
+      <span class="t">Settings</span><span class="n">⌘,</span>
+    </button>
   </div>
 </nav>
 
@@ -220,20 +235,49 @@
 
 <style>
   .side {
-    background: var(--band);
+    background: var(--bg);
     border-right: 1px solid var(--hair);
-    padding: 14px 10px;
+    padding: 16px 14px 12px;
     overflow: auto;
     display: flex;
     flex-direction: column;
     min-height: 0;
   }
+  .qa {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    flex: none;
+    padding: 0 8px 0 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    font-size: 14px;
+    color: var(--ink2);
+    text-align: left;
+  }
+  .qa span {
+    flex: 1;
+  }
+  .qa:hover {
+    border-color: var(--ink3);
+  }
+  .qa kbd {
+    font-size: 12px;
+  }
   .lab {
     padding: 0 8px;
-    margin: 14px 0 4px;
+    margin: 22px 0 6px;
+    height: 20px;
   }
-  section:first-child .lab {
-    margin-top: 0;
+  .lab kbd,
+  .add {
+    opacity: 0;
+  }
+  .side:hover .lab kbd,
+  .lab:hover .add {
+    opacity: 1;
   }
   .labtools {
     display: flex;
@@ -241,23 +285,30 @@
     align-items: center;
   }
   .add {
-    color: var(--ink3);
-    font-size: 14px;
+    color: var(--ink2);
+    font-size: 16px;
+    font-weight: 600;
     line-height: 1;
-    opacity: 0;
+    letter-spacing: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
   }
-  .lab:hover .add {
-    opacity: 1;
+  .add:hover {
+    color: var(--ink);
+    background: var(--surface);
   }
   .row {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 10px;
     width: 100%;
-    height: 26px;
-    padding: 0 8px;
-    border-radius: 6px;
-    font-size: 13px;
+    height: 34px;
+    flex: none;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    font-weight: 500;
     color: var(--ink);
     white-space: nowrap;
     text-align: left;
@@ -265,76 +316,84 @@
     position: relative;
   }
   .row:hover {
-    background: var(--hair2);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
   }
   .row:focus-visible {
-    box-shadow: inset 0 0 0 1.5px var(--acc);
+    box-shadow: inset 0 0 0 2px var(--acc);
+  }
+  .row.sel {
+    background: var(--surface);
   }
   .row .t {
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
   }
   .row .g {
-    width: 14px;
-    text-align: center;
-    font-size: 10px;
-    color: var(--ink2);
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
     flex: none;
   }
   .row .tw {
     width: 10px;
-    color: var(--ink3);
-    font-size: 9px;
+    color: var(--ink2);
+    font-size: 11px;
     flex: none;
+    text-align: center;
+  }
+  .row .ic {
+    flex: none;
+    color: var(--ink2);
+    margin-left: -2px;
   }
   .row .n {
     margin-left: auto;
-    font: 11px var(--mono);
+    padding-left: 8px;
+    font-size: 12.5px;
+    font-weight: 400;
     color: var(--ink2);
+    font-variant-numeric: tabular-nums;
   }
   .row .av {
-    font: 600 9px var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
     border: 1px solid var(--hair);
-    border-radius: 3px;
-    padding: 0 3px;
+    border-radius: 4px;
+    padding: 0 4px;
     color: var(--ink2);
     margin-left: auto;
-    line-height: 13px;
-  }
-  .row.sel {
-    background: var(--ink);
-    color: var(--surface);
-  }
-  .row.sel .g,
-  .row.sel .tw,
-  .row.sel .n,
-  .row.sel .av {
-    color: var(--surface);
-    opacity: 0.75;
+    line-height: 14px;
   }
   .drop-inside {
-    box-shadow: inset 0 0 0 1.5px var(--acc);
+    box-shadow: inset 0 0 0 2px var(--acc);
   }
   .drop-before::before,
   .drop-after::after {
     content: "";
     position: absolute;
-    left: 8px;
-    right: 8px;
-    height: 2px;
+    left: 10px;
+    right: 10px;
+    height: 3px;
+    border-radius: 2px;
     background: var(--acc);
   }
   .drop-before::before {
-    top: -1px;
+    top: -2px;
   }
   .drop-after::after {
-    bottom: -1px;
+    bottom: -2px;
   }
   .foot {
     margin-top: auto;
-    padding-top: 14px;
+    padding-top: 18px;
   }
   .foot .row {
     color: var(--ink2);
+    height: 32px;
+    font-size: 13.5px;
+  }
+  .foot .row.sel {
+    color: var(--ink);
   }
 </style>

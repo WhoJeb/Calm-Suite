@@ -79,7 +79,7 @@
     <div class="list">
       {#each options as o, i (o.id ?? "top")}
         <button class="mi" class:on={i === sel} onmouseenter={() => (sel = i)} onclick={() => onpick(o.id)}>
-          <span class="g">{o.icon}</span>{o.label}
+          <span class="g">{#if o.id}<i style:background={app.colourOf(o.id)}></i>{:else}{o.icon}{/if}</span>{o.label}
         </button>
       {:else}
         <div class="none">Nothing found</div>
@@ -99,59 +99,70 @@
     padding-top: 14vh;
   }
   .picker {
-    width: 440px;
+    width: 460px;
     background: var(--surface);
     border: 1px solid var(--hair);
-    border-radius: 10px;
+    border-radius: 18px;
     box-shadow: var(--shadow);
-    padding: 10px;
+    padding: 14px;
   }
   .pt {
-    font: 500 10.5px/16px var(--sans);
-    letter-spacing: 0.07em;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--ink2);
-    margin: 0 2px 8px;
+    margin: 2px 4px 10px;
   }
   input {
     width: 100%;
-    height: 32px;
+    height: 40px;
     border: 1px solid var(--hair);
-    border-radius: 7px;
+    border-radius: 12px;
     background: var(--bg);
-    padding: 0 10px;
+    padding: 0 12px;
     outline: none;
-    font-size: 13px;
+    font-size: 15px;
+  }
+  input:focus {
+    border-color: var(--acc);
   }
   .list {
-    margin-top: 6px;
-    max-height: 320px;
+    margin-top: 8px;
+    max-height: 340px;
     overflow: auto;
   }
   .mi {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
     width: 100%;
-    height: 28px;
-    padding: 0 8px;
-    border-radius: 6px;
-    font-size: 13px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    font-weight: 500;
     text-align: left;
   }
   .mi.on {
-    background: var(--ink);
-    color: var(--surface);
+    background: var(--seg-on);
   }
   .g {
     width: 14px;
-    text-align: center;
-    font-size: 10px;
-    opacity: 0.7;
-  }
-  .none {
+    display: grid;
+    place-items: center;
     font-size: 12px;
     color: var(--ink2);
-    padding: 8px;
+  }
+  .g i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: block;
+  }
+  .none {
+    font-size: 13px;
+    color: var(--ink2);
+    padding: 10px;
   }
 </style>

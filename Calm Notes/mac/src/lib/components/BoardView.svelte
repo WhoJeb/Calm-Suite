@@ -3,11 +3,13 @@
   or select, or checked/unchecked), every option shown even when empty so you
   can drop into it. Drag a card to another column to change that value. Click
   a card to open the row as a page; "+" under a column adds a row with that value.
-  Cards show the view's visible properties as small chips/values.
+  Cards (Meridian) sit on the raised surface with a bar in the row's colour,
+  the title in 600 and the view's visible properties underneath.
 -->
 <script lang="ts">
   import { app } from "$lib/app.svelte";
   import { boardProperty, chipClass, display, groupRows, setValue, type ViewContext } from "$lib/views";
+  import { rowColour } from "$lib/look";
   import type { DatabaseData, Page, ViewConfig } from "$lib/types";
   import Value from "./Value.svelte";
 
@@ -69,7 +71,8 @@
         ondrop={(e) => { e.preventDefault(); void drop(col.key); }}
       >
         <div class="bh">
-          <span class="chip {chipClass(col.option, prop)}">{#if col.option?.glyph}<span class="gl">{col.option.glyph}</span>{/if}{col.label}</span>
+          <span class="dot pill {chipClass(col.option, prop)}"></span>
+          <span class="eyebrow sm">{col.label}</span>
           <span class="n">{col.rows.length}</span>
         </div>
         {#each col.rows as row (row.id)}
@@ -79,6 +82,7 @@
             ondragstart={(e) => { dragging = row; e.dataTransfer?.setData("text/plain", row.id); }}
             ondragend={() => { dragging = null; over = null; }}
             onclick={() => onopen(row)}
+            style:--bar={rowColour(row, db.properties, db.page.id)}
           >
             <div class="t">{row.title || "Untitled"}{#if row.ada_unreviewed}<span class="av">a</span>{/if}</div>
             {#if shown.length}
@@ -94,7 +98,7 @@
           </button>
         {/each}
         {#if onnew}
-          <button class="tool add" onclick={() => onnew({ [`prop:${prop.id}`]: prop.type === "checkbox" ? col.key === "true" : col.key || null })}>+ New</button>
+          <button class="add" onclick={() => onnew({ [`prop:${prop.id}`]: prop.type === "checkbox" ? col.key === "true" : col.key || null })}>+ New</button>
         {/if}
       </div>
     {/each}
@@ -104,76 +108,101 @@
 <style>
   .board {
     display: grid;
-    gap: 10px;
+    gap: 16px;
     overflow-x: auto;
+    padding-bottom: 8px;
   }
   .bcol {
-    border-radius: 8px;
-    padding: 4px;
-    min-height: 60px;
+    border-radius: 18px;
+    padding: 6px;
+    min-height: 80px;
   }
   .bcol.over {
-    box-shadow: inset 0 0 0 1.5px var(--acc);
+    background: var(--seg-on);
   }
   .bh {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font: 500 11.5px/20px var(--sans);
-    color: var(--ink2);
+    gap: 9px;
+    height: 32px;
+    padding: 0 6px;
     margin-bottom: 6px;
   }
-  .bh .chip {
-    height: 18px;
-    font-size: 11px;
+  .bh .eyebrow {
+    color: var(--ink);
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    min-width: 0;
+    padding: 0;
+    border-radius: 3px;
   }
   .bh .n {
-    font-family: var(--mono);
-    color: var(--ink3);
+    font-size: 13px;
+    color: var(--ink2);
+    font-variant-numeric: tabular-nums;
   }
   .card {
     display: block;
+    position: relative;
     width: 100%;
     text-align: left;
-    border: 1px solid var(--hair);
-    border-radius: 7px;
-    padding: 7px 9px;
-    margin-bottom: 6px;
+    border-radius: 14px;
+    padding: 12px 14px 12px 22px;
+    margin-bottom: 10px;
     background: var(--surface);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--bar);
   }
   .card:hover {
-    border-color: var(--ink3);
+    box-shadow: 0 0 0 1px var(--hair);
   }
   .card .t {
-    font: 500 12.5px/18px var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
   }
   .card .m {
     display: flex;
-    gap: 6px;
-    margin-top: 5px;
+    gap: 6px 12px;
+    margin-top: 8px;
     flex-wrap: wrap;
-    font: 11px var(--mono);
+    font-size: 13px;
     color: var(--ink2);
     align-items: center;
   }
   .card .v {
     display: inline-flex;
-    gap: 4px;
+    gap: 6px;
   }
   .av {
-    font: 600 9px var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
     border: 1px solid var(--hair);
-    border-radius: 3px;
-    padding: 0 3px;
+    border-radius: 4px;
+    padding: 0 4px;
     color: var(--ink2);
-    margin-left: 6px;
+    margin-left: 8px;
   }
   .add {
-    padding: 2px 6px;
+    font-size: 14px;
+    color: var(--ink2);
+    padding: 6px 8px;
+  }
+  .add:hover {
+    color: var(--accs);
   }
   .empty {
     color: var(--ink2);
-    font-size: 13px;
+    font-size: 14px;
   }
 </style>

@@ -10,6 +10,7 @@
   view's `end_property` if set, else from the date value's own `end`.
 -->
 <script lang="ts">
+  import { rowColour } from "$lib/look";
   import { onMount } from "svelte";
   import { createTimelineView, type TimelineOptions, type ViewHandle } from "@calm/notes-editor";
   import { app } from "$lib/app.svelte";
@@ -52,7 +53,10 @@
 
   function options(): TimelineOptions {
     return {
-      items: timelineItems(rows, db.properties, config),
+      items: timelineItems(rows, db.properties, config).map((it) => {
+        const row = rows.find((r) => r.id === it.id);
+        return { ...it, colour: row ? rowColour(row, db.properties, db.page.id) : null };
+      }),
       today: ctx.today,
       scale: config.timeline_scale ?? "week",
       compact,
@@ -77,13 +81,14 @@
 </script>
 
 {#if !dateProp}
-  <p class="empty">A timeline needs a date property. Add one under “◫ properties”, then pick it with “date:”.</p>
+  <p class="empty">A timeline needs a date property. Add one from the database’s ⋯ menu, then pick it with the “Dates” chip.</p>
 {/if}
 <div class="tl" bind:this={el}></div>
 
 <style>
   .empty {
-    font: 12px var(--mono);
+    font-size: 14px;
     color: var(--ink2);
+    margin: 0 0 12px;
   }
 </style>

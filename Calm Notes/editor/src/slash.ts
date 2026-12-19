@@ -1,4 +1,4 @@
-// The slash menu: type "/" to insert or convert a block (Switchboard mockup).
+// The slash menu: type "/" to insert or convert a block.
 //
 // Grouped, filterable, keyboard-driven. Every row shows its Markdown shortcut
 // on the right, so using the menu teaches the shortcuts. ⏎ inserts, ⇥
@@ -19,31 +19,33 @@ interface SlashEntry {
   label: string;
   group: string;
   icon: string;
+  /** The quiet line under the label in the menu. */
+  detail?: string;
   hint: string;
   keywords: string;
   data?: Record<string, unknown>;
 }
 
 export const SLASH_ENTRIES: SlashEntry[] = [
-  { type: "paragraph", label: "Text", group: "Text", icon: "¶", hint: "", keywords: "paragraph plain" },
-  { type: "heading_1", label: "Heading 1", group: "Text", icon: "H1", hint: "#", keywords: "h1 title big" },
-  { type: "heading_2", label: "Heading 2", group: "Text", icon: "H2", hint: "##", keywords: "h2 subtitle" },
-  { type: "heading_3", label: "Heading 3", group: "Text", icon: "H3", hint: "###", keywords: "h3" },
-  { type: "bulleted_list_item", label: "Bulleted list", group: "Text", icon: "•", hint: "-", keywords: "bullet ul unordered" },
-  { type: "numbered_list_item", label: "Numbered list", group: "Text", icon: "1.", hint: "1.", keywords: "number ol ordered" },
-  { type: "to_do", label: "To-do list", group: "Text", icon: "[ ]", hint: "[]", keywords: "todo task checkbox check" },
-  { type: "toggle", label: "Toggle", group: "Text", icon: "▸", hint: ">>", keywords: "collapse details fold" },
-  { type: "quote", label: "Quote", group: "Text", icon: "”", hint: ">", keywords: "blockquote citation" },
-  { type: "callout", label: "Callout", group: "Text", icon: "!", hint: ">!", keywords: "note tip warning info" },
-  { type: "divider", label: "Divider", group: "Text", icon: "—", hint: "---", keywords: "rule line hr separator" },
-  { type: "code", label: "Code block", group: "Code & diagrams", icon: "{}", hint: "```", keywords: "snippet program source" },
-  { type: "mermaid", label: "Mermaid diagram", group: "Code & diagrams", icon: "◇→", hint: "```mmd", keywords: "diagram chart flow graph" },
-  { type: "image", label: "Image", group: "Media", icon: "▣", hint: "/img", keywords: "picture photo" },
-  { type: "file", label: "File", group: "Media", icon: "▤", hint: "/file", keywords: "attachment upload pdf" },
-  { type: "bookmark", label: "Bookmark", group: "Media", icon: "↗", hint: "/link", keywords: "url web link embed" },
-  { type: "page_link", label: "Link to page", group: "Pages & databases", icon: "→", hint: "[[", keywords: "page child link" },
-  { type: "linked_view", label: "Linked view of database", group: "Pages & databases", icon: "⌗", hint: "/view", keywords: "database table board view" },
-  { type: "table_of_contents", label: "Table of contents", group: "Pages & databases", icon: "≡", hint: "/toc", keywords: "toc outline headings" },
+  { type: "paragraph", label: "Text", group: "Text", detail: "Plain text", icon: "¶", hint: "", keywords: "paragraph plain" },
+  { type: "heading_1", label: "Heading 1", group: "Text", detail: "Big section title", icon: "H1", hint: "#", keywords: "h1 title big" },
+  { type: "heading_2", label: "Heading 2", group: "Text", detail: "Medium section title", icon: "H2", hint: "##", keywords: "h2 subtitle" },
+  { type: "heading_3", label: "Heading 3", group: "Text", detail: "Small section title", icon: "H3", hint: "###", keywords: "h3" },
+  { type: "bulleted_list_item", label: "Bulleted list", group: "Text", detail: "Simple list", icon: "•", hint: "-", keywords: "bullet ul unordered" },
+  { type: "numbered_list_item", label: "Numbered list", group: "Text", detail: "List with numbers", icon: "1.", hint: "1.", keywords: "number ol ordered" },
+  { type: "to_do", label: "To-do list", group: "Text", detail: "Checkbox list", icon: "☐", hint: "[]", keywords: "todo task checkbox check" },
+  { type: "toggle", label: "Toggle", group: "Text", detail: "Fold content away", icon: "▸", hint: ">>", keywords: "collapse details fold" },
+  { type: "quote", label: "Quote", group: "Text", detail: "Quoted text", icon: "”", hint: ">", keywords: "blockquote citation" },
+  { type: "callout", label: "Callout", group: "Text", detail: "Panel that stands out", icon: "!", hint: ">!", keywords: "note tip warning info" },
+  { type: "divider", label: "Divider", group: "Text", detail: "A thin line", icon: "—", hint: "---", keywords: "rule line hr separator" },
+  { type: "code", label: "Code block", group: "Code & diagrams", detail: "Code with highlighting", icon: "{}", hint: "```", keywords: "snippet program source" },
+  { type: "mermaid", label: "Mermaid diagram", group: "Code & diagrams", detail: "Diagram from text", icon: "◇→", hint: "```mmd", keywords: "diagram chart flow graph" },
+  { type: "image", label: "Image", group: "Media", detail: "Upload a picture", icon: "▣", hint: "/img", keywords: "picture photo" },
+  { type: "file", label: "File", group: "Media", detail: "Attach any file", icon: "▤", hint: "/file", keywords: "attachment upload pdf" },
+  { type: "bookmark", label: "Bookmark", group: "Media", detail: "Card for a web link", icon: "↗", hint: "/link", keywords: "url web link embed" },
+  { type: "page_link", label: "Link to page", group: "Pages & databases", detail: "Link to another page", icon: "→", hint: "[[", keywords: "page child link" },
+  { type: "linked_view", label: "Linked view of database", group: "Pages & databases", detail: "Show a view of a database", icon: "⌗", hint: "/view", keywords: "database table board view" },
+  { type: "table_of_contents", label: "Table of contents", group: "Pages & databases", detail: "The page's headings", icon: "≡", hint: "/toc", keywords: "toc outline headings" },
 ];
 
 /** Filter the menu: label words, keywords, or the shortcut itself. */
@@ -99,7 +101,7 @@ export function slashPlugin() {
       return before === "" || /\s/.test(before);
     },
     items(query): SuggestItem[] {
-      return filterSlash(query).map((e) => ({ id: e.type, label: e.label, group: e.group, icon: e.icon, hint: e.hint, data: e }));
+      return filterSlash(query).map((e) => ({ id: e.type, label: e.label, group: e.group, icon: e.icon, detail: e.detail, hint: e.hint, data: e }));
     },
     select(view, item, range, _mode, { nest }) {
       view.dispatch(view.state.tr.delete(range.from, range.to));

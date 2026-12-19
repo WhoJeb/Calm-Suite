@@ -109,9 +109,9 @@ function reportSelection(): void {
   }, 0);
 }
 
-/** Paint the whole WebView, not just the editor, in the theme's surface colour. */
+/** Paint the whole WebView, not just the editor, in the theme's page colour (Meridian background). */
 function paintPage(theme: Theme): void {
-  document.documentElement.style.background = theme === "dark" ? "#16181A" : "#F7F3EB";
+  document.documentElement.style.background = theme === "dark" ? "#0B1420" : "#F6F3EE";
   document.documentElement.style.colorScheme = theme;
 }
 

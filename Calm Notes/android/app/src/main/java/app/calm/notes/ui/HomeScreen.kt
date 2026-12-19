@@ -2,9 +2,10 @@ package app.calm.notes.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,9 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.calm.notes.core.TreeNode
@@ -38,6 +44,12 @@ import app.calm.notes.core.id
 import app.calm.notes.core.str
 import app.calm.notes.data.Snapshot
 import kotlinx.serialization.json.JsonObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** What a long press on a tree line can do. */
 sealed interface TreeAction {
@@ -46,13 +58,34 @@ sealed interface TreeAction {
     data class Trash(val page: String) : TreeAction
 }
 
-/** A page's mark in lists: its icon, else ⌗ for a database, ¶ for a page. */
-fun pageGlyph(page: JsonObject): String = page.str("icon")?.takeIf { it.isNotBlank() } ?: if (page.bool("is_database")) "⌗" else "¶"
+/** The bottom bar's places. Today opens today's note on top (it isn't a tab of its own). */
+enum class HomeTab(val label: String, val icon: Ic) {
+    HOME("Home", Ic.HOME), PAGES("Pages", Ic.PAGE), DATABASES("Databases", Ic.DATABASE), TODAY("Today", Ic.TODAY)
+}
+
+/** A page's colour mark: a stable Meridian swatch from its id (pages carry no colour of their own). */
+fun pageColour(page: JsonObject): Color = swatchForId(page.id)
+
+private val EYEBROW_DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
+private val SHORT_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.UK)
+private val WEEKDAY = DateTimeFormatter.ofPattern("EEE", Locale.UK)
+
+/** "14:02" today, "Yesterday", "Thu" this week, else "12 Dec". */
+fun whenEdited(iso: String?, today: LocalDate = LocalDate.now()): String {
+    val t = iso?.let { runCatching { Instant.parse(it).atZone(ZoneId.systemDefault()) }.getOrNull() } ?: return ""
+    val days = ChronoUnit.DAYS.between(t.toLocalDate(), today)
+    return when {
+        days <= 0L -> shortTime(iso)
+        days == 1L -> "Yesterday"
+        days < 7L -> t.format(WEEKDAY)
+        else -> t.format(SHORT_DAY)
+    }
+}
 
 /**
- * The home screen = the Mac's tree pane, as a screen of its own (ui-concepts,
- * Mobile: "the three panes become three screens you move between with the back
- * gesture"). Today's note, favourites, the page tree and the databases.
+ * The app's home (the Mac's sidebar, as phone screens): a bottom bar between
+ * Home (favourites, recent pages, databases), Pages (the whole tree), Databases,
+ * and Today (opens today's note). The peach "+" makes a page or a database.
  * Which tree nodes are open is remembered on this phone only (spec §2: not synced).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -67,6 +100,8 @@ fun HomeScreen(
     onNewPage: () -> Unit,
     onNewDatabase: () -> Unit,
     onAction: (TreeAction) -> Unit,
+    tab: HomeTab = HomeTab.HOME,
+    onTab: (HomeTab) -> Unit = {},
 ) {
     val c = Calm.colors
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
@@ -75,55 +110,133 @@ fun HomeScreen(
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(back = "Calm Notes", onBack = null) {
-                SyncIndicator(snap, onClick = onSync)
-                IconText("⌕", "Search", onClick = onSearch, style = Calm.type.ui.copy(fontSize = Calm.type.heading.fontSize))
-                IconText("⚙", "Settings", onClick = onSettings)
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 item {
-                    ListLine("◇", "Today", trailing = java.time.LocalDate.now().let { "%02d-%02d".format(it.monthValue, it.dayOfMonth) }, onClick = onToday)
-                }
-                if (snap.sidebar.favourites.isNotEmpty()) {
-                    item { SectionLabel("Favourites") }
-                    snap.sidebar.favourites.forEach { p -> item(key = "fav-" + p.id) { ListLine(pageGlyph(p), p.str("title") ?: "", onClick = { onOpen(p) }) } }
-                }
-                item { SectionLabel("Pages") }
-                fun addNodes(nodes: List<TreeNode>) {
-                    for (n in nodes) {
-                        item(key = "pl-" + n.placementId) {
-                            TreeLine(n, n.placementId in expanded, n.page.id in favourites,
-                                onToggle = { expanded = if (n.placementId in expanded) expanded - n.placementId else expanded + n.placementId },
-                                onOpen = { onOpen(n.page) }, onAction = onAction)
-                        }
-                        if (n.placementId in expanded) addNodes(n.children)
+                    Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(1f))
+                        SyncIndicator(snap, onClick = onSync)
                     }
                 }
-                if (snap.sidebar.tree.isEmpty() && snap.loaded) {
-                    item { Text("No pages yet. Tap + to write one.", style = Calm.type.small, color = c.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
-                }
-                addNodes(snap.sidebar.tree)
-                if (snap.sidebar.databases.isNotEmpty()) {
-                    item { SectionLabel("Databases") }
-                    snap.sidebar.databases.forEach { d ->
-                        item(key = "db-" + d.id) {
-                            ListLine(pageGlyph(d), d.str("title") ?: "", trailing = (snap.sidebar.rowCounts[d.id] ?: 0).toString(), onClick = { onOpen(d) })
+                when (tab) {
+                    HomeTab.PAGES -> {
+                        item { Header("Calm Notes", "Pages", onSearch, onSettings) }
+                        if (snap.sidebar.tree.isEmpty() && snap.loaded) item { Empty("No pages yet. Tap + to write one.") }
+                        fun addNodes(nodes: List<TreeNode>) {
+                            for (n in nodes) {
+                                item(key = "pl-" + n.placementId) {
+                                    TreeLine(n, n.placementId in expanded, n.page.id in favourites,
+                                        onToggle = { expanded = if (n.placementId in expanded) expanded - n.placementId else expanded + n.placementId },
+                                        onOpen = { onOpen(n.page) }, onAction = onAction)
+                                }
+                                if (n.placementId in expanded) addNodes(n.children)
+                            }
+                        }
+                        addNodes(snap.sidebar.tree)
+                    }
+                    HomeTab.DATABASES -> {
+                        item { Header("${snap.sidebar.databases.size} database${if (snap.sidebar.databases.size == 1) "" else "s"}", "Databases", onSearch, onSettings) }
+                        if (snap.sidebar.databases.isEmpty() && snap.loaded) item { Empty("No databases yet. Tap + to make one.") }
+                        databaseLines(snap, onOpen)
+                    }
+                    else -> {
+                        item { Header(LocalDate.now().format(EYEBROW_DAY), "Notes", onSearch, onSettings) }
+                        item { FavouriteChips(snap, onToday, onOpen) }
+                        val recent = recentPages(snap.sidebar.tree)
+                        if (recent.isNotEmpty()) {
+                            item { SectionLabel("Recent") }
+                            recent.forEachIndexed { i, (page, path) ->
+                                item(key = "rec-" + page.id) {
+                                    ListLine(pageColour(page), page.str("title") ?: "", subtitle = path, trailing = whenEdited(page.str("updated_at")),
+                                        divider = i < recent.lastIndex, onClick = { onOpen(page) })
+                                }
+                            }
+                        } else if (snap.sidebar.tree.isEmpty() && snap.loaded) {
+                            item { Empty("No pages yet. Tap + to write one.") }
+                        }
+                        if (snap.sidebar.databases.isNotEmpty()) {
+                            item { SectionLabel("Databases") }
+                            databaseLines(snap, onOpen)
                         }
                     }
                 }
                 item { Spacer(Modifier.height(96.dp)) }
             }
+            BottomNav(tab) { t -> if (t == HomeTab.TODAY) onToday() else onTab(t) }
         }
-        // "+" at the bottom right: a flat ink-edged square, like Calendar's quick add.
-        Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
-            Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(c.surface).border(1.dp, c.ink2, RoundedCornerShape(14.dp))
-                    .clickable(onClickLabel = "New") { plusMenu = true },
-                contentAlignment = Alignment.Center,
-            ) { Text("+", style = Calm.type.pageTitle, color = c.ink) }
-            DropdownMenu(expanded = plusMenu, onDismissRequest = { plusMenu = false }, containerColor = c.surface) {
-                DropdownMenuItem(text = { Text("New page", style = Calm.type.ui) }, onClick = { plusMenu = false; onNewPage() })
-                DropdownMenuItem(text = { Text("New database", style = Calm.type.ui) }, onClick = { plusMenu = false; onNewDatabase() })
+        Fab("New page or database", Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 96.dp)) { plusMenu = true }
+        if (plusMenu) ActionSheet("New", listOf(SheetItem("Page") { onNewPage() }, SheetItem("Database") { onNewDatabase() }), onDismiss = { plusMenu = false })
+    }
+}
+
+private fun LazyListScope.databaseLines(snap: Snapshot, onOpen: (JsonObject) -> Unit) {
+    val dbs = snap.sidebar.databases
+    dbs.forEachIndexed { i, d ->
+        item(key = "db-" + d.id) {
+            val n = snap.sidebar.rowCounts[d.id] ?: 0
+            ListLine(pageColour(d), d.str("title") ?: "", subtitle = "$n row${if (n == 1) "" else "s"}", trailing = n.toString(),
+                divider = i < dbs.lastIndex, onClick = { onOpen(d) })
+        }
+    }
+}
+
+/** The last few pages edited, with the path above each ("Work · Calm Notes"). */
+private fun recentPages(tree: List<TreeNode>, max: Int = 5): List<Pair<JsonObject, String>> {
+    val out = LinkedHashMap<String, Pair<JsonObject, String>>()
+    fun walk(nodes: List<TreeNode>, path: List<String>) {
+        for (n in nodes) {
+            if (!n.page.bool("is_database") && n.page.id !in out) out[n.page.id] = n.page to path.joinToString(" · ")
+            walk(n.children, path + (n.page.str("title")?.ifEmpty { "Untitled" } ?: "Untitled"))
+        }
+    }
+    walk(tree, emptyList())
+    return out.values.sortedByDescending { it.first.str("updated_at") ?: "" }.take(max)
+}
+
+@Composable
+private fun Header(eyebrow: String, title: String, onSearch: () -> Unit, onSettings: () -> Unit) {
+    ScreenHeader(eyebrow, title) {
+        IconBtn(Ic.SEARCH, "Search", onClick = onSearch)
+        IconBtn(Ic.TUNE, "Settings", onClick = onSettings)
+    }
+}
+
+@Composable
+private fun Empty(text: String) {
+    Text(text, style = Calm.type.small, color = Calm.colors.ink2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+}
+
+/** Today and the favourites as outlined chips with their colour squares. */
+@Composable
+private fun FavouriteChips(snap: Snapshot, onToday: () -> Unit, onOpen: (JsonObject) -> Unit) {
+    val c = Calm.colors
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlineChip("Today", swatch = c.accent, height = 34.dp, onClick = onToday)
+        snap.sidebar.favourites.forEach { p ->
+            val count = if (p.bool("is_database")) snap.sidebar.rowCounts[p.id] else null
+            OutlineChip(listOfNotNull(p.str("title")?.ifEmpty { "Untitled" } ?: "Untitled", count?.toString()).joinToString(" "),
+                swatch = pageColour(p), height = 34.dp, onClick = { onOpen(p) })
+        }
+    }
+}
+
+/** The bottom bar: Home / Pages / Databases / Today, the active one in peach. */
+@Composable
+fun BottomNav(tab: HomeTab, onTab: (HomeTab) -> Unit) {
+    val c = Calm.colors
+    Column(Modifier.fillMaxWidth().background(c.background)) {
+        Hairline()
+        Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (t in HomeTab.entries) {
+                val on = t == tab
+                Column(
+                    Modifier.weight(1f).clickable(role = Role.Tab, onClickLabel = t.label) { onTab(t) }.semantics { selected = on }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(t.icon, if (on) c.accent else c.ink2, size = 24.dp, filled = on)
+                    Spacer(Modifier.height(5.dp))
+                    Text(t.label, style = Calm.type.nav, color = if (on) c.accentText else c.ink2)
+                }
             }
         }
     }
@@ -134,31 +247,33 @@ fun HomeScreen(
 private fun TreeLine(n: TreeNode, open: Boolean, favourite: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onAction: (TreeAction) -> Unit) {
     val c = Calm.colors
     var menu by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp).clip(RoundedCornerShape(8.dp))
-                .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Page actions")
-                .padding(start = (4 + 18 * n.depth).dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // The disclosure triangle has its own 40dp target so it doesn't open the page.
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).clickable(enabled = n.children.isNotEmpty(), onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle),
-                contentAlignment = Alignment.Center) {
-                Text(if (n.children.isEmpty()) "" else if (open) "▾" else "▸", style = Calm.type.monoSmall, color = c.ink3)
-            }
-            Text(pageGlyph(n.page), style = Calm.type.mono, color = c.ink2, modifier = Modifier.width(24.dp))
-            val title = n.page.str("title") ?: ""
-            Text(title.ifEmpty { "Untitled" }, style = Calm.type.row, color = if (title.isEmpty()) c.ink3 else c.ink, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (n.page.bool("ada_unreviewed")) Text("a", style = Calm.type.monoSmall, color = c.ink2,
-                modifier = Modifier.border(1.dp, c.hairline, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
-            if (n.children.isNotEmpty()) Text(n.children.size.toString(), style = Calm.type.mono, color = c.ink2, modifier = Modifier.padding(start = 8.dp))
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp).clip(RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = onOpen, onLongClick = { menu = true }, onLongClickLabel = "Page actions")
+            .padding(start = (18 * n.depth).dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The disclosure triangle has its own 40dp target so it doesn't open the page.
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = n.children.isNotEmpty(), onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle),
+            contentAlignment = Alignment.Center) {
+            if (n.children.isNotEmpty()) Text(if (open) "▾" else "▸", style = Calm.type.monoSmall, color = c.ink2)
+            else Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(pageColour(n.page)))
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = c.surface) {
-            DropdownMenuItem(text = { Text("New subpage", style = Calm.type.ui) }, onClick = { menu = false; onAction(TreeAction.NewSubpage(n.page.id)) })
-            DropdownMenuItem(text = { Text(if (favourite) "Remove from favourites" else "Add to favourites", style = Calm.type.ui) },
-                onClick = { menu = false; onAction(TreeAction.Favourite(n.page.id)) })
-            DropdownMenuItem(text = { Text("Move to Trash", style = Calm.type.ui, color = c.accentStrong) }, onClick = { menu = false; onAction(TreeAction.Trash(n.page.id)) })
-        }
+        Spacer(Modifier.width(4.dp))
+        val title = n.page.str("title") ?: ""
+        Text(title.ifEmpty { "Untitled" }, style = Calm.type.ui.copy(fontSize = Calm.type.row.fontSize), color = if (title.isEmpty()) c.ink3 else c.ink, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (n.page.bool("ada_unreviewed")) Text("a", style = Calm.type.monoSmall.copy(fontWeight = FontWeight.Bold), color = c.ink2,
+            modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(4.dp)).background(c.surface).padding(horizontal = 5.dp, vertical = 1.dp))
+        if (n.children.isNotEmpty()) Text(n.children.size.toString(), style = Calm.type.mono, color = c.ink2, modifier = Modifier.padding(start = 8.dp))
     }
+    if (menu) ActionSheet(
+        n.page.str("title")?.ifEmpty { "Untitled" } ?: "Untitled",
+        listOf(
+            SheetItem("New subpage") { onAction(TreeAction.NewSubpage(n.page.id)) },
+            SheetItem(if (favourite) "Remove from favourites" else "Add to favourites") { onAction(TreeAction.Favourite(n.page.id)) },
+            SheetItem("Move to Trash", danger = true) { onAction(TreeAction.Trash(n.page.id)) },
+        ),
+        onDismiss = { menu = false },
+    )
 }

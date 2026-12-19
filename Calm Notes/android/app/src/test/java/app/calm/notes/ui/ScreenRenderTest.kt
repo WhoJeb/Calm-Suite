@@ -42,7 +42,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /**
- * Renders the native screens (Compose, real Geist fonts) to PNGs in
+ * Renders the native screens (Compose, real Inter font) to PNGs in
  * Calm Notes/android/docs, at the Pixel 9a's 412×915 dp, light and dark, to
  * compare with the phone mockup. The page screen's editor area shows the
  * headless-Chromium screenshot of the SAME editor assets (docs/webview-page-*.png,
@@ -107,7 +107,7 @@ class ScreenRenderTest {
      */
     private fun shoot(name: String, modes: List<Boolean>, content: @Composable (Boolean) -> Unit) {
         var dark by mutableStateOf(modes.first())
-        compose.setContent { NotesTheme("switchboard", dark) { content(dark) } }
+        compose.setContent { NotesTheme(dark) { content(dark) } }
         for (d in modes) {
             dark = d
             compose.waitForIdle()
@@ -139,10 +139,18 @@ class ScreenRenderTest {
     }
 
     @Test
+    fun pagesTab() {
+        seed()
+        shoot("android-pages", listOf(true)) {
+            HomeScreen(repo.state.value.let { it.copy(lastSync = "2026-12-12T03:32:00Z", paired = true) }, {}, {}, {}, {}, {}, {}, {}, {}, tab = HomeTab.PAGES)
+        }
+    }
+
+    @Test
     fun pageWithToolbar() {
         seed()
         val info = runBlocking { loadPageInfo(repo, rowId) }!!.copy(backTitle = "Calm Notes")
-        val sel = EditorSelection("b5", "to_do", canIndent = true, canOutdent = false, canMoveUp = true, canMoveDown = true)
+        val sel = EditorSelection("b5", "to_do", canIndent = true, canOutdent = false, canMoveUp = true, canMoveDown = true, marks = setOf("b"))
         val light = webShot("webview-page-light.png")
         val night = webShot("webview-page-dark.png")
         shoot("android-page", listOf(false, true)) { dark ->

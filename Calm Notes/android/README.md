@@ -23,7 +23,7 @@ app/src/main/java/app/calm/notes/
   data/      Room database (Db.kt), Repository (screens' only door), link cards
   sync/      HTTP client, sync round (push then pull, spec §9), SSE, WorkManager
   editor/    EditorHost: the WebView bridge (spec §12)
-  ui/        Compose screens: home (tree), page + keyboard toolbar, database
+  ui/        Compose screens (Meridian look): home / pages / databases tabs, page + keyboard toolbar, database
              (list / board / calendar / timeline), search, settings, capture, Trash
   widget/    the "today's note" home-screen widget
 app/src/main/assets/editor/
@@ -93,7 +93,7 @@ nothing typed is lost if the app is closed.
 
 ## Fonts
 
-Geist and Geist Mono (`res/font/`) are © Vercel, under the SIL Open Font
-License 1.1 (`docs/OFL-Geist.txt`). They were converted from the editor's
-`@fontsource` WOFF files (Latin subset); other scripts fall back to the
-phone's fonts.
+Inter (variable, opsz + wght) is bundled as `res/font/inter.ttf`, under the
+SIL Open Font License 1.1 (`docs/OFL-Inter.txt`), the same file as Calm
+Calendar's. The look is Meridian (navy / peach / Inter, as in Calm Calendar);
+light or dark follows the phone.

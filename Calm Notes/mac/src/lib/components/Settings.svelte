@@ -1,14 +1,13 @@
 <!--
   Settings: pair this Mac with the home server (the same pairing code and
   `/v1/devices` flow as Calm Calendar and Calm Time), sync now, unpair, and
-  pick the look (Switchboard by default, Paper selectable; light/dark follows
-  macOS). Before pairing, everything works locally and waits in the outbox.
+  the data folder. The look is Meridian; light and dark follow macOS. Before
+  pairing, everything works locally and waits in the outbox.
 -->
 <script lang="ts">
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
   import { stamp } from "$lib/format";
-  import { THEMES } from "$lib/theme";
 
   let url = $state(app.sync?.server_url ?? "");
   let code = $state("");
@@ -18,7 +17,6 @@
 
   $effect(() => {
     api.dataFolder().then((f) => (folder = f)).catch(() => {});
-    app.stripMode = "settings";
     app.hints = [];
   });
 
@@ -51,151 +49,113 @@
 </script>
 
 <div class="settings">
-  <h1>Settings</h1>
+  <div class="eyebrow">Calm Notes</div>
+  <h1 class="title">Settings</h1>
 
-  <section>
+  <section class="card">
     <div class="lab"><span>Sync</span></div>
     {#if app.sync?.paired}
-      <div class="kv"><span>Server</span><span class="mono">{app.sync.server_url}</span></div>
-      <div class="kv"><span>This Mac</span><span class="mono">{app.sync.device_name}</span></div>
-      <div class="kv"><span>State</span><span class="mono">{app.sync.state}{app.sync.message ? ` · ${app.sync.message}` : ""}</span></div>
-      <div class="kv"><span>Last sync</span><span class="mono">{app.sync.last_synced_at ? stamp(app.sync.last_synced_at) : "never"}</span></div>
-      <div class="kv"><span>Waiting</span><span class="mono">{app.sync.pending_count} change{app.sync.pending_count === 1 ? "" : "s"}</span></div>
+      <div class="kv"><span>Server</span><span class="v">{app.sync.server_url}</span></div>
+      <div class="kv"><span>This Mac</span><span class="v">{app.sync.device_name}</span></div>
+      <div class="kv"><span>State</span><span class="v">{app.sync.state}{app.sync.message ? ` · ${app.sync.message}` : ""}</span></div>
+      <div class="kv"><span>Last sync</span><span class="v">{app.sync.last_synced_at ? stamp(app.sync.last_synced_at) : "never"}</span></div>
+      <div class="kv"><span>Waiting</span><span class="v">{app.sync.pending_count} change{app.sync.pending_count === 1 ? "" : "s"}</span></div>
       <div class="actions">
         <button class="btn" onclick={() => api.syncNow()} disabled={busy}>Sync now</button>
-        <button class="btn quiet" onclick={unpair} disabled={busy}>Unpair</button>
+        <button class="btn ghost" onclick={unpair} disabled={busy}>Unpair</button>
       </div>
     {:else}
       <p class="hint">Pair with your home server to sync with your other devices. Until then, everything is kept on this Mac{app.sync?.pending_count ? ` (${app.sync.pending_count} changes waiting)` : ""}.</p>
       <form onsubmit={pair}>
-        <label><span>Server address</span><input type="url" bind:value={url} placeholder="http://tower:8787" spellcheck="false" autocomplete="off" required /></label>
-        <label><span>Pairing code</span><input type="password" bind:value={code} spellcheck="false" autocomplete="off" required /></label>
+        <label><span>Server address</span><input class="field" type="url" bind:value={url} placeholder="http://tower:8787" spellcheck="false" autocomplete="off" required /></label>
+        <label><span>Pairing code</span><input class="field" type="password" bind:value={code} spellcheck="false" autocomplete="off" required /></label>
         <button class="btn" type="submit" disabled={busy}>{busy ? "Pairing…" : "Pair"}</button>
       </form>
     {/if}
     {#if message}<p class="msg">{message}</p>{/if}
   </section>
 
-  <section>
+  <section class="card">
     <div class="lab"><span>Look</span></div>
-    <div class="themes">
-      {#each THEMES as t (t.id)}
-        <button class="theme" class:on={app.theme === t.id} onclick={() => app.setTheme(t.id)}>{t.label}</button>
-      {/each}
-    </div>
-    <p class="hint">Light and dark follow macOS.</p>
+    <p class="hint">Meridian, the look of the whole Calm suite. Light and dark follow macOS.</p>
   </section>
 
-  <section>
+  <section class="card">
     <div class="lab"><span>Data</span></div>
-    <div class="kv"><span>Folder</span><span class="mono">{folder}</span></div>
-    <div class="actions"><button class="btn quiet" onclick={() => api.reindex()}>Rebuild search index</button></div>
+    <div class="kv"><span>Folder</span><span class="v">{folder}</span></div>
+    <div class="actions"><button class="btn ghost" onclick={() => api.reindex()}>Rebuild search index</button></div>
   </section>
 </div>
 
 <style>
   .settings {
-    max-width: 620px;
-    margin: 0 auto;
-    padding: 30px 24px;
+    max-width: 680px;
+    padding: 34px 56px 60px;
   }
-  h1 {
-    font: 600 26px/32px var(--sans);
-    letter-spacing: -0.02em;
-    margin: 0 0 18px;
+  .title {
+    margin: 2px 0 26px;
   }
-  section {
-    margin-bottom: 28px;
+  .card {
+    background: var(--surface);
+    border-radius: 18px;
+    padding: 20px 22px;
+    margin-bottom: 16px;
   }
   .lab {
-    margin-bottom: 8px;
+    margin-bottom: 12px;
   }
   .kv {
     display: grid;
-    grid-template-columns: 110px 1fr;
-    font-size: 13px;
-    min-height: 26px;
+    grid-template-columns: 120px 1fr;
+    font-size: 14px;
+    min-height: 32px;
     align-items: center;
   }
   .kv > span:first-child {
     color: var(--ink2);
-    font-size: 12px;
+    font-size: 13px;
   }
-  .mono {
-    font: 12px var(--mono);
+  .v {
     word-break: break-all;
+    font-variant-numeric: tabular-nums;
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    max-width: 380px;
+    gap: 12px;
+    max-width: 400px;
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
+    gap: 6px;
+    font-size: 13px;
     color: var(--ink2);
   }
-  input {
-    height: 30px;
-    border: 1px solid var(--hair);
-    border-radius: 7px;
-    background: var(--surface);
-    padding: 0 10px;
-    font-size: 13px;
-    outline: none;
-  }
-  input:focus {
-    border-color: var(--ink3);
+  label .field {
+    background: var(--bg);
+    color: var(--ink);
   }
   .actions {
     display: flex;
     gap: 10px;
-    margin-top: 10px;
+    margin-top: 14px;
   }
-  .btn {
-    height: 28px;
-    padding: 0 14px;
-    border-radius: 7px;
-    background: var(--ink);
-    color: var(--surface);
-    font-size: 12.5px;
-    font-weight: 500;
+  form .btn {
     align-self: flex-start;
   }
-  .btn.quiet {
-    background: transparent;
-    color: var(--ink);
-    border: 1px solid var(--hair);
-  }
-  .btn:disabled {
-    opacity: 0.5;
-  }
   .hint {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink2);
-    margin: 0 0 12px;
+    margin: 0 0 14px;
+    line-height: 1.5;
+  }
+  .card .hint:last-child {
+    margin-bottom: 0;
   }
   .msg {
-    font: 12px var(--mono);
-    color: var(--ink2);
-  }
-  .themes {
-    display: flex;
-    gap: 8px;
-  }
-  .theme {
-    height: 30px;
-    padding: 0 14px;
-    border: 1px solid var(--hair);
-    border-radius: 7px;
     font-size: 13px;
-  }
-  .theme.on {
-    background: var(--ink);
-    color: var(--surface);
-    border-color: var(--ink);
+    color: var(--ink2);
+    margin: 12px 0 0;
   }
 </style>

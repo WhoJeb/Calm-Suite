@@ -1,12 +1,12 @@
 <!--
-  The view's filter and sorts written as a sentence you click (Switchboard):
+  The view's filter and sorts as a row of chips you click (Meridian):
 
-    where Status is not Done and Due is before 2026-12-31 and ( Project is Calm Notes or Effort ≤ 2 )
-    sort Due ↑, Effort ↓
+    [Status is not Done]  and  [Due before Thu 31 Dec]  and ( [Project is Calm Notes] or [Effort ≤ 2] )  [+ Filter]  [Sort: Due ↑]
 
-  Every underlined word opens a small menu: the property, the operator, the
-  value. "and"/"or" flip when clicked. "+" adds a condition (or one inside a
-  bracket); × removes one. Sorts: click to flip ↑/↓, × to remove, "+ sort" to add.
+  Each part of a chip opens a small menu: the property, the operator (bold),
+  the value (bold). "and"/"or" between chips flip when clicked. "+ Filter"
+  adds a condition ("+" inside a bracket adds one there); × removes one.
+  Sorts: click to flip ↑/↓, × to remove, "+ Sort" to add.
   The tree logic lives in filters.ts (unit-tested); this only draws and asks.
 
   "/" (with the sentence focused, or a click on "type / to edit as text") turns
@@ -23,6 +23,7 @@
     sentence, sentenceText, setCondition, toggleJunction, topGroup, type Token,
   } from "$lib/filters";
   import type { Condition, Property, ViewConfig } from "$lib/types";
+  import { optionSwatch, shortDate } from "$lib/look";
 
   let {
     config,
@@ -54,6 +55,28 @@
     if (cur.length) out.push(cur);
     return out;
   });
+
+  /** A date value reads "Thu 31 Dec"; anything else as it is. */
+  const valueWords = (text: string) => (/^\d{4}-\d{2}-\d{2}$/.test(text) ? shortDate(text) : text);
+
+  type Part = { kind: "loose"; t: Token } | { kind: "cond"; toks: Token[] };
+  /** A unit split into its loose words (and/or, brackets) and the condition chip in it. */
+  function parts(u: Token[]): Part[] {
+    const out: Part[] = [];
+    let cond: Token[] | null = null;
+    for (const t of u) {
+      if (t.kind === "property") {
+        cond = [t];
+        out.push({ kind: "cond", toks: cond });
+      } else if (cond && (t.kind === "op" || t.kind === "value" || t.kind === "remove")) {
+        cond.push(t);
+        if (t.kind === "remove") cond = null;
+      } else if (!(t.kind === "word" && t.text === "where")) {
+        out.push({ kind: "loose", t });
+      }
+    }
+    return out;
+  }
 
   // ---- edit as text ----
   let asText = $state<string | null>(null);
@@ -142,7 +165,7 @@
   {:else if t.kind === "op"}
     <button class="op" onclick={(e) => open(e, "op", t.path)}>{t.text}</button>
   {:else if t.kind === "value"}
-    <button class="u" onclick={(e) => open(e, "value", t.path)}>{t.text}</button>
+    <button class="u v" onclick={(e) => open(e, "value", t.path)}>{valueWords(t.text)}</button>
   {:else if t.kind === "remove"}
     <button class="x" title="Remove this condition" onclick={() => setFilter(removeCondition(config.filter, t.path))}>×</button>
   {/if}
@@ -170,31 +193,32 @@
     </div>
   {:else}
   <div class="line">
-    {#if !tokens.length}
-      <span class="kw2">all rows</span>
-    {/if}
     {#each units as u, i (i)}
-      <span class="unit">{#each u as t, j (j)}{@render tok(t)}{/each}</span>
+      <span class="unit">
+        {#each parts(u) as part, j (j)}
+          {#if part.kind === "cond"}
+            <span class="fc">{#each part.toks as t, k (k)}{@render tok(t)}{/each}</span>
+          {:else}
+            {@render tok(part.t)}
+          {/if}
+        {/each}
+      </span>
     {/each}
     <span class="unit">
-      <button class="plus" title="Add a condition" onclick={(e) => open(e, "add", [])}>+ {tokens.length ? "and" : "filter"}</button>
+      <button class="chip mute" title="Add a condition" onclick={(e) => open(e, "add", [])}>+ Filter</button>
       {#if groupCount > 0}
-        <button class="plus" title="Add a bracketed group" onclick={() => { const p = filterable[0]; if (p) setFilter(addCondition(config.filter, { or: [newCondition(p)] } as never)); }}>+ ( )</button>
+        <button class="chip mute" title="Add a bracketed group" onclick={() => { const p = filterable[0]; if (p) setFilter(addCondition(config.filter, { or: [newCondition(p)] } as never)); }}>+ ( )</button>
       {/if}
     </span>
-  </div>
-  <div class="line">
-    <span class="kw2">sort</span>
     {#each sorts as s, i (s.property + i)}
-      <span class="unit">
-        <button class="u" title="Flip direction" onclick={() => setSorts(sorts.map((x, j) => (j === i ? { ...x, direction: x.direction === "asc" ? "desc" : "asc" } : x)))}>{nameOf(s.property)} {s.direction === "asc" ? "↑" : "↓"}</button>
-        <button class="x" title="Remove this sort" onclick={() => setSorts(sorts.filter((_, j) => j !== i))}>×</button>{#if i < sorts.length - 1}<span class="kw2 comma">,</span>{/if}
+      <span class="fc">
+        <span class="kw2 sk">Sort:</span>
+        <button class="u v" title="Flip direction" onclick={() => setSorts(sorts.map((x, j) => (j === i ? { ...x, direction: x.direction === "asc" ? "desc" : "asc" } : x)))}>{nameOf(s.property)} {s.direction === "asc" ? "↑" : "↓"}</button>
+        <button class="x" title="Remove this sort" onclick={() => setSorts(sorts.filter((_, j) => j !== i))}>×</button>
       </span>
-    {:else}
-      <span class="kw2">by creation</span>
     {/each}
-    <button class="plus" onclick={(e) => open(e, "addsort", [])}>+ sort</button>
-    <button class="hint" onclick={startText}>· type / to edit as text</button>
+    <button class="chip mute" onclick={(e) => open(e, "addsort", [])}>+ Sort</button>
+    <button class="hint" onclick={startText} title="Type / to edit the filter as text">/</button>
   </div>
   {/if}
 </div>
@@ -222,7 +246,7 @@
       {@const c = conditionAt(config.filter, m.path)}
       {#if p && (p.type === "select" || p.type === "multi_select" || (p.type === "status" && c?.op !== "in_group"))}
         {#each options(p) as o (o.id)}
-          <button class="mi" onclick={() => update(m.path, { value: o.id })}>{o.glyph ?? "○"} {o.name}</button>
+          <button class="mi" onclick={() => update(m.path, { value: o.id })}><span class="sw" style:background={optionSwatch(o.colour) ?? "var(--ink3)"}></span>{o.name}</button>
         {/each}
       {:else if p?.type === "status"}
         {#each ["todo", "doing", "done"] as g (g)}
@@ -251,97 +275,119 @@
 
 <style>
   .qs {
-    font: 13px/26px var(--mono);
-    color: var(--ink2);
+    outline: none;
+    min-width: 0;
   }
   .line {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 7px;
+    align-items: center;
+    gap: 8px;
   }
-  .kw2 {
-    color: var(--ink3);
-  }
-  .qs {
-    outline: none;
-    border-radius: 4px;
-  }
-  .qs:focus-visible {
-    box-shadow: 0 0 0 1.5px var(--hair);
-  }
-  /* a run of words that must not break apart (see the header) */
   .unit {
     display: inline-flex;
-    align-items: baseline;
-    column-gap: 7px;
+    align-items: center;
+    gap: 8px;
     white-space: nowrap;
   }
-  .comma {
-    margin-left: -5px;
+  /* a condition (or a sort) as one outlined chip */
+  .fc {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 4px 0 14px;
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .fc:hover {
+    border-color: var(--ink3);
+  }
+  .u,
+  .op {
+    color: var(--ink);
+    font-size: 14px;
+    padding: 0;
+  }
+  .op,
+  .v {
+    font-weight: 700;
+  }
+  .u:hover,
+  .op:hover {
+    color: var(--accs);
+  }
+  .kw2 {
+    font-size: 13px;
+    color: var(--ink2);
+  }
+  .sk {
+    font-size: 14px;
+  }
+  .j {
+    padding: 0 2px;
+  }
+  .j:hover {
+    color: var(--accs);
+  }
+  .x {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    color: var(--ink3);
+    font-size: 15px;
+    line-height: 1;
+  }
+  .x:hover {
+    color: var(--ink);
+    background: var(--seg-on);
+  }
+  .plus {
+    font-size: 13px;
+    color: var(--ink2);
+    padding: 0 4px;
+  }
+  .plus:hover {
+    color: var(--accs);
+  }
+  .unit .chip,
+  .line > .chip {
+    height: 34px;
   }
   .hint {
+    font-size: 13px;
     color: var(--ink3);
-    font-size: 12px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    opacity: 0;
+  }
+  .qs:hover .hint,
+  .qs:focus-within .hint {
+    opacity: 1;
   }
   .hint:hover {
     color: var(--ink);
+    border-color: var(--hair);
   }
   .astext {
-    width: 100%;
-    height: 28px;
-    border: 1px solid var(--ink3);
-    border-radius: 6px;
-    background: var(--bg);
-    padding: 0 8px;
-    font: 13px var(--mono);
-    color: var(--ink);
+    flex: 1;
+    height: 38px;
+    border: 1px solid var(--acc);
+    border-radius: 12px;
+    padding: 0 14px;
+    background: var(--surface);
+    font-size: 14px;
     outline: none;
   }
   .hintline {
-    font-size: 11.5px;
+    margin-top: 6px;
   }
   .err {
-    color: var(--accs);
-  }
-  button {
-    font: inherit;
-  }
-  .j:hover {
-    color: var(--ink);
-  }
-  .u {
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: var(--ink3);
-    text-underline-offset: 4px;
-    text-decoration-thickness: 1px;
-  }
-  .u:hover {
-    text-decoration-color: var(--acc);
-  }
-  .op {
-    color: var(--ink2);
-  }
-  .op:hover {
-    color: var(--ink);
-  }
-  .x {
-    color: var(--ink3);
-    opacity: 0;
-    margin-left: -4px;
-  }
-  .line:hover .x {
-    opacity: 1;
-  }
-  .x:hover {
-    color: var(--accs);
-  }
-  .plus {
-    color: var(--ink3);
-    font-size: 12px;
-  }
-  .plus:hover {
-    color: var(--ink);
+    font-size: 13px;
+    color: var(--over);
   }
 </style>

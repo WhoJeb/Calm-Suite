@@ -3,7 +3,7 @@
 // One object (`app`) holds what several parts of the window need: the tree
 // (sidebar data), where you are (route + the path you came through, for
 // breadcrumbs), whether the inspector or palette is open, the sync status and
-// the strip's hints. Svelte 5 "runes" make it reactive: `$state` fields
+// the keys that work in the open view (shown in the ⌘K footer). Svelte 5 "runes" make it reactive: `$state` fields
 // re-render whatever reads them when they change. The file ends in
 // `.svelte.ts` so the Svelte compiler handles those runes outside a component.
 //
@@ -16,7 +16,8 @@ import * as api from "./api";
 import { homePath, endPosition } from "./tree";
 import { today } from "./format";
 import { lastPageId } from "./deeplink";
-import { currentTheme, setTheme as applyTheme, systemDark } from "./theme";
+import { systemDark } from "./theme";
+import { idSwatch } from "./look";
 import { generateKeyBetween, newId, sortByPosition } from "@calm/notes-editor";
 import type { EditorHandle } from "@calm/notes-editor";
 import type { Page, PageData, Placement, RowPatch, Sidebar, SyncStatus } from "./types";
@@ -50,17 +51,15 @@ class App {
   focusSection = $state<"properties" | "backlinks" | "outline" | null>(null);
   sync = $state<SyncStatus | null>(null);
   dark = $state(false);
-  theme = $state("switchboard");
   /** Bumped when a sync changed rows of the current page/database: views reload. */
   remoteTick = $state(0);
   changedPages = $state<string[]>([]);
-  /** The strip's left side: what keys do right now (set by the focused view). */
+  /** What keys do right now (set by the open view; listed in the ⌘K footer). */
   hints = $state<Hint[]>([]);
-  stripMode = $state("");
-  /** The strip's right side, e.g. "edited 2m ago · 612 w". */
+  /** How the open view stands, e.g. "edited 2m ago · 612 w" (shown under its panel / table). */
   status = $state("");
   error = $state<string | null>(null);
-  /** A quiet one-line message in the strip ("Exported to ~/Downloads/Tasks.csv"). */
+  /** A quiet one-line message, shown as a toast ("Exported to ~/Downloads/Tasks.csv"). */
   notice = $state<string | null>(null);
   expanded = new SvelteSet<string>(loadExpanded());
   /** The open page's rows (PageView keeps them current as you type; the inspector reads them). */
@@ -83,7 +82,6 @@ class App {
 
   async start() {
     this.dark = systemDark();
-    this.theme = currentTheme();
     if (typeof matchMedia !== "undefined") {
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => (this.dark = e.matches));
     }
@@ -230,10 +228,6 @@ class App {
     }
   }
 
-  setTheme(id: string) {
-    this.theme = applyTheme(id);
-  }
-
   // ---- writes ----
 
   async patch(patches: RowPatch[] | { table: string; row_id: string; op: "upsert" | "delete"; fields: Record<string, unknown> }[]) {
@@ -314,6 +308,12 @@ class App {
     } catch (e) {
       this.fail(e);
     }
+  }
+
+  /** A page's swatch (the small square in lists): a database row takes its database's. */
+  colourOf(id: string): string {
+    const p = this.pageById.get(id);
+    return idSwatch(p?.database_id ?? id);
   }
 
   isFavourite(id: string): boolean {

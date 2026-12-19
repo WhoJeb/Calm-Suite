@@ -51,8 +51,6 @@ data class Snapshot(
     val lastSync: String? = null,
     val status: String? = null,
     val syncing: Boolean = false,
-    /** "switchboard" (default) or "paper". */
-    val theme: String = "switchboard",
     /** False until the first load from the store (cold start). */
     val loaded: Boolean = false,
 )
@@ -92,7 +90,6 @@ class Repository(private val context: Context, val store: NotesStore, val assets
             lastSync = store.getValue(Keys.LAST_SYNC),
             status = store.getValue(Keys.LAST_STATUS),
             syncing = _state.value.syncing,
-            theme = store.getValue(Keys.THEME) ?: "switchboard",
             loaded = true,
         )
     }
@@ -196,7 +193,6 @@ class Repository(private val context: Context, val store: NotesStore, val assets
         store.setValue(Keys.SERVER_URL, url.trim().trimEnd('/')); reload()
     }
 
-    suspend fun setTheme(theme: String) = withContext(Dispatchers.IO) { store.setValue(Keys.THEME, theme); reload() }
 
     private fun engine(): SyncEngine {
         val url = store.getValue(Keys.SERVER_URL) ?: Keys.DEFAULT_SERVER

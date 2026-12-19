@@ -62,6 +62,8 @@ data class EditorSelection(
     val canOutdent: Boolean = false,
     val canMoveUp: Boolean = false,
     val canMoveDown: Boolean = false,
+    /** The inline marks on at the caret ("b", "i", "u", "s", "c"). */
+    val marks: Set<String> = emptySet(),
 )
 
 object NotesWebViews {
@@ -157,6 +159,7 @@ class EditorHost(
                     blockId = msg.str("blockId"), blockType = msg.str("blockType") ?: "title",
                     canIndent = flag(msg, "canIndent"), canOutdent = flag(msg, "canOutdent"),
                     canMoveUp = flag(msg, "canMoveUp"), canMoveDown = flag(msg, "canMoveDown"),
+                    marks = (msg["marks"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.toSet() ?: emptySet(),
                 ),
             )
             "request" -> scope.launch { answer(msg) }
@@ -209,6 +212,12 @@ class EditorHost(
     /** A toolbar button: see the editor's src/bridge-commands.ts. */
     fun command(name: String, blockType: String? = null, data: JsonObject? = null) =
         send(jsonOf("type" to "command", "name" to name, "blockType" to blockType, "data" to data))
+
+    /** Bold / italic / underline / strike / code on or off ("b", "i", "u", "s", "c"). */
+    fun toggleMark(mark: String) = send(jsonOf("type" to "command", "name" to "toggleMark", "mark" to mark))
+
+    /** Type `text` at the caret as the keyboard would ("@" opens the page menu, "/" the block menu). */
+    fun insertText(text: String) = send(jsonOf("type" to "command", "name" to "insertText", "text" to text))
 
     fun flush() = send(jsonOf("type" to "flush"))
 

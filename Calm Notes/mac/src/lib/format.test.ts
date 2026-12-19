@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, dateWithDay, dayLabel, snippetParts, syncLabel, wordCount } from "./format";
+import { ago, dateWithDay, dayLabel, snippetParts, syncLine, wordCount } from "./format";
 
 describe("format", () => {
   it("labels days", () => {
@@ -20,8 +20,8 @@ describe("format", () => {
     expect(snippetParts("…prune the «roses» now…")).toEqual([{ text: "…prune the ", hit: false }, { text: "roses", hit: true }, { text: " now…", hit: false }]);
   });
   it("describes sync", () => {
-    expect(syncLabel({ state: "unpaired", last_synced_at: null, pending_count: 3 })).toBe("local only · 3 waiting");
-    expect(syncLabel({ state: "offline", last_synced_at: null, pending_count: 0 })).toBe("offline");
-    expect(syncLabel({ state: "idle", last_synced_at: null, pending_count: 0 })).toBe("synced");
+    expect(syncLine({ state: "unpaired", last_synced_at: null, pending_count: 3 })).toBe("Only on this Mac · 3 waiting");
+    expect(syncLine({ state: "offline", last_synced_at: null, pending_count: 0 })).toBe("Offline");
+    expect(syncLine({ state: "idle", last_synced_at: null, pending_count: 0 })).toBe("Synced with Tower");
   });
 });

@@ -1,7 +1,7 @@
 // Node views: how each block looks on screen.
 //
 // `toDOM` in schema.ts gives plain semantic HTML (used for copy/paste). On
-// screen every block also needs the Switchboard chrome: the type gutter, the
+// screen every block also needs its chrome: the type gutter, the
 // `a` badge, the to-do checkbox, the toggle twisty, the code header with its
 // language picker and line numbers, Mermaid's preview, image/bookmark cards.
 // A node view is a small class that builds that DOM and tells ProseMirror

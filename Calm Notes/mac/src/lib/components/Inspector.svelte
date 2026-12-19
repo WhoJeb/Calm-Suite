@@ -1,28 +1,40 @@
 <!--
-  The right column (⌘I): the open page's
-    PROPERTIES — a database row's values, editable (click a value);
-                 for a plain page: where it lives, when made/edited, templates;
-    BACKLINKS  — pages whose blocks mention or link to this one, with the
-                 sentence around the mention (⌘⇧B jumps here);
-    OUTLINE    — the headings, in document order; click to jump;
-    Ada note   — "n blocks added by Ada … Review" when Ada wrote something you
-                 haven't looked at; Review clears the marks.
+  The page's right-hand panel (⌘I; Meridian page mockup):
+    ON THIS PAGE — the headings (and toggles, linked views) in document order,
+                   on a rail; the one you're reading is marked in peach; click
+                   to jump;
+    LINKED FROM  — pages whose blocks mention or link to this one, each with a
+                   bar in its colour and the sentence around the mention
+                   (⌘⇧B jumps here);
+    then when the page was made and edited, its words, where it came from;
+    the Ada note ("n blocks added by Ada … Review") when Ada wrote something
+    you haven't looked at; and the page's own settings: icon, cover, template.
+  A database row's property values are under its title (PropChips.svelte).
 -->
 <script lang="ts">
   import { untrack } from "svelte";
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { clock, dateWithDay, stamp, today } from "$lib/format";
-  import { display, effectiveDb, setValue } from "$lib/views";
-  import { EMPTY_RELATED, loadRelated, withSelf, type Related } from "$lib/relations";
+  import { clock, isoDate, stamp } from "$lib/format";
+  import { shortDate } from "$lib/look";
   import { plainText, sortByPosition } from "@calm/notes-editor";
-  import type { Backlink, Block, Property } from "$lib/types";
-  import Value from "./Value.svelte";
-  import PropEditor from "./PropEditor.svelte";
+  import type { Backlink, Block } from "$lib/types";
+
+  let {
+    words,
+    icons,
+    onicon,
+    oncover,
+  }: {
+    words: number;
+    icons: string[];
+    onicon: (icon: string | null) => void;
+    oncover: () => void;
+  } = $props();
 
   let backlinks = $state<Backlink[]>([]);
-  let editing = $state<{ prop: Property; anchor: DOMRect } | null>(null);
   let backEl = $state<HTMLElement>();
+  let iconMenu = $state(false);
 
   const data = $derived(app.current);
   const page = $derived(data?.page);
@@ -33,32 +45,6 @@
     if (!id) return;
     untrack(() => api.backlinks(id).then((b) => (backlinks = b)).catch(() => (backlinks = [])));
   });
-
-  // A row's relations, reverse columns and rollups read other databases (and
-  // other rows of its own). Load them like a database view does; the linked
-  // rows' titles are remembered so app.title() can name them.
-  let related = $state<Related>(EMPTY_RELATED);
-  $effect(() => {
-    const dbId = page?.database_id;
-    void app.remoteTick;
-    if (!dbId) return void (related = EMPTY_RELATED);
-    let stale = false;
-    untrack(async () => {
-      try {
-        const db = await api.getDatabase(dbId);
-        const r = withSelf(await loadRelated(db), db);
-        for (const d of Object.values(r.dbs)) app.rememberTitles(d.rows);
-        if (!stale) related = r;
-      } catch {
-        /* the row's database is gone: show stored values only */
-      }
-    });
-    return () => (stale = true);
-  });
-  // The properties and the row as a view would see them: with the computed reverse columns.
-  const vdb = $derived(page && data ? effectiveDb({ page, properties: data.properties, rows: [page] }, related) : null);
-  const props = $derived((vdb?.properties ?? []).filter((p) => p.type !== "title"));
-  const vrow = $derived(vdb?.rows[0] ?? page);
 
   $effect(() => {
     if (app.focusSection === "backlinks" && backEl) {
@@ -94,6 +80,27 @@
   const adaBlocks = $derived(data ? data.blocks.filter((b) => b.ada_unreviewed) : []);
   const adaWhen = $derived(adaBlocks.length ? adaBlocks.map((b) => b.updated_at).sort().at(-1) : null);
 
+  // The heading you're reading: the last one whose top has scrolled past the
+  // top quarter of the page column.
+  let active = $state<string | null>(null);
+  $effect(() => {
+    const ids = outline.map((b) => b.id);
+    const scroller = document.querySelector<HTMLElement>(".pv-doc");
+    if (!scroller) return;
+    const update = () => {
+      const limit = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.25;
+      let cur: string | null = null;
+      for (const id of ids) {
+        const el = scroller.querySelector(`[data-id="${CSS.escape(id)}"]`);
+        if (el && el.getBoundingClientRect().top <= limit) cur = id;
+      }
+      active = cur ?? ids[0] ?? null;
+    };
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    return () => scroller.removeEventListener("scroll", update);
+  });
+
   function outlineLabel(b: Block): string {
     if (b.type === "linked_view") {
       const db = app.pageById.get(String((b.attrs as { database_id?: string }).database_id ?? ""));
@@ -103,11 +110,10 @@
     return plainText(b.text ?? []) || "Untitled";
   }
 
-  async function save(prop: Property, value: unknown) {
-    editing = null;
-    if (!data) return;
-    data.page.props = { ...(data.page.props ?? {}), [prop.id]: value ?? undefined };
-    await app.patch([setValue(data.page, prop, value)]);
+  function subtitle(b: Backlink): string {
+    if (b.snippet) return `“…${b.snippet.slice(0, 80)}${b.snippet.length > 80 ? "…" : ""}”`;
+    const p = app.pageById.get(b.page_id);
+    return p?.database_id ? app.title(p.database_id) : "";
   }
 
   async function review() {
@@ -130,186 +136,240 @@
   }
 </script>
 
-<aside class="insp">
-  {#if !data || !page}
-    <div class="lab"><span>Properties</span><kbd>⌘I</kbd></div>
-    <p class="none">Open a page to see its properties, backlinks and outline.</p>
-  {:else}
-    <div class="lab"><span>Properties</span><kbd>⌘I</kbd></div>
-    {#if props.length}
-      {#each props as p (p.id)}
-        {@const d = display(p, vrow!, vdb!.properties, { today: today(), titleOf: (id) => app.title(id), related })}
-        <div class="prop">
-          <span class="pk">{p.name}</span>
-          <button
-            class="pv"
-            class:mv={d.kind === "text" && d.mono}
-            onclick={(e) => {
-              if (p.type === "checkbox") return void save(p, !page.props?.[p.id]);
-              editing = { prop: p, anchor: (e.currentTarget as HTMLElement).getBoundingClientRect() };
-            }}
-          >
-            {#if p.type === "date" && d.kind === "text" && d.text}
-              <span class="mono">{dateWithDay(d.text)}</span>
-            {:else if p.type === "last_edited_time"}
-              <span class="mono">{stamp(page.updated_at)}</span>
-            {:else if p.type === "created_time"}
-              <span class="mono">{stamp(page.created_at)}</span>
-            {:else if (d.kind === "text" && !d.text) || (d.kind === "chips" && !d.chips.length)}
-              <span class="empty">empty</span>
-            {:else}
-              <Value {d} />
-            {/if}
-          </button>
-        </div>
-      {/each}
-    {:else}
-      <div class="prop"><span class="pk">Created</span><span class="pv mono">{stamp(page.created_at)}</span></div>
-      <div class="prop"><span class="pk">Edited</span><span class="pv mono">{stamp(page.updated_at)}</span></div>
-      {#if page.source !== "mac"}<div class="prop"><span class="pk">Source</span><span class="pv mono">{page.source}</span></div>{/if}
-    {/if}
-    {#if page.is_template}
-      <div class="prop"><span class="pk">Template</span><button class="pv tool" onclick={() => toggleTemplate(false)}>yes · stop being a template</button></div>
-    {:else if !page.is_database}
-      <div class="prop"><span class="pk"></span><button class="pv tool" onclick={() => toggleTemplate(true)}>make this a template</button></div>
-    {/if}
+<svelte:window onclick={() => (iconMenu = false)} />
 
-    <div class="lab" bind:this={backEl}><span>Backlinks · {backlinks.length}</span><kbd>⌘⇧B</kbd></div>
+<aside class="panel">
+  {#if !data || !page}
+    <p class="none">Open a page to see its outline and links.</p>
+  {:else}
+    <div class="lab"><span>On this page</span><kbd>⌘I</kbd></div>
+    <div class="ol">
+      {#each outline as b (b.id)}
+        <button
+          class:on={active === b.id}
+          class:sub={b.type === "heading_2" || b.type === "toggle" || b.type === "linked_view"}
+          class:sub2={b.type === "heading_3"}
+          onclick={() => app.editor?.focusBlock(b.id)}
+        >{outlineLabel(b)}</button>
+      {:else}
+        <p class="none">Headings show up here.</p>
+      {/each}
+    </div>
+
+    <div class="hair"></div>
+    <div class="lab" bind:this={backEl}><span>Linked from{backlinks.length ? ` · ${backlinks.length}` : ""}</span><kbd>⌘⇧B</kbd></div>
     {#each backlinks as b (b.block_id)}
-      <button class="bl" onclick={() => app.open(b.page_id)}><span class="ar">←</span>{b.title || "Untitled"}</button>
-      {#if b.snippet}<div class="ctx">…{b.snippet.slice(0, 90)}{b.snippet.length > 90 ? "…" : ""}</div>{/if}
+      <button class="bl" onclick={() => app.open(b.page_id)}>
+        <span class="bar" style:background={app.colourOf(b.page_id)}></span>
+        <span class="bt">
+          <span class="t">{b.title || "Untitled"}</span>
+          {#if subtitle(b)}<span class="s">{subtitle(b)}</span>{/if}
+        </span>
+      </button>
     {:else}
       <p class="none">No page links here yet.</p>
     {/each}
 
-    <div class="lab"><span>Outline</span></div>
-    {#each outline as b (b.id)}
-      <button class="ol" class:h3={b.type === "heading_3"} class:sub={b.type === "toggle" || b.type === "linked_view"} onclick={() => app.editor?.focusBlock(b.id)}>{outlineLabel(b)}</button>
-    {:else}
-      <p class="none">Headings show up here.</p>
-    {/each}
+    <div class="hair"></div>
+    <div class="meta">
+      <div>Edited {stamp(page.updated_at)}</div>
+      <div>Created {shortDate(isoDate(new Date(page.created_at)))}</div>
+      <div>{words.toLocaleString("en-AU")} word{words === 1 ? "" : "s"}{page.source !== "mac" ? ` · from ${page.source}` : ""}</div>
+      {#if page.journal_date}<div>Journal · {shortDate(page.journal_date)}</div>{/if}
+    </div>
 
     {#if adaBlocks.length || page.ada_unreviewed}
       <div class="prov">
-        <b>a</b> · {adaBlocks.length || 1} block{adaBlocks.length === 1 ? "" : "s"} added by Ada{#if adaWhen}{" "}at {clock(adaWhen)}{/if} via API. Edit it and the mark goes away.
-        <button class="rev" onclick={review}>Review ›</button>
+        <b>a</b>
+        <span>{adaBlocks.length || 1} block{adaBlocks.length === 1 ? "" : "s"} added by Ada{#if adaWhen}{" "}at {clock(adaWhen)}{/if} via API. Edit it and the mark goes away.</span>
+        <button class="btn ghost" onclick={review}>Review</button>
       </div>
     {/if}
+
+    <div class="hair"></div>
+    <div class="lab"><span>Page</span></div>
+    <div class="tools">
+      <div class="iconpick">
+        <button class="chip" title="Change icon" onclick={(e) => { e.stopPropagation(); iconMenu = !iconMenu; }}>
+          <span class="pi">{page.icon ?? "¶"}</span>Icon
+        </button>
+        {#if iconMenu}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="icons" onclick={(e) => e.stopPropagation()}>
+            {#each icons as ic (ic)}<button class:on={page.icon === ic} onclick={() => { iconMenu = false; onicon(ic); }}>{ic}</button>{/each}
+            <button class="none-ic" onclick={() => { iconMenu = false; onicon(null); }}>No icon</button>
+          </div>
+        {/if}
+      </div>
+      {#if !page.is_database}
+        <button class="chip" onclick={oncover}>{page.cover ? "Remove cover" : "Add cover"}</button>
+      {/if}
+      {#if page.is_template}
+        <button class="chip" onclick={() => toggleTemplate(false)}>Template · stop</button>
+      {:else if !page.is_database}
+        <button class="chip mute" onclick={() => toggleTemplate(true)}>Make template</button>
+      {/if}
+    </div>
   {/if}
 </aside>
 
-{#if editing && page}
-  <PropEditor prop={editing.prop} row={vrow!} anchor={editing.anchor} onsave={(v) => save(editing!.prop, v)} onclose={() => (editing = null)} />
-{/if}
-
 <style>
-  .insp {
-    background: var(--band);
+  .panel {
+    width: 300px;
+    flex: none;
     border-left: 1px solid var(--hair);
-    padding: 14px 16px;
+    padding: 18px 22px 30px;
     overflow: auto;
     min-height: 0;
   }
   .lab {
-    margin: 20px 0 8px;
+    margin-bottom: 10px;
   }
-  .lab:first-child {
-    margin-top: 0;
+  .lab kbd {
+    opacity: 0;
   }
-  .prop {
-    display: grid;
-    grid-template-columns: 78px 1fr;
-    align-items: center;
-    min-height: 28px;
-    font-size: 13px;
+  .panel:hover .lab kbd {
+    opacity: 1;
   }
-  .pk {
-    color: var(--ink2);
-    font-size: 12px;
+  .hair {
+    height: 1px;
+    background: var(--hair);
+    margin: 20px 0 16px;
   }
-  .pv {
+  .ol {
     display: flex;
-    gap: 5px;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
+  }
+  .ol button {
+    font-size: 14px;
+    padding: 6px 0 6px 12px;
+    border-left: 2px solid var(--hair);
+    color: var(--ink2);
     text-align: left;
-    min-height: 24px;
-    border-radius: 5px;
-    padding: 0 4px;
-    margin-left: -4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  button.pv:hover {
-    background: var(--hair2);
+  .ol button:hover {
+    color: var(--ink);
   }
-  .mv,
-  .mono {
-    font: 12px var(--mono);
+  .ol button.on {
+    border-color: var(--acc);
+    color: var(--ink);
+    font-weight: 600;
   }
-  .empty {
-    color: var(--ink3);
-    font-size: 12px;
+  .ol button.sub {
+    padding-left: 26px;
+  }
+  .ol button.sub2 {
+    padding-left: 40px;
   }
   .bl {
     display: flex;
-    gap: 8px;
-    font-size: 13px;
-    height: 26px;
-    align-items: center;
-    text-align: left;
+    gap: 12px;
     width: 100%;
+    padding: 9px 0;
+    text-align: left;
   }
-  .bl:hover {
-    text-decoration: underline;
-    text-decoration-color: var(--ink3);
-    text-underline-offset: 3px;
+  .bar {
+    width: 4px;
+    border-radius: 2px;
+    flex: none;
+    align-self: stretch;
   }
-  .ar {
-    color: var(--ink3);
-    font-family: var(--mono);
-    font-size: 11px;
-  }
-  .ctx {
-    font-size: 11.5px;
-    color: var(--ink2);
-    margin: -4px 0 6px 19px;
-    line-height: 16px;
-  }
-  .ol {
-    font-size: 12.5px;
-    color: var(--ink2);
-    min-height: 24px;
+  .bt {
     display: flex;
-    align-items: center;
-    text-align: left;
-    width: 100%;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
   }
-  .ol:hover {
-    color: var(--ink);
+  .bl .t {
+    font-size: 15px;
+    font-weight: 600;
   }
-  .ol.h3,
-  .ol.sub {
-    padding-left: 12px;
+  .bl:hover .t {
+    color: var(--accs);
+  }
+  .bl .s {
+    font-size: 13px;
+    color: var(--ink2);
+    line-height: 1.4;
+  }
+  .meta {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink2);
   }
   .prov {
-    margin-top: 20px;
-    border: 1px dashed var(--hair);
-    border-radius: 8px;
-    padding: 9px 11px;
-    font-size: 12px;
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    align-items: center;
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 13px;
     color: var(--ink2);
-    line-height: 18px;
+    line-height: 1.45;
   }
   .prov b {
-    font: 600 11px var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    border: 1px solid var(--hair);
+    border-radius: 4px;
+    padding: 0 4px;
     color: var(--ink);
   }
-  .rev {
-    color: var(--ink);
-    font-weight: 500;
-    margin-left: 4px;
+  .prov span {
+    flex: 1 1 180px;
+  }
+  .prov .btn {
+    height: 30px;
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .iconpick {
+    position: relative;
+  }
+  .pi {
+    font-size: 14px;
+    color: var(--ink2);
+  }
+  .icons {
+    position: absolute;
+    top: 38px;
+    left: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(7, 32px);
+    gap: 2px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+  .icons button {
+    height: 32px;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .icons button:hover,
+  .icons button.on {
+    background: var(--seg-on);
+  }
+  .icons .none-ic {
+    grid-column: span 7;
+    font-size: 13px;
+    color: var(--ink2);
   }
   .none {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink3);
     margin: 0;
   }

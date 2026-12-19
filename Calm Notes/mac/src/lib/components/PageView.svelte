@@ -1,10 +1,13 @@
 <!--
-  An open page: cover, icon and the meta line ("in ■ Calm Notes · ⌗ Tasks ·
-  created … · 612 words"), then the editor (whose first line is the title).
-  Database rows open here too — their properties are in the inspector.
+  An open page (Meridian page mockup): a header row with the eyebrow (where
+  the page lives: "WORK · CALM NOTES", clickable) and the star / export /
+  panel buttons, then the editor (its first line is the big title; a database
+  row's properties show as pills right under it, PropChips.svelte) and, on the
+  right, the page's panel (Inspector.svelte, ⌘I): on this page, linked from,
+  when it was made, its icon and cover.
 
   Keeps `app.current` (the page's rows) up to date as you type, so the
-  inspector's outline and Ada note follow the editor without asking Rust.
+  panel's outline and Ada note follow the editor without asking Rust.
   When a sync pulls changes to this page, the fresh rows (tombstones too) go
   to the editor's applyRemote; it leaves the block under your caret alone.
 -->
@@ -12,17 +15,21 @@
   import { untrack } from "svelte";
   import * as api from "$lib/api";
   import { app } from "$lib/app.svelte";
-  import { ago, wordCount } from "$lib/format";
+  import { wordCount } from "$lib/format";
+  import { customIcon } from "$lib/look";
+  import { homePath } from "$lib/tree";
+  import { exportHtml, exportMarkdown, printPdf } from "$lib/exporter";
   import { plainText, type PageRow } from "@calm/notes-editor";
   import type { Block, PageData, RowPatch } from "$lib/types";
   import Editor from "./Editor.svelte";
+  import Inspector from "./Inspector.svelte";
 
   let { id }: { id: string } = $props();
 
   let data = $state<PageData | null>(null);
   let missing = $state(false);
   let handle = $state<import("@calm/notes-editor").EditorHandle | null>(null);
-  let iconMenu = $state(false);
+  let shareMenu = $state<{ x: number; y: number } | null>(null);
 
   const ICONS = ["¶", "■", "○", "▲", "◆", "◇", "●", "□", "⌗", "★", "☐", "✎", "📄", "📌", "📚", "🌱", "🏠", "💡", "🗓️", "✅", "🔧", "🎨", "🧪", "🍳", "✈️", "🎵", "❤️", "⚡"];
 
@@ -87,12 +94,30 @@
   }
 
   const words = $derived(data ? data.blocks.reduce((n, b) => n + (b.type === "code" ? 0 : wordCount(plainText(b.text ?? []))), 0) : 0);
-  const adaCount = $derived(data ? data.blocks.filter((b) => b.ada_unreviewed).length : 0);
-  const homeParent = $derived(app.route.kind === "page" && app.route.via.length > 1 ? app.route.via[app.route.via.length - 2] : null);
+  /** Where the page lives, for the eyebrow: the path you came through, else its home in the tree, else its database. */
+  const crumbs = $derived.by(() => {
+    if (!data) return [] as string[];
+    const via = app.route.kind === "page" ? app.route.via.slice(0, -1) : [];
+    if (via.length) return via;
+    const home = homePath(id, app.sidebar.placements).slice(0, -1);
+    if (home.length) return home;
+    return data.database ? [data.database.id] : [];
+  });
+  const eyebrow = $derived(
+    crumbs.length ? null : data?.page.is_template ? "Template" : data?.page.journal_date ? "Journal" : "Pages",
+  );
 
-  // The strip: what keys do in a page, and how the page stands.
+  async function exporting(job: Promise<string>) {
+    shareMenu = null;
+    try {
+      app.toast(`Exported to ${await job}`);
+    } catch (e) {
+      app.fail(e);
+    }
+  }
+
+  // The keys that work in a page (listed in the ⌘K footer).
   $effect(() => {
-    app.stripMode = "";
     app.hints = [
       { keys: ["/"], label: "blocks" },
       { keys: ["@"], label: "mention" },
@@ -101,14 +126,9 @@
       { keys: ["⌘I"], label: "inspector" },
     ];
   });
-  $effect(() => {
-    if (!data) return;
-    app.status = [`edited ${ago(data.page.updated_at)}`, adaCount ? `a ${adaCount}` : "", `${words.toLocaleString("en-AU").replace(/,/g, " ")} w`].filter(Boolean).join("  ");
-    return () => (app.status = "");
-  });
+
 
   async function setIcon(icon: string | null) {
-    iconMenu = false;
     if (!data) return;
     data = { ...data, page: { ...data.page, icon } };
     await app.setPageFields(id, { icon });
@@ -135,167 +155,162 @@
   }
 </script>
 
-<svelte:window onclick={() => (iconMenu = false)} />
+<svelte:window onclick={() => (shareMenu = null)} />
 
 {#if missing}
   <div class="gone">
-    <p>This page is in the Trash or no longer exists.</p>
-    <button class="tool" onclick={() => app.go({ kind: "trash" })}>Open Trash</button>
+    <div class="eyebrow">Not here</div>
+    <div class="title">This page is in the Trash</div>
+    <p>…or it no longer exists.</p>
+    <button class="btn ghost" onclick={() => app.go({ kind: "trash" })}>Open Trash</button>
   </div>
 {:else if data}
-  <div class="page" class:wide={data.page.full_width}>
-    {#if data.page.cover}
-      <div class="cover" style:background-image="url('{api.assetUrl(data.page.cover)}')" style:background-position="center {data.page.cover_position}%">
-        <button class="tool covertool" onclick={removeCover}>remove cover</button>
+  <div class="pv" class:wide={data.page.full_width}>
+    <header class="hdr">
+      <div class="eyebrow crumbs">
+        {#if customIcon(data.page.icon)}<span class="pic">{data.page.icon}</span>{/if}
+        {#if eyebrow}{eyebrow}{/if}
+        {#each crumbs as c, i (c + i)}
+          {#if i > 0}<span class="sep">·</span>{/if}
+          <button onclick={() => app.open(c, crumbs.slice(0, i + 1))}>{app.title(c)}</button>
+        {/each}
       </div>
-    {/if}
-    <div class="head">
-      <div class="iconrow">
-        <button class="icon" title="Change icon" onclick={(e) => { e.stopPropagation(); iconMenu = !iconMenu; }}>{data.page.icon ?? "¶"}</button>
-        {#if !data.page.cover}<button class="tool addcover" onclick={pickCover}>add cover</button>{/if}
-        {#if iconMenu}
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="icons" onclick={(e) => e.stopPropagation()}>
-            {#each ICONS as ic (ic)}<button onclick={() => setIcon(ic)}>{ic}</button>{/each}
-            <button class="none" onclick={() => setIcon(null)}>none</button>
+      <div class="icons">
+        <button class="ib" class:fav={app.isFavourite(id)} title={app.isFavourite(id) ? "Remove from favourites" : "Add to favourites"} onclick={() => app.toggleFavourite(id)}>
+          <svg viewBox="0 0 24 24" fill={app.isFavourite(id) ? "var(--acc)" : "none"} stroke={app.isFavourite(id) ? "var(--acc)" : "currentColor"} stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z" /></svg>
+        </button>
+        <button class="ib" title="Export" onclick={(e) => { e.stopPropagation(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); shareMenu = shareMenu ? null : { x: r.right - 240, y: r.bottom + 6 }; }}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+        </button>
+        <button class="ib" class:on={app.inspector} title="Page panel (⌘I)" onclick={() => app.toggleInspector()}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4" /></svg>
+        </button>
+      </div>
+    </header>
+    <div class="split">
+      <div class="doc pv-doc">
+        {#if data.page.cover}
+          <div class="cover" style:background-image="url('{api.assetUrl(data.page.cover)}')" style:background-position="center {data.page.cover_position}%">
+            <button class="btn ghost covertool" onclick={removeCover}>Remove cover</button>
           </div>
         {/if}
-      <div class="meta">
-        {#if homeParent || data.database}
-          <span>in
-            {#if homeParent && homeParent !== data.database?.id}<button onclick={() => app.open(homeParent, app.route.kind === "page" ? app.route.via.slice(0, -1) : undefined)}><b>{app.pageById.get(homeParent)?.icon ?? "■"} {app.title(homeParent)}</b></button>{/if}
-            {#if homeParent && data.database && homeParent !== data.database.id}<span class="dot">·</span>{/if}
-            {#if data.database}<button onclick={() => app.open(data!.database!.id)}><b>{data.database.icon ?? "⌗"} {data.database.title}</b></button>{/if}
-          </span>
-        {/if}
-        {#if data.page.journal_date}<span>journal · {data.page.journal_date}</span>{/if}
-        <span>created {data.page.created_at.slice(0, 10)}</span>
-        <span>{words} words</span>
-        {#if data.page.source === "ada"}<span class="ada">a · written by Ada</span>{/if}
+        {#key id}
+          <Editor page={data.page} blocks={data.blocks} {onchange} bind:handle />
+        {/key}
       </div>
-      </div>
+      {#if app.inspector}
+        <Inspector {words} icons={ICONS} onicon={setIcon} oncover={data.page.cover ? removeCover : pickCover} />
+      {/if}
     </div>
-    {#key id}
-      <Editor page={data.page} blocks={data.blocks} {onchange} bind:handle />
-    {/key}
+  </div>
+{/if}
+
+{#if shareMenu}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="menu" style:left="{shareMenu.x}px" style:top="{shareMenu.y}px" onclick={(e) => e.stopPropagation()}>
+    <div class="ml">Export</div>
+    <button class="mi" onclick={() => exporting(exportMarkdown(id))}>Markdown, with subpages</button>
+    <button class="mi" onclick={() => exporting(exportHtml(id))}>HTML page</button>
+    <button class="mi" onclick={() => { shareMenu = null; printPdf(id).catch((e) => app.fail(e)); }}>PDF…</button>
   </div>
 {/if}
 
 <style>
-  .page {
-    min-height: 100%;
-    background: var(--surface);
+  .pv {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .hdr {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    height: 40px;
+    margin-top: 14px;
+    padding: 0 22px 0 56px;
+  }
+  .crumbs {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .crumbs button {
+    letter-spacing: inherit;
+    text-transform: inherit;
+    font-weight: inherit;
+    color: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .crumbs button:hover {
+    color: var(--ink);
+  }
+  .sep {
+    color: var(--ink3);
+  }
+  .pic {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  .icons {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+    transform: translateY(14px);
+  }
+  .split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+  .doc {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    position: relative;
   }
   .cover {
     height: 180px;
+    margin: 14px 22px 8px 56px;
+    border-radius: 18px;
     background-size: cover;
     position: relative;
   }
   .covertool {
     position: absolute;
-    right: 16px;
-    bottom: 10px;
+    right: 12px;
+    bottom: 12px;
     background: var(--surface);
-    border: 1px solid var(--hair);
-    border-radius: 5px;
-    padding: 1px 7px;
     opacity: 0;
   }
   .cover:hover .covertool {
     opacity: 1;
   }
-  /* Lines up with the editor's column: 720px of text plus the 34px gutter. */
-  .head {
-    max-width: calc(720px + 34px + 48px);
-    margin: 0 auto;
-    padding: 26px 24px 0 calc(24px + 34px);
-    position: relative;
-  }
-  .iconrow {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    position: relative;
-  }
-  .icon {
-    font-size: 16px;
-    color: var(--ink2);
-    min-width: 20px;
-    height: 24px;
-    border-radius: 5px;
-  }
-  .icon:hover {
-    background: var(--hair2);
-  }
-  .addcover {
-    order: 2;
-    margin-left: auto;
-    opacity: 0;
-    font: 11px var(--mono);
-  }
-  .head:hover .addcover {
-    opacity: 1;
-  }
-  .icons {
-    position: absolute;
-    top: 28px;
-    left: 0;
-    z-index: 20;
-    display: grid;
-    grid-template-columns: repeat(7, 30px);
-    gap: 2px;
-    padding: 6px;
-    background: var(--surface);
-    border: 1px solid var(--hair);
-    border-radius: 10px;
-    box-shadow: var(--shadow);
-  }
-  .icons button {
-    height: 30px;
-    border-radius: 6px;
-    font-size: 15px;
-  }
-  .icons button:hover {
-    background: var(--hair2);
-  }
-  .icons .none {
-    grid-column: span 7;
-    font: 11px var(--mono);
-    color: var(--ink2);
-  }
-  .dot {
-    margin: 0 4px;
-  }
-  .meta {
+  /* The editor's text starts where the eyebrow does: 56px = 22px + the gutter (Ada marks live there). */
+  .doc :global(.calm-doc) {
+    max-width: calc(760px + var(--calm-gutter) + 62px);
     margin: 0;
-    font: 11.5px var(--mono);
-    color: var(--ink2);
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
+    padding: 0 40px 120px calc(56px - var(--calm-gutter));
   }
-  .meta b {
-    font-weight: 500;
-    color: var(--ink);
-  }
-  .meta button {
-    font: inherit;
-  }
-  .ada {
-    color: var(--ink2);
-  }
-  /* The editor's own top padding is generous; the head already spaced us. */
-  .page :global(.calm-doc) {
-    padding-top: 6px;
-  }
-  .wide :global(.calm-doc),
-  .wide .head {
+  .wide .doc :global(.calm-doc) {
     max-width: none;
   }
   .gone {
-    padding: 60px;
+    padding: 64px 56px;
     color: var(--ink2);
-    font-size: 14px;
+  }
+  .gone .title {
+    color: var(--ink);
+    margin: 4px 0 8px;
+  }
+  .gone p {
+    margin: 0 0 18px;
   }
 </style>

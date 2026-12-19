@@ -1,8 +1,11 @@
 package app.calm.notes.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -53,22 +56,36 @@ import kotlinx.serialization.json.booleanOrNull
 
 /*
  * Showing and editing a database row's property values (spec §4) — used by the
- * page screen (the chips under the top bar, a form when expanded), the list and
+* page screen (the chips under the title, a form when expanded), the list and
  * the board. Computed columns (formula, rollup, created/edited time) are shown
  * with the same evaluator the views filter with (core/Query.kt), never edited.
  */
 
-/** How one value looks on a chip or in a list: text, a glyph, and a wash. */
-data class ValueLook(val text: String, val glyph: String? = null, val colour: String? = null, val statusGroup: String? = null)
+/**
+ * How one value looks on a chip or in a list: its text, the option's glyph and
+ * colour name, the status group, the property's name, and for dates whether it
+ * is past (overdue).
+ */
+data class ValueLook(
+    val text: String,
+    val glyph: String? = null,
+    val colour: String? = null,
+    val statusGroup: String? = null,
+    val type: String = "",
+    val propName: String = "",
+    val overdue: Boolean = false,
+)
 
 object PropertyFormat {
     private val COMPUTED = setOf("formula", "rollup", "created_time", "last_edited_time")
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK)
 
     fun isComputed(p: PropertyDef) = p.type in COMPUTED
 
-    /** "2026-12-14" → "12-14" (the mockup's short dates), keeping a time if there is one. */
+    /** "2026-12-14" → "Mon 14 Dec" (as in the mockups), keeping a time if there is one. */
     fun shortDate(s: String): String = DateValue.parse(s)?.let { d ->
-        "%02d-%02d".format(d.month, d.day) + if (d.hasTime) " %02d:%02d".format(d.hour, d.minute) else ""
+        runCatching { java.time.LocalDate.of(d.year, d.month, d.day).format(DAY) }.getOrDefault(s.take(10)) +
+            if (d.hasTime) " %02d:%02d".format(d.hour, d.minute) else ""
     } ?: s
 
     fun statusGroup(p: PropertyDef, optionId: String): String? =
@@ -78,22 +95,24 @@ object PropertyFormat {
     fun looks(p: PropertyDef, page: JsonObject, ctx: QueryContext, titleOf: (String) -> String, all: List<PropertyDef> = listOf(p)): List<ValueLook> {
         val raw = page.obj("props")[p.id]
         fun option(id: String?): SelectOption? = p.options.firstOrNull { it.id == id }
+        fun look(text: String, glyph: String? = null, colour: String? = null, group: String? = null, overdue: Boolean = false) =
+            ValueLook(text, glyph, colour, group, p.type, p.name, overdue)
         return when (p.type) {
             "title" -> emptyList()
-            "select", "status" -> option(raw.asString())?.let { listOf(ValueLook(it.name, it.glyph, it.colour, if (p.type == "status") statusGroup(p, it.id) else null)) } ?: emptyList()
-            "multi_select" -> (raw as? JsonArray)?.mapNotNull { option(it.asString()) }?.map { ValueLook(it.name, it.glyph, it.colour) } ?: emptyList()
+            "select", "status" -> option(raw.asString())?.let { listOf(look(it.name, it.glyph, it.colour, if (p.type == "status") statusGroup(p, it.id) else null)) } ?: emptyList()
+            "multi_select" -> (raw as? JsonArray)?.mapNotNull { option(it.asString()) }?.map { look(it.name, it.glyph, it.colour) } ?: emptyList()
             "date" -> (raw as? JsonObject)?.str("start")?.let { s ->
                 val end = (raw as JsonObject).str("end")
-                listOf(ValueLook(shortDate(s) + (end?.let { " → " + shortDate(it) } ?: ""), colour = "blue"))
+                listOf(look(shortDate(s) + (end?.let { " → " + shortDate(it) } ?: ""), overdue = s.take(10) < ctx.today))
             } ?: emptyList()
-            "checkbox" -> if ((raw as? JsonPrimitive)?.booleanOrNull == true) listOf(ValueLook("☑ " + p.name)) else emptyList()
-            "number" -> raw.asDouble()?.let { listOf(ValueLook(formatNumber(it, p.config.str("format")))) } ?: emptyList()
-            "relation" -> (raw as? JsonArray)?.mapNotNull { it.asString() }?.map { ValueLook("→ " + titleOf(it).ifEmpty { "Untitled" }) } ?: emptyList()
-            "text" -> plainText(raw).takeIf { it.isNotEmpty() }?.let { listOf(ValueLook(it)) } ?: emptyList()
-            "url", "email", "phone" -> raw.asString()?.takeIf { it.isNotEmpty() }?.let { listOf(ValueLook(it)) } ?: emptyList()
+            "checkbox" -> if ((raw as? JsonPrimitive)?.booleanOrNull == true) listOf(look("☑ " + p.name)) else emptyList()
+            "number" -> raw.asDouble()?.let { listOf(look(formatNumber(it, p.config.str("format")))) } ?: emptyList()
+            "relation" -> (raw as? JsonArray)?.mapNotNull { it.asString() }?.map { look("→ " + titleOf(it).ifEmpty { "Untitled" }) } ?: emptyList()
+            "text" -> plainText(raw).takeIf { it.isNotEmpty() }?.let { listOf(look(it)) } ?: emptyList()
+            "url", "email", "phone" -> raw.asString()?.takeIf { it.isNotEmpty() }?.let { listOf(look(it)) } ?: emptyList()
             else -> {
                 val v = runCatching { Query.RowValues(all, QueryRow.from(page), ctx).formulaValue(p) }.getOrNull() ?: return emptyList()
-                listOf(ValueLook(if (v is DateValue) shortDate(v.toString()) else Formula.display(v)))
+                listOf(look(if (v is DateValue) shortDate(v.toString()) else Formula.display(v)))
             }
         }
     }
@@ -106,33 +125,57 @@ object PropertyFormat {
     }
 }
 
+/**
+ * The fill of a status pill: peach while doing, green when done, the neutral
+ * pill for to do; null for anything that isn't a status (drawn outlined).
+ */
 @Composable
-fun washFor(look: ValueLook): Color {
+fun statusFill(look: ValueLook): Color? {
     val c = Calm.colors
+    if (look.type != "status") return null
     return when (look.statusGroup) {
-        "doing" -> c.washDoing
-        "done" -> c.washDone
-        "todo" -> c.washTodo
-        else -> if (look.colour == "blue") c.washBlue else tintWash(look.colour, c)
+        "doing" -> c.accent
+        "done" -> Swatch.green
+        "todo" -> c.neutralPill
+        else -> swatchForName(look.colour) ?: c.neutralPill
     }
 }
 
-/** The one-line summary under the top bar: the first few values, then "+N ▾" (tap to expand). */
+/** The colour a select value marks a row with (its left bar), or null. */
+fun optionColour(look: ValueLook): Color? = if (look.type == "select" || look.type == "multi_select") swatchForName(look.colour) else null
+
+/**
+ * One value as Meridian draws it: a status as a filled pill with dark ink; a
+ * date as an outlined chip with a calendar ("Due Tue 22 Dec"); a coloured
+ * option as an outlined chip with its swatch square; anything else outlined.
+ */
+@Composable
+fun ValueChip(look: ValueLook, modifier: Modifier = Modifier, withName: Boolean = false, height: androidx.compose.ui.unit.Dp = 28.dp) {
+    val c = Calm.colors
+    val fill = statusFill(look)
+    when {
+        fill != null -> Pill(look.text, fill, modifier, ink = if (fill == c.neutralPill) c.ink else inkOn(fill), height = height)
+        look.type == "date" -> OutlineChip((if (withName) look.propName + " " else "") + look.text, modifier, icon = Ic.CALENDAR, height = height)
+        else -> OutlineChip(look.text, modifier, swatch = swatchForName(look.colour)?.takeIf { look.colour != null }, height = height,
+            muted = look.type == "multi_select" && look.colour == null)
+    }
+}
+
+/** The row of chips under a row page's title: the first few values, then "+N" / "Properties" (tap to edit them all). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PropertyChips(props: List<PropertyDef>, page: JsonObject, ctx: QueryContext, titleOf: (String) -> String, expanded: Boolean, onToggle: () -> Unit) {
     val looks = props.flatMap { p -> PropertyFormat.looks(p, page, ctx, titleOf, props) }
-    val shown = looks.take(3)
+    val shown = looks.take(4)
     FlowRow(
-        Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Hide properties" else "Show properties", onClick = onToggle)
-            .padding(start = 20.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 2.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        shown.forEach { Chip(it.text, washFor(it), it.glyph) }
+        shown.forEach { ValueChip(it, Modifier.clickable(onClickLabel = "Edit properties", onClick = onToggle), withName = true) }
         val more = looks.size - shown.size
-        Text(
-            (if (more > 0) "+$more " else if (looks.isEmpty()) "properties " else "") + if (expanded) "▴" else "▾",
-            style = Calm.type.monoSmall, color = Calm.colors.ink3, modifier = Modifier.align(Alignment.CenterVertically).padding(start = 2.dp),
+        OutlineChip(
+            (if (more > 0) "+$more" else if (looks.isEmpty()) "+ Property" else "Properties") + if (expanded) "  ▴" else "  ▾",
+            muted = true, height = 28.dp, onClick = onToggle,
         )
     }
 }
@@ -140,10 +183,10 @@ fun PropertyChips(props: List<PropertyDef>, page: JsonObject, ctx: QueryContext,
 /** Every property as an editable line (the expanded form at the top of a row page). */
 @Composable
 fun PropertyForm(props: List<PropertyDef>, page: JsonObject, ctx: QueryContext, titleOf: (String) -> String, onSet: (PropertyDef, JsonElement?) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
         for (p in props) {
             if (p.type == "title") continue
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(p.name, style = Calm.type.small, color = Calm.colors.ink2, modifier = Modifier.width(110.dp))
                 Column(Modifier.weight(1f)) { PropertyEditor(p, props, page, ctx, titleOf, onSet) }
             }
@@ -162,11 +205,11 @@ private fun PropertyEditor(p: PropertyDef, all: List<PropertyDef>, page: JsonObj
             var open by remember { mutableStateOf(false) }
             val look = PropertyFormat.looks(p, page, ctx, titleOf, all).firstOrNull()
             Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable { open = true }.padding(vertical = 4.dp)) {
-                if (look != null) Chip(look.text, washFor(look), look.glyph) else Text("Empty", style = Calm.type.small, color = c.ink3)
+                if (look != null) ValueChip(look) else Text("Empty", style = Calm.type.small, color = c.ink3)
             }
             DropdownMenu(open, { open = false }, containerColor = c.surface) {
                 p.options.forEach { o ->
-                    DropdownMenuItem(text = { Text(listOfNotNull(o.glyph, o.name).joinToString(" "), style = Calm.type.ui) }, onClick = { open = false; onSet(p, JsonPrimitive(o.id)) })
+                    DropdownMenuItem(text = { Text(o.name, style = Calm.type.ui) }, leadingIcon = { Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(swatchForName(o.colour) ?: c.hairline)) }, onClick = { open = false; onSet(p, JsonPrimitive(o.id)) })
                 }
                 DropdownMenuItem(text = { Text("Clear", style = Calm.type.ui, color = c.ink2) }, onClick = { open = false; onSet(p, null) })
             }
@@ -176,16 +219,17 @@ private fun PropertyEditor(p: PropertyDef, all: List<PropertyDef>, page: JsonObj
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 p.options.forEach { o ->
                     val on = o.id in chosen
-                    Row(Modifier.clip(RoundedCornerShape(6.dp)).clickable {
+                    OutlineChip(o.name, swatch = swatchForName(o.colour), selected = on, height = 30.dp, onClick = {
                         val next = if (on) chosen - o.id else chosen + o.id
                         onSet(p, JsonArray(next.map(::JsonPrimitive)))
-                    }) { Chip(o.name, if (on) tintWash(o.colour, c) else Color.Transparent, if (on) o.glyph ?: "●" else "○") }
+                    })
                 }
             }
         }
         "checkbox" -> {
             val on = (raw as? JsonPrimitive)?.booleanOrNull == true
-            Text(if (on) "☑" else "☐", style = Calm.type.heading, color = c.ink, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onSet(p, JsonPrimitive(!on)) }.padding(8.dp))
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = if (on) "Uncheck" else "Check") { onSet(p, JsonPrimitive(!on)) },
+                contentAlignment = Alignment.CenterStart) { CheckBox(on) }
         }
         "date" -> {
             val start = (raw as? JsonObject)?.str("start") ?: ""
@@ -203,7 +247,7 @@ private fun PropertyEditor(p: PropertyDef, all: List<PropertyDef>, page: JsonObj
         else -> {
             // Relations, formulas, rollups and times: shown, edited on the Mac (or computed).
             val looks = PropertyFormat.looks(p, page, ctx, titleOf, all)
-            Text(looks.joinToString(", ") { it.text }.ifEmpty { "—" }, style = Calm.type.mono, color = c.ink2)
+            Text(looks.joinToString(", ") { it.text }.ifEmpty { "—" }, style = Calm.type.small, color = c.ink2)
         }
     }
 }
@@ -227,4 +271,15 @@ fun Modifier.onFocusLost(action: () -> Unit): Modifier = composed {
     onFocusChanged { state ->
         if (state.isFocused) had = true else if (had) { had = false; action() }
     }
+}
+
+/** A Meridian checkbox: a rounded square, peach with a dark tick when checked. */
+@Composable
+fun CheckBox(on: Boolean, modifier: Modifier = Modifier) {
+    val c = Calm.colors
+    Box(
+        modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(if (on) c.accent else Color.Transparent)
+            .border(2.dp, if (on) c.accent else c.ink3, RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center,
+    ) { if (on) Text("✓", style = Calm.type.pill, color = c.accentInk) }
 }

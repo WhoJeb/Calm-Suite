@@ -4,7 +4,7 @@
 //   - numbered list numbers (1. 2. 3.) — a number is just "how many numbered
 //     siblings came right before me", so storing it would only go stale;
 //   - blocks hidden inside a collapsed toggle;
-//   - the "live" block (the one with the caret; Switchboard's orange tick);
+//   - the "live" block (the one with the caret; its gutter mark shows, in peach);
 //   - placeholders in empty blocks and the empty title.
 //
 // A node decoration adds attributes (class, style) to the block's outer
