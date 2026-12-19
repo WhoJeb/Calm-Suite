@@ -1,0 +1,95 @@
+<!doctype html><html class="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="meridian.css">
+<style>
+.main { flex: 1; display: flex; min-width: 0; }
+.doc { flex: 1; padding: 6px 56px 0 56px; overflow: hidden; }
+.doc p { font-size: 16px; line-height: 1.65; color: var(--ink); margin: 0 0 14px; max-width: 640px; }
+.doc h2 { font-size: 22px; font-weight: 800; letter-spacing: -.015em; margin: 22px 0 10px; }
+.props { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 22px; }
+.todo { display: flex; gap: 12px; align-items: center; font-size: 16px; padding: 5px 0; }
+.todo.done span { color: var(--ink2); text-decoration: line-through; text-decoration-color: var(--ink3); }
+.callout { display: flex; gap: 12px; background: var(--surface); border-radius: 14px; padding: 14px 16px; max-width: 640px; margin: 18px 0; font-size: 15px; line-height: 1.55; }
+.callout .bar { background: var(--peach); }
+.mention { color: var(--peach-text); font-weight: 600; }
+.panel { width: 300px; flex: none; border-left: 1px solid var(--line); padding: 20px 22px; }
+.ol div { font-size: 14px; padding: 6px 0 6px 12px; border-left: 2px solid var(--line); color: var(--ink2); }
+.ol div.on { border-color: var(--peach); color: var(--ink); font-weight: 600; }
+.ol div.sub { padding-left: 26px; }
+.slash { position: absolute; left: 380px; top: 575px; width: 300px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 8px; }
+.slash .o { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; font-size: 14px; }
+.slash .o.on { background: var(--seg-on); }
+.slash .o .ic { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--ink2); }
+.slash .o small { display: block; font-size: 12px; color: var(--ink2); }
+</style></head><body>
+<div class="win" style="position:relative">
+  <div class="tb"><span class="l" style="background:#FF5F57"></span><span class="l" style="background:#FEBC2E"></span><span class="l" style="background:#28C840"></span>
+    <span class="app">Calm Notes</span><span class="sync"><span class="dot"></span>Synced with Tower</span></div>
+  <div class="main">
+    <aside class="side">
+      <div class="qa" style="height:40px;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Search or command<span class="k" style="margin-left:auto">⌘K</span></div>
+      <div class="sec eyebrow sm">Favourites</div>
+      <div class="it"><span class="g" style="background:var(--peach)"></span>Today · Sat 19 Dec</div>
+      <div class="it"><span class="g" style="background:var(--blue)"></span>Inbox<span class="c">12</span></div>
+      <div class="it"><span class="g" style="background:var(--violet)"></span>Calm roadmap</div>
+      <div class="sec eyebrow sm">Pages</div>
+      <div class="it"><span class="mute" style="width:10px">▾</span>Work</div>
+      <div class="it" style="padding-left:28px"><span class="mute" style="width:10px">▾</span>Calm Notes</div>
+      <div class="it on" style="padding-left:50px"><span class="g" style="background:var(--green)"></span>Design review</div>
+      <div class="it" style="padding-left:50px"><span class="g" style="background:var(--line)"></span>Sync protocol</div>
+      <div class="it" style="padding-left:50px"><span class="g" style="background:var(--line)"></span>Icon brief</div>
+      <div class="it" style="padding-left:28px"><span class="mute" style="width:10px">▸</span>Meetings<span class="c">34</span></div>
+      <div class="it"><span class="mute" style="width:10px">▸</span>Home</div>
+      <div class="it"><span class="mute" style="width:10px">▸</span>Daily notes<span class="c">341</span></div>
+      <div class="sec eyebrow sm">Databases</div>
+      <div class="it"><span class="g" style="background:var(--terra)"></span>Tasks<span class="c">148</span></div>
+      <div class="it"><span class="g" style="background:var(--ochre)"></span>Reading list<span class="c">61</span></div>
+      <div class="it"><span class="g" style="background:var(--leaf)"></span>Plantings<span class="c">27</span></div>
+    </aside>
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+      <div class="hdr" style="padding-left:56px">
+        <div class="head"><div class="eyebrow">Work · Calm Notes</div><div class="title">Design review</div></div>
+        <div class="icons" style="margin-left:auto">
+          <span class="ib"><svg viewBox="0 0 24 24" fill="var(--peach)" stroke="var(--peach)" stroke-width="1.6" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z"/></svg></span>
+          <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></span>
+          <span class="ib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"/></svg></span>
+        </div>
+      </div>
+      <div class="main">
+        <div class="doc">
+          <div class="props">
+            <span class="pill" style="background:var(--peach)">Doing</span>
+            <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/></svg>Due Tue 22 Dec</span>
+            <span class="chip"><span class="sw" style="background:var(--green)"></span>Calm Notes</span>
+            <span class="chip mute">design · sync</span>
+            <span class="chip mute">+ Property</span>
+          </div>
+          <p>The notes app moves onto the same look as Calm Calendar: deep navy, warm off-white type, one peach accent. Pages should feel like the agenda: <span class="mention">@Calm roadmap</span> sets the order.</p>
+          <h2>Decisions</h2>
+          <div class="todo done"><span class="check on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A1A14" stroke-width="4"><path d="m5 12 5 5 9-10"/></svg></span><span>Inter only, heavy page titles</span></div>
+          <div class="todo done"><span class="check on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2A1A14" stroke-width="4"><path d="m5 12 5 5 9-10"/></svg></span><span>Status pills use the calendar swatches</span></div>
+          <div class="todo"><span class="check"></span><span>Board cards get a coloured left bar</span></div>
+          <div class="callout"><span class="bar"></span><div><b>Open question</b><br><span class="mute">Should the sidebar collapse to icons, like the calendar's side panel?</span></div></div>
+          <h2>Next</h2>
+          <p style="color:var(--ink2)">/</p>
+        </div>
+        <aside class="panel">
+          <div class="eyebrow sm" style="margin-bottom:10px">On this page</div>
+          <div class="ol"><div>Intro</div><div class="on">Decisions</div><div class="sub">Open question</div><div>Next</div></div>
+          <div class="hair" style="margin:20px 0 16px"></div>
+          <div class="eyebrow sm" style="margin-bottom:4px">Linked from</div>
+          <div class="row"><span class="bar" style="background:var(--violet)"></span><div><div class="t">Calm roadmap</div><div class="s">Phase 2 · Mac depth</div></div></div>
+          <div class="row"><span class="bar" style="background:var(--terra)"></span><div><div class="t">Tasks · Quiet sync indicator</div><div class="s">Due Sat 12 Dec</div></div></div>
+          <div class="row"><span class="bar" style="background:var(--blue)"></span><div><div class="t">Daily note · Fri 18 Dec</div><div class="s">“…finish the design review”</div></div></div>
+          <div class="hair" style="margin:16px 0 14px"></div>
+          <div class="s mute" style="font-size:13px;line-height:1.6">Edited 14:02 on this Mac<br>Created Thu 10 Dec</div>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <div class="slash">
+    <div class="eyebrow sm" style="padding:6px 10px 6px">Blocks</div>
+    <div class="o on"><span class="ic">H</span><div>Heading<small>Big section title</small></div></div>
+    <div class="o"><span class="ic">☐</span><div>To-do<small>Checkbox list</small></div></div>
+    <div class="o"><span class="ic">#</span><div>Linked database<small>Show a view of Tasks</small></div></div>
+  </div>
+</div>
+</body></html>
