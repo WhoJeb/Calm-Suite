@@ -6,6 +6,7 @@ import java.time.DayOfWeek.SATURDAY
 import java.time.DayOfWeek.SUNDAY
 import java.time.DayOfWeek.THURSDAY
 import java.time.DayOfWeek.WEDNESDAY
+import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,7 +18,7 @@ class PeakHourProfileTest {
 
     @Test
     fun cbdRoadsAreSlowestInTheWeekdayPeaks() {
-        val cbdMorning = factor(RoadClass.LOCAL, AreaKind.CBD, MONDAY, "08:00")
+        val cbdMorning = factor(RoadClass.ARTERIAL, AreaKind.CBD, MONDAY, "08:00")
         val arterialMorning = factor(RoadClass.ARTERIAL, AreaKind.OTHER, MONDAY, "08:00")
         assertTrue(cbdMorning < 1.0)
         assertTrue(cbdMorning <= arterialMorning)
@@ -36,6 +37,44 @@ class PeakHourProfileTest {
         val arterial = factor(RoadClass.ARTERIAL, AreaKind.OTHER, WEDNESDAY, "08:00")
         assertTrue(motorway < 1.0)
         assertTrue(motorway > arterial)
+    }
+
+    @Test
+    fun localStreetsInTheCbdAndInnerSuburbsSlowDownLess() {
+        val cbdLocal = factor(RoadClass.LOCAL, AreaKind.CBD, MONDAY, "08:00")
+        val cbdMain = factor(RoadClass.ARTERIAL, AreaKind.CBD, MONDAY, "08:00")
+        val innerLocal = factor(RoadClass.LOCAL, AreaKind.INNER, MONDAY, "17:00")
+        assertTrue(cbdLocal < 1.0)
+        assertTrue(cbdLocal > cbdMain, "a smaller slowdown than the CBD's main roads")
+        assertTrue(innerLocal < 1.0)
+        assertTrue(innerLocal > cbdLocal)
+    }
+
+    @Test
+    fun innerSuburbMainRoadsAreLikeOtherMainRoads() {
+        assertEquals(factor(RoadClass.ARTERIAL, AreaKind.OTHER, MONDAY, "08:00"), factor(RoadClass.ARTERIAL, AreaKind.INNER, MONDAY, "08:00"))
+        assertEquals(factor(RoadClass.MOTORWAY, AreaKind.OTHER, MONDAY, "08:00"), factor(RoadClass.MOTORWAY, AreaKind.INNER, MONDAY, "08:00"))
+    }
+
+    @Test
+    fun publicHolidaysHaveNoPeak() {
+        // Victorian public holidays on weekdays, from the list the school-zone calendar keeps.
+        for (holiday in listOf("2026-03-09", "2026-11-03", "2027-01-26", "2028-06-12")) {
+            val date = LocalDate.parse(holiday)
+            for (road in RoadClass.entries) for (area in AreaKind.entries) {
+                assertEquals(1.0, PeakHourProfile.speedFactor(road, area, date, LocalTime.parse("08:00")), "$holiday $road $area")
+            }
+        }
+        // The Tuesday after Labour Day 2026 is an ordinary weekday.
+        assertTrue(PeakHourProfile.speedFactor(RoadClass.ARTERIAL, AreaKind.OTHER, LocalDate.parse("2026-03-10"), LocalTime.parse("08:00")) < 1.0)
+    }
+
+    @Test
+    fun theDateVersionAgreesWithTheWeekdayVersionOnOrdinaryDays() {
+        val wednesday = LocalDate.parse("2026-02-11")
+        for (road in RoadClass.entries) for (area in AreaKind.entries) {
+            assertEquals(factor(road, area, WEDNESDAY, "08:00"), PeakHourProfile.speedFactor(road, area, wednesday, LocalTime.parse("08:00")))
+        }
     }
 
     @Test

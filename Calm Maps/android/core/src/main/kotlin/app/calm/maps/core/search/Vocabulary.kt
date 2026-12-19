@@ -99,7 +99,7 @@ class Vocabulary(userAliases: List<UserAlias> = emptyList()) {
 
 /** The built-in aliases (ADR 0006 decision 4.6). Bump [VERSION] whenever a word is added or changed. */
 object BuiltInAliases {
-    const val VERSION = 1
+    const val VERSION = 2
 
     private fun cat(vararg keys: String) = AliasMeaning(categories = keys.toSet())
     private fun brand(vararg names: String) = AliasMeaning(brands = names.toSet())
@@ -124,6 +124,8 @@ object BuiltInAliases {
         "deli" to cat("convenience", "deli"),
         "newsagent" to cat("newsagent"), "newsagency" to cat("newsagent"), "newsy" to cat("newsagent"),
         "gp" to cat("doctors"), "medical centre" to cat("doctors"),
+        // A meal on the road: sit-down or takeaway (the "Food" chip of search along the route).
+        "food" to cat("restaurant", "fast_food"),
         "servo with a toilet" to AliasMeaning(categories = setOf("fuel"), attributes = mapOf("toilets" to "yes")),
         // "7" would otherwise be read as a house number.
         "7-eleven" to brand("7-Eleven"), "seven eleven" to brand("7-Eleven"),

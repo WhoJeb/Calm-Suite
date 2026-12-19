@@ -61,7 +61,8 @@ private val AfterInk = Color(0xFF8B96A4)
 @Composable
 fun TurnCards(cards: GuidanceCards, text: GuidanceText, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        TurnCard(cards.turn.maneuver, cards.turn.distanceMetres, text)
+        // Lanes placed for a chained Then turn (ADR 0007 decision 6), from `:core` like everything else here.
+        TurnCard(cards.turn.maneuver, cards.turn.distanceMetres, text, text.lanes(cards))
         cards.then?.turns?.firstOrNull()?.let { then ->
             ThenCard(then.maneuver, then.gapMetres, text, Modifier.padding(top = 5.dp))
         }
@@ -73,11 +74,10 @@ fun TurnCards(cards: GuidanceCards, text: GuidanceText, modifier: Modifier = Mod
 
 /** `.turn-main`: arrow and distance on the left, "TURN RIGHT ONTO" over the street in 34sp on the right, lanes under. */
 @Composable
-private fun TurnCard(maneuver: Maneuver, distanceMetres: Double, text: GuidanceText) {
+private fun TurnCard(maneuver: Maneuver, distanceMetres: Double, text: GuidanceText, lanes: List<Lane>) {
     val c = M.colors
     val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
     val words = cardWords(maneuver, text)
-    val lanes = maneuver.lanes
     Column(
         Modifier.fillMaxWidth()
             .shadow(28.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))

@@ -30,7 +30,8 @@ data class AlertChip(
  *
  * Only Alerts valid at [now], drawn as a point or road section within [ALERT_ON_ROUTE_TOLERANCE_METRES]
  * of the route, and starting between [progressMetres] and [lookAheadMetres] past it, count.
- * Unmatched street-in-suburb Alerts never do.
+ * Unmatched street-in-suburb Alerts never do. A camera at a point must also watch the route's direction of travel
+ * ([CameraDirection]): one facing the other way, or on the other carriageway, is passed over.
  *
  * @param route the route's full road shape, in driving order.
  * @param progressMetres how far along the route the car is.
@@ -48,7 +49,7 @@ fun nextAlertAhead(
     val (alert, along) = alerts
         .asSequence()
         .filter { it.validity.isValidAt(now) }
-        .mapNotNull { alert -> startOnRoute(route, alert.shape)?.let { alert to it } }
+        .mapNotNull { alert -> startOnRoute(route, alert)?.let { alert to it } }
         .filter { (_, along) -> along >= progressMetres && along <= horizon }
         .minByOrNull { (_, along) -> along }
         ?: return null
@@ -62,9 +63,15 @@ fun nextAlertAhead(
     return AlertChip(alert, distance, limit, text)
 }
 
-/** Where an Alert starts along the route: a point where it lies, a road section at its nearest on-route point. */
-private fun startOnRoute(route: List<LatLng>, shape: AlertShape): Double? = when (shape) {
-    is AlertShape.Point -> positionsOnRoute(route, shape.at, ALERT_ON_ROUTE_TOLERANCE_METRES).minOrNull()
+/**
+ * Where an Alert starts along the route: a point where it lies (and, for a camera, faces the way the route goes), a
+ * road section at its nearest on-route point.
+ */
+private fun startOnRoute(route: List<LatLng>, alert: Alert): Double? = when (val shape = alert.shape) {
+    is AlertShape.Point -> sidedProjections(route, shape.at)
+        .filter { it.sideMetres <= ALERT_ON_ROUTE_TOLERANCE_METRES }
+        .filter { CameraDirection.watchesRoute(alert, it.bearing, it.rightMetres) }
+        .minOfOrNull { it.alongMetres }
     is AlertShape.RoadSection -> zoneSpanOnRoute(route, shape)?.start
     is AlertShape.StreetInSuburb -> null
 }

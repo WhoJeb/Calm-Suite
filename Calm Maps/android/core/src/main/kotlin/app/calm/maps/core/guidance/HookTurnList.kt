@@ -40,16 +40,38 @@ class HookTurnList(val sites: List<HookTurnSite>) {
         val NONE = HookTurnList(emptyList())
 
         /**
-         * UNVERIFIED SEEDS: a few Melbourne CBD intersections believed to have signed hook turns,
-         * with positions estimated from the street grid, not surveyed. Check each against the signs
-         * and OpenStreetMap (and widen or fix the positions) before relying on them; the full list
-         * of signed intersections still has to be gathered.
+         * Melbourne CBD intersections with hook turns. There is no published list: the Department of Transport and
+         * Planning only says hook turns apply where the "right turn from left only" sign is shown (about 49 sites in
+         * the City of Melbourne, RACV), and data.vic.gov.au and City of Melbourne open data have no dataset of them.
+         *
+         * Positions are the centre of the nodes the two named streets' OSM ways share, read from Overpass on
+         * 2026-12-19 (`node(w.a)->.na; node(w.b)->.nb; node.na.nb;` inside the CBD box). The first three were seeds
+         * estimated from the street grid, 25–65 m out; they are corrected here. Whether each is signed:
+         *
+         * - Flinders St / Elizabeth St, Collins St / William St, Bourke St / William St: the original seeds, believed
+         *   signed but not confirmed by a source. OSM nodes 2165149751, 8956411083; 2189145381/90/94, 2189145403;
+         *   2189145380/97/99, 2189145404.
+         * - La Trobe St / William St: a dated, geotagged photo of a bus "waiting to execute a hook turn from La Trobe
+         *   Street into William Street" (Wikimedia Commons, 2026-08-14,
+         *   https://commons.wikimedia.org/wiki/File:Kinetic_electric_bus_number_3045_operating_a_Route_220_service_to_Sunshine_waiting_to_execute_a_hook_turn_from_La_Trobe_Street_into_William_Street,_Melbourne.jpg).
+         *   OSM nodes 2189145385/86/88, 2189145408.
+         * - La Trobe St / Exhibition St: OSM `turn:lanes` on La Trobe St ways 1312349166 and 1312349167 list a right
+         *   lane before the through lanes inside the intersection, the way the OSM community has settled on for a hook
+         *   turn (https://community.openstreetmap.org/t/how-to-tag-hook-turns/133992). Position from those ways.
+         * - Elizabeth St / A'Beckett St: the same `turn:lanes` pattern on ways 1458571609 and 1458571610 (the example in
+         *   that discussion, December 2025). OSM nodes 9086096503, 9086096504.
+         *
+         * Volunteer-mapped tags and a photo are not an official list: more sites need a DTP / City of Melbourne list,
+         * or street-level imagery of the R2-21 signs, to be added with confidence.
          */
         val MELBOURNE_CBD_SEEDS = HookTurnList(
             listOf(
-                HookTurnSite(LatLng(-37.8179, 144.9647), setOf("Flinders Street", "Elizabeth Street")),
-                HookTurnSite(LatLng(-37.8179, 144.9584), setOf("Collins Street", "William Street")),
-                HookTurnSite(LatLng(-37.8161, 144.9577), setOf("Bourke Street", "William Street")),
+                HookTurnSite(LatLng(-37.81811, 144.96496), setOf("Flinders Street", "Elizabeth Street")),
+                HookTurnSite(LatLng(-37.81764, 144.95911), setOf("Collins Street", "William Street")),
+                HookTurnSite(LatLng(-37.81567, 144.95821), setOf("Bourke Street", "William Street")),
+                HookTurnSite(LatLng(-37.81175, 144.95642), setOf("La Trobe Street", "William Street")),
+                HookTurnSite(LatLng(-37.80810, 144.96869), setOf("La Trobe Street", "Exhibition Street")),
+                HookTurnSite(LatLng(-37.80924, 144.96086), setOf("Elizabeth Street", "A'Beckett Street")),
             ),
         )
     }
