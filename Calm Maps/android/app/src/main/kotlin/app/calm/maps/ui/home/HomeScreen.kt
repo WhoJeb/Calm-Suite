@@ -143,6 +143,8 @@ fun HomeScreen(navigator: Navigator) {
         onDismissAddressesTip = addresses::tipDone,
         parkedCar = car?.let { ParkingRules.chipText(it.point, here?.position) },
         onParkedCar = { car?.let { navigator.open(Screen.PlaceCard(it.asPlace())) } },
+        bearing = camera.bearing,
+        onNorthUp = { map.moveCamera(camera.copy(bearing = 0.0, tilt = 0.0)) },
     )
     // A tapped camera or RBT marker's card, over Home.
     DrivingAlertCardHost(map)
@@ -169,6 +171,8 @@ fun HomeContent(
     onDismissAddressesTip: () -> Unit = {},
     parkedCar: String? = null,
     onParkedCar: () -> Unit = {},
+    bearing: Double = 0.0,
+    onNorthUp: () -> Unit = {},
 ) {
     val c = M.colors
     // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
@@ -204,6 +208,7 @@ fun HomeContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (isRotated(bearing)) CompassButton(bearing, onNorthUp)
             SquareButton(MoreIcons.Flag, "Mark RBT here", onClick = onMarkRbt, tint = ListColours.Violet)
             SquareButton(CalmIcons.Layers, "Layers", onClick = onLayers)
             SquareButton(CalmIcons.Locate, "Show my location", onClick = onLocate, fab = true, tint = c.teal)

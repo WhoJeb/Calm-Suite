@@ -113,6 +113,8 @@ class MapLibreController(
         locationImages = LocationMarker(density)
         map.uiSettings.isLogoEnabled = false
         map.uiSettings.isAttributionEnabled = false
+        // Its compass sat under the status bar; Home's CompassButton replaces it, in the column on the right.
+        map.uiSettings.isCompassEnabled = false
         map.cameraPosition = cameraState.value.toMapLibre()
         applyInsets()
         map.addOnCameraIdleListener {
