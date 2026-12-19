@@ -48,6 +48,12 @@ class MainActivity : ComponentActivity() {
                 app.calm.maps.data.index.HomeAddresses.get(ctx).reconcileJob(downloads.mobileDataAllowed.value, onScreen = true)
             }.onFailure { android.util.Log.w("DownloadJobs", "Couldn't check download jobs", it) }
         }
+        // Camera lists that are due (or a feed never fetched, such as one added by an update) come in on opening the
+        // app, not only with the daily job. Nothing is fetched when everything is current.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { app.calm.maps.data.driving.DrivingData.get(ctx).cameras.refreshDue() }
+                .onFailure { android.util.Log.w("DrivingData", "Couldn't check camera lists", it) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
