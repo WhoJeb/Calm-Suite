@@ -9,20 +9,26 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import app.calm.maps.CalmMapsApplication
+import app.calm.maps.core.geo.AuState
 import app.calm.maps.core.offline.Bbox
 import app.calm.maps.core.offline.ExtractPlan
 import app.calm.maps.core.offline.HttpRangeSource
 import app.calm.maps.core.offline.OfflineMap
 import app.calm.maps.core.offline.PmtilesExtract
+import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.data.offline.routes.RouteFiles
+import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.ui.map.MapSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.util.Locale
@@ -65,6 +71,8 @@ class CityDownloads private constructor(context: Context) {
         }
     }.flowOn(Dispatchers.IO) // it lists folders
 
+    private val cameraLock = Mutex()
+
     private val mobileData = MutableStateFlow(prefs.getBoolean(KEY_MOBILE_DATA, false))
 
     /** Whether downloads may use mobile data; off by default (Wi-Fi only). */
@@ -102,6 +110,7 @@ class CityDownloads private constructor(context: Context) {
         dao.upsertPart(CityPartEntity(id, CityPart.MAP, PartState.QUEUED, 0, null, 0, 0, null, now))
         for (part in CityPartBuilders.PARTS) dao.upsertPart(CityPartEntity(id, part, PartState.NOT_STARTED, 0, null, 0, 0, null, now))
         enqueue(id, ExistingWorkPolicy.KEEP)
+        runCatching { followCameraStates() }
         return id
     }
 
@@ -119,7 +128,30 @@ class CityDownloads private constructor(context: Context) {
         withContext(Dispatchers.IO) { files.delete(id) }
         RouteFiles.get(app).onCityDeleted(id)
         dao.deleteCity(id)
+        runCatching { followCameraStates() }
     }
+
+    /**
+     * Camera lists follow the downloads ([DownloadCameras]): a new download turns on the states it touches, and the
+     * last download in a state going turns that state off, if a download turned it on and Home isn't there.
+     */
+    suspend fun followCameraStates(driving: DrivingData = DrivingData.get(app)) = cameraLock.withLock {
+        val cities = dao.allCities().associate { it.city.id to it.city.area }
+        val home = SavedPlacesRepository.get().home.first()?.point?.let { AreaStates.stateAt(it.lat, it.lng) }
+        val change = DownloadCameras.change(cities, readFollowed(), driving.settings.autoStates.value, home)
+        for (state in change.enable) driving.enableForDownload(state)
+        for (state in change.disable) driving.disableForDownload(state)
+        prefs.edit().putString(KEY_CAMERA_STATES, change.followed.entries.joinToString(";") { (id, states) ->
+            "$id=" + states.joinToString(",") { it.code }
+        }).apply()
+    }
+
+    /** `id=SA;id2=NSW,VIC`: the states each download brought. */
+    private fun readFollowed(): Map<String, Set<AuState>> =
+        prefs.getString(KEY_CAMERA_STATES, null).orEmpty().split(';').filter { '=' in it }.associate { entry ->
+            val (id, codes) = entry.split('=', limit = 2)
+            id to codes.split(',').mapNotNull(AuState::fromCode).toSet()
+        }
 
     /** Turns the mobile data override on or off; waiting downloads are queued again with the new rule. */
     suspend fun setMobileDataAllowed(allowed: Boolean) {
@@ -164,6 +196,7 @@ class CityDownloads private constructor(context: Context) {
         const val KIND_DRAWN = "drawn"
         const val TAG = "city-download"
         private const val KEY_MOBILE_DATA = "mobile_data"
+        private const val KEY_CAMERA_STATES = "camera_states"
 
         fun workName(id: String) = "city-download-$id"
 

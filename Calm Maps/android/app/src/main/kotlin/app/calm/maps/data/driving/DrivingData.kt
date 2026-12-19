@@ -59,6 +59,8 @@ class DrivingData private constructor(context: Context) {
                 .distinctUntilChanged()
                 .collect { cameras.rematch() }
         }
+        // Downloads made before cameras came with them (or while the app was closed) bring their states' lists now.
+        scope.launch { runCatching { CityDownloads.get(context).followCameraStates(this@DrivingData) } }
     }
 
     /** Turns a state's lists on or off; turning one on fetches it now if it's due. */
@@ -66,6 +68,16 @@ class DrivingData private constructor(context: Context) {
         settings.setStateEnabled(state, enabled)
         if (enabled) scope.launch { cameras.refreshDue() }
     }
+
+    /** A city download needs [state]'s cameras: on, and fetched now if it has never been (`DownloadCameras`). */
+    fun enableForDownload(state: app.calm.maps.core.geo.AuState) {
+        val wasOn = state in settings.enabledStates.value
+        settings.enableForDownload(state)
+        if (!wasOn) scope.launch { cameras.refreshDue() }
+    }
+
+    /** The last download needing [state] went; off only if a download turned it on. */
+    fun disableForDownload(state: app.calm.maps.core.geo.AuState) = settings.disableForDownload(state)
 
     companion object {
         @Volatile private var shared: DrivingData? = null

@@ -1,5 +1,7 @@
 package app.calm.maps.ui.downloads
 
+import app.calm.maps.core.geo.AuState
+import app.calm.maps.core.offline.Bbox
 import app.calm.maps.data.offline.CityDownloadEntity
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityPartEntity
@@ -73,5 +75,30 @@ class DownloadsTextTest {
     fun thePartsLineSaysWhatWorksOfflineYet() {
         val c = city(map(PartState.READY, size = 1))
         assertEquals("Map offline · search, addresses and routes later", DownloadsText.parts(c))
+    }
+
+    @Test
+    fun theCameraLineNamesTheStatesThatCameWithTheDownload() {
+        val adelaide = Bbox(138.45, -35.20, 138.80, -34.65)
+        assertEquals("Cameras · SA", DownloadsText.cameras(adelaide, enabled = setOf(AuState.VIC, AuState.SA)))
+        val albury = Bbox(146.80, -36.20, 147.05, -35.98)
+        assertEquals("Cameras · NSW, VIC", DownloadsText.cameras(albury, enabled = setOf(AuState.VIC, AuState.NSW)))
+    }
+
+    @Test
+    fun aStateTurnedOffSaysSo() {
+        val adelaide = Bbox(138.45, -35.20, 138.80, -34.65)
+        assertEquals("SA cameras off in Driving data", DownloadsText.cameras(adelaide, enabled = setOf(AuState.VIC)))
+    }
+
+    @Test
+    fun aStateWithNoListThePhoneCanReadSaysSo() {
+        val hobart = Bbox(147.10, -43.05, 147.50, -42.70)
+        assertEquals("No camera list the phone can read for Tasmania", DownloadsText.cameras(hobart, enabled = setOf(AuState.VIC)))
+    }
+
+    @Test
+    fun placesAbroadHaveNoCameraLine() {
+        assertEquals(null, DownloadsText.cameras(Bbox(-97.10, 32.60, -96.50, 33.10), enabled = setOf(AuState.VIC)))
     }
 }
