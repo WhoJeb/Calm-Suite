@@ -3,7 +3,13 @@ package app.calm.maps.service
 import android.content.Context
 import app.calm.maps.CalmMapsApplication
 import app.calm.maps.data.driving.DrivingData
+import app.calm.maps.drivermode.CourseStore
 import app.calm.maps.drivermode.DriverMode
+import app.calm.maps.drivermode.RoutePacing
+import app.calm.maps.core.drivermode.VoiceAction
+import app.calm.maps.core.drivermode.VoiceLine
+import app.calm.maps.core.drivermode.VoiceMerge
+import app.calm.maps.core.trip.GpsFix
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.Trip
@@ -20,6 +26,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -51,6 +59,9 @@ object ActiveDrive {
     private val mutedFlow = MutableStateFlow(false)
     val muted: StateFlow<Boolean> = mutedFlow.asStateFlow()
 
+    /** The latest fix the drive has followed (GPS or the demo car), for pace notes on the route. */
+    private val fixFlow = MutableStateFlow<GpsFix?>(null)
+
     /**
      * Starts driving [route] for [trip], replacing any drive in progress: with GPS, or with [demo] the pretend car
      * ([DemoDrive]). Starts [NavigationService] when location may be used (the demo without permission runs without
@@ -59,14 +70,15 @@ object ActiveDrive {
     fun start(context: Context, trip: Trip, route: Route, demo: Boolean = false) {
         val app = context.applicationContext
         val container = (app as CalmMapsApplication).container
-        // One at a time: a drive ends Driver mode (ADR 0009 decision 7).
+        // One at a time: a drive ends Driver mode on a course (ADR 0009 decision 7); pace notes on the road are
+        // [RoutePacing], which rides along with the drive instead.
         DriverMode.stop(app)
         stopSession()
         val demoDrive = if (demo) DemoDrive(route) else null
         val session = DriveSession(
             trip = trip,
             route = route,
-            fixes = demoDrive?.fixes() ?: container.location.fixes,
+            fixes = (demoDrive?.fixes() ?: container.location.fixes).onEach { fixFlow.value = it },
             routes = container.routing,
             speedLimits = container.speedLimits,
             text = GuidanceText(container.hookTurns),
@@ -89,7 +101,17 @@ object ActiveDrive {
             launch(start = CoroutineStart.UNDISPATCHED) { session.frames.collect { frameFlow.value = it } }
             launch(start = CoroutineStart.UNDISPATCHED) { followStops(app, session, guide, planner) }
             launch(start = CoroutineStart.UNDISPATCHED) { session.currentRoute.collect { routeFlow.value = it } }
-            launch(start = CoroutineStart.UNDISPATCHED) { session.spoken.collect { line -> if (!mutedFlow.value) guide.say(line) } }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                session.spoken.collect { line ->
+                    val f = session.frames.value
+                    if (f.arrived) speak(guide, line, VoiceLine.OTHER) else speak(guide, line, VoiceLine.TURN, f.cards.turn.distanceMetres)
+                }
+            }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                RoutePacing.follow(session.currentRoute, fixFlow.filterNotNull(), { CourseStore.get(app).scale.value }) { line ->
+                    speak(guide, line, VoiceLine.PACE)
+                }
+            }
             session.run()
         }
         if (container.location.hasPermission()) NavigationService.start(app)
@@ -105,6 +127,8 @@ object ActiveDrive {
         driveFlow.value = null
         frameFlow.value = null
         routeFlow.value = null
+        fixFlow.value = null
+        RoutePacing.set(false)
         voice?.shutdown()
         voice = null
         NavigationService.stop(context.applicationContext)
@@ -141,9 +165,29 @@ object ActiveDrive {
             }
             for (arrival in stopsReached(current, last, index)) {
                 planner.reachedStop()
-                if (!mutedFlow.value) guide.say(arrival.spoken)
+                speak(guide, arrival.spoken, VoiceLine.OTHER)
             }
             last = index
+        }
+    }
+
+    /**
+     * Says [line] unless muted. With pace notes on, turn prompts and pace calls share the one voice by `:core`'s
+     * [VoiceMerge] (ADR 0009 amendment 2026-12-19): a turn prompt near its turn is left to the pace call, a pace call
+     * cuts a heads-up short, and anything else waits; calls go at Driver mode's quicker rate. Off, as always.
+     */
+    private fun speak(guide: VoiceGuide, line: String, kind: VoiceLine, turnDistanceMetres: Double? = null) {
+        if (mutedFlow.value) return
+        if (!RoutePacing.on.value) {
+            guide.say(line)
+            return
+        }
+        val speaking = guide.speakingTag?.let { tag -> VoiceLine.entries.firstOrNull { it.name == tag } }
+        val rate = if (kind == VoiceLine.PACE) DriverMode.SPEECH_RATE else 1f
+        when (VoiceMerge.decide(kind, speaking, turnDistanceMetres, fixFlow.value?.speedMps ?: 0.0)) {
+            VoiceAction.NOW -> guide.say(line, rate, kind.name)
+            VoiceAction.AFTER -> guide.say(line, rate, kind.name, queue = true)
+            VoiceAction.DROP -> {}
         }
     }
 

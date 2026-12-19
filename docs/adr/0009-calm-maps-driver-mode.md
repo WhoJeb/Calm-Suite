@@ -1,6 +1,6 @@
 # ADR 0009: Calm Maps Driver mode grades corners from the course's shape, calls them a set time ahead, and runs only on closed courses from OpenStreetMap or a sighting lap
 
-Status: accepted, 2026-12-19
+Status: accepted, 2026-12-19; amended 2026-12-19 (pace notes on navigation routes; see the end)
 Context: Calm Maps (spec `Calm Maps/spec.md` "Later: Driver mode (rally-style calls)", ROADMAP "Later features"; terms as in GLOSSARY "Maps": Driver mode, Pace note, Sighting lap). Builds on ADR 0004 (`:core` / `:app`, drives in a foreground service), ADR 0007 decision 8 (voice timing is its own part, so Driver mode can replace it) and ADR 0008 (rules as pure `:core` functions tested without a phone).
 
 ## Context
@@ -111,3 +111,45 @@ We need to decide:
 - **Lap times are only as good as 1 Hz GPS.** About ±0.5 s; good for "am I improving", not for timing a race.
 - **The confirmation can't stop misuse on public roads.** It makes the intended use explicit every time, and no public-road course source exists.
 - **Not yet tested:** the course tracker and caller run the same way on a phone as in tests, but the real lead time (4 s), speech rate and grade thresholds are untried in a car.
+
+## Amendment 2026-12-19: pace notes on navigation routes
+
+The user reversed decision 5(a): "driver mode should be able to determine directions from either a sighting lap or from a route that I have set to navigate. So if I set a route from a point to another point, it'll just pick the road route and give me rally directions based on that." So a navigation route is now a source of calls. The user chose this. The app notes the risk once and doesn't block it.
+
+**What changes.**
+
+1. **Calls from the route.**
+   - **Bends** are found on the route's full Valhalla shape (online or offline), as on a course (decision 1). The one difference is smoothing: σ is 10 m, as for a recorded lap. Roads are mapped with sparser points than circuits; a Black Spur bend is a few points 20–40 m apart. At 6 m, one bend reads as a string of kinks ("4 left and 4 left and 4 left").
+   - **Junction turns** come from the route's manoeuvres. They are called in the same short words, graded by how far the road turns rather than by a radius. The turn is measured on the shape, 30 m either side of the manoeuvre:
+     - **keep:** under 40°. Forks and ramps are always keep, on the side the router gives.
+     - **easy:** 40–75°.
+     - **square:** 75–115°.
+     - **acute:** 115–150°.
+     - **hairpin:** 150° and over.
+     - **roundabout, exit N** and **U-turn**, from the router.
+     - Turning onto another road that carries straight on, or a road that only changes name, isn't called.
+   - **A bend at a junction is the junction.** A bend whose tightest point is within 25 m of the turn is dropped. A keep takes the place only of a swerve under 40°, so a ramp's loop after it is still called.
+   - **The rest is unchanged:** grammar, chaining, distances and timing (decisions 2 and 3). For example, "square left into 3 right", "roundabout in 200, exit 2", "keep right". There is no "finish": the drive says when you've arrived.
+   - **Tested on two real routes.** On the Melbourne CBD fixture every turn is called where the router puts it. Five are square; Victoria St, at about 60°, is "easy left". On the Black Spur (Healesville to Narbethong, 22.7 km), the five town turns are junctions, and 30–60 graded bends follow, none tighter than 2 on 1–6.
+2. **Alongside navigation, not instead of it.** On a road route the normal drive (`ActiveDrive`) keeps running: rerouting, the turn card, the speed ring, camera alerts, stops and arrival. Pace notes are an extra voice layer (`RoutePacing`), fed by the drive's fixes and its current route.
+   - **On a reroute,** the notes are rebuilt from the new route, and the car is found on it from its last fix. A call already said for a corner still ahead isn't said again; the new route often shares the road just ahead. This is pure `:core` (`RoutePace.rerouted`).
+   - **Decision 7's "one at a time" now applies to courses only.** Starting Driver mode on a course still ends a navigation drive, and starting a drive still ends Driver mode on a course. Pace notes on a road route ride along with the drive and end with it.
+3. **One voice: the merge rule** (`:core` `VoiceMerge`).
+   - **Pace calls replace the turn prompt at the turn.** A turn prompt is said only as a heads-up: while the turn is at least 10 s away, and at least 150 m. That keeps the 1 km and 500 m prompts on fast roads and the 200 m prompt in town. The last prompt (200 m on fast roads, 50 m in town) is dropped, because the pace call ("square left") says it about 4 s out. Street names stay on the turn card.
+   - **A pace call is never late or cut off.** It cuts a turn heads-up short, but it waits for another call, or a stop or arrival line, to finish.
+   - **Everything else waits its turn** behind whatever is being said. Lines are queued, not flushed, so nothing talks over anything.
+   - **Rates:** pace calls go at Driver mode's 1.25×, and turn prompts at the normal rate, on the same voice.
+   - With pace notes off, the drive speaks exactly as before.
+4. **Turning it on** (mockup "13 · Pace notes on a route"):
+   - **(a)** A wheel button beside Start on the route preview (driving only).
+   - **(b)** A wheel button above mute on the navigation screen. While pace notes are on, a slim pill under the turn card shows the next call, its distance and the call after.
+   - **(c)** In Driver mode's course picker, under "On the road": "Your route to X" when a drive is going or one is being planned. It turns pace notes on and opens navigation, which starts the drive if it isn't going yet.
+   - Pace notes stay on until the drive ends. They use the scale chosen in Driver mode.
+5. **Confirmation.** The closed-course tick (decision 6) stays for circuits and sighting laps. For road routes it is replaced by a one-time note, shown the first time pace notes are switched on: "Calls describe the road's shape, not a safe speed. Keep to the limits; the speed ring and camera alerts carry on as usual." Tapping "Got it" dismisses it, and pace notes are already on behind it.
+
+**Consequences.**
+- **The road grades are untested in a car.** The 10 m smoothing comes from comparing σ 6, 10, 15 and 20 m on the Black Spur shape, not from driving it. Junction angles come from mapped geometry, so a slip lane can read easier than the turn feels.
+- **The 40 m and 4 s lead is short for a town junction you need to get into a lane for.** That's why the 200 m heads-up stays.
+- **Long routes are measured flat round their middle.** Over a few hundred kilometres the flat projection drifts a few percent. Grades and distances are a little off, but matching stays consistent, because fixes use the same projection.
+- **Restarting a drive** (adding a stop along the way, or the debug demo swap) builds the notes afresh, so a call just said may be said again.
+

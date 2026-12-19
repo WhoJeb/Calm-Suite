@@ -109,6 +109,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Driver mode:** rally-style pace notes ("6 right into 3 left") timed to your speed, for closed courses only.
   - Courses: OpenStreetMap circuits within 50 km, or a sighting lap you record.
   - Opened from Layers â†’ Driving. See ADR 0009.
+- **Pace notes on navigation routes** (the user's follow-up): the same calls along a route you're navigating, with junction turns ("square left", "keep right") and rerouting kept. Switch it on from the route preview, navigation, or Driver mode's "Your route to â€¦". See ADR 0009's amendment.
 - **Voice search:** the mic on Home and Search. It uses the phone's own recogniser if there is one, otherwise a free on-phone engine (Vosk, a 41 MB one-time download). Spoken addresses become typed ones ("3/12 smith st").
 - **Offline maps:**
   - Suggested places from where you are and the places you use, replacing the fixed city list.
@@ -126,6 +127,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - It can't delete a saved course or reverse a circuit.
   - It can't read circuits from a downloaded city.
   - The call timing (4 s ahead) and corner grades need trying on a track.
+  - On the road, the 10 m smoothing and the junction angles are untried in a car. So is how the turn prompts and pace calls share the voice.
 - **Road hazards:** waiting on a free API key, which only the user can register for. Left out for now.
 - **Fuel prices:** VIC Servo Saver and NSW FuelCheck both need keys.
 - **Hook turns:** there's no official list, and only 6 of about 49 are known.

@@ -55,6 +55,23 @@ class CoursePath private constructor(
         return atan2(ys[to] - ys[from], xs[to] - xs[from])
     }
 
+    /**
+     * The sample nearest [point] between [from] and [to] metres along (clamped to the path; not wrapped): its distance
+     * along and how far [point] is from it.
+     */
+    fun nearest(point: LatLng, from: Double = 0.0, to: Double = lengthMetres): Pair<Double, Double> {
+        val (x, y) = toLocal(point)
+        val a = Math.floor(from / step).toInt().coerceIn(0, size - 1)
+        val b = Math.ceil(to / step).toInt().coerceIn(0, size - 1)
+        var best = a
+        var bestD = Double.POSITIVE_INFINITY
+        for (i in a..b) {
+            val d = hypot(xs[i] - x, ys[i] - y)
+            if (d < bestD) { bestD = d; best = i }
+        }
+        return alongOf(best) to bestD
+    }
+
     /** Distance between two distances along the path, the short way round on a circuit. */
     fun gap(a: Double, b: Double): Double {
         val d = kotlin.math.abs(a - b)

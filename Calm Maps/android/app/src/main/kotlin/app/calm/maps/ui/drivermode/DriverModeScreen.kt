@@ -31,6 +31,11 @@ import app.calm.maps.drivermode.CircuitsUnavailable
 import app.calm.maps.drivermode.CourseStore
 import app.calm.maps.drivermode.DriverMode
 import app.calm.maps.drivermode.OverpassCircuits
+import app.calm.maps.drivermode.RouteOption
+import app.calm.maps.drivermode.RoutePacing
+import app.calm.maps.data.trips.TripPlanner
+import app.calm.maps.service.ActiveDrive
+import app.calm.maps.ui.Screen
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.map.CameraState
@@ -100,6 +105,23 @@ private fun Picker(navigator: Navigator) {
     var ticked by remember { mutableStateOf(false) }
     var nearby by remember { mutableStateOf<NearbyTracks>(NearbyTracks.Looking) }
     var here by remember { mutableStateOf<LatLng?>(null) }
+    // A road route to ride along on: the drive in progress, or one being planned (ADR 0009 amendment).
+    val drive by ActiveDrive.drive.collectAsStateWithLifecycle()
+    val planned by remember { TripPlanner.get(context) }.active.collectAsStateWithLifecycle()
+    val yourRoute = RouteOption.of(drive?.trip, planned)
+    var roadNoteFor by remember { mutableStateOf<RouteOption?>(null) }
+    /** Pace notes on, then on to navigation, which starts the drive if it isn't going yet. */
+    fun ride(option: RouteOption) {
+        RoutePacing.set(true)
+        navigator.open(Screen.Navigation(option.trip))
+    }
+    roadNoteFor?.let { option ->
+        RoadPaceNoteDialog {
+            RoutePacing.markRoadNoteSeen(context)
+            roadNoteFor = null
+            ride(option)
+        }
+    }
 
     LaunchedEffect(Unit) { store.load() }
     LaunchedEffect(Unit) {
@@ -181,6 +203,8 @@ private fun Picker(navigator: Navigator) {
             onSaved = { course -> start = DriverStart.Drive(course, here?.let { Geo.distanceMetres(it, course.points.first()) }) },
             onRecord = { start = DriverStart.Record },
             onClose = { navigator.back() },
+            yourRoute = yourRoute,
+            onYourRoute = { option -> if (RoutePacing.roadNoteSeen(context)) ride(option) else roadNoteFor = option },
         )
     } else {
         val calls by produceState<Int?>(null, chosen) {

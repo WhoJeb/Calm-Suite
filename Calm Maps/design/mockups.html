@@ -826,6 +826,74 @@ body{padding:56px 56px 96px}
     <p>The <b>peach card</b> is the call coming up. The first corner is in big type, the corners chained to it are on the line under, and the distance counts down on the left. The <b>dark card</b> under it is the call after. The voice says each call once, about 4 seconds ahead ("4 left in 150 into 3 right into 3 left"), slightly faster than navigation's voice, and music dips under it. Speed, lap time and best lap sit small in the bottom strip, with End and mute. The course is drawn on the map and follows the car.</p></div>
 </section>
 
+<!-- ============ 13 PACE NOTES ON A ROUTE ============ -->
+<section class="shot">
+  <div class="phone" id="s-pace-nav" style="background:#0B1420">
+    <div style="position:absolute;inset:0;overflow:hidden;perspective:760px;perspective-origin:50% 24%">
+      <svg id="navmap2" style="position:absolute;left:-594px;top:-990px;width:1600px;height:2200px;transform-origin:50% 72.7%;transform:rotateX(54deg)" viewBox="0 0 1600 2200"></svg>
+    </div>
+    <div class="scrim-top" style="height:200px;background:linear-gradient(#0B1420 0%,rgba(11,20,32,.85) 30%,rgba(11,20,32,0))"></div>
+    <div class="sb"><span>9:41</span><span class="r" data-status></span></div>
+    <div class="turn">
+      <div class="turn-main">
+        <div class="top">
+          <div class="ar"><svg class="i" style="width:62px;height:62px;stroke-width:2.8"><use href="#i-turnr"/></svg><div class="dist">300 m</div></div>
+          <div style="flex:1;min-width:0"><div class="onto">Turn right onto</div><div class="street">King St</div></div>
+        </div>
+      </div>
+      <div class="turn-then">
+        <div class="ti"><svg class="i" style="stroke-width:2.8"><use href="#i-turnl"/></svg></div>
+        <div><div class="th">THEN, RIGHT AFTER</div><div class="tx">Left onto Church St</div></div>
+        <div class="td">90 m</div>
+      </div>
+      <span class="pillchip" style="margin-top:10px;height:38px;border-radius:19px;padding:0 14px 0 12px;gap:8px"><svg class="i s" style="color:#FFB99F"><use href="#i-wheel"/></svg><b style="font-weight:800;font-size:15px">square right</b><span class="sub">300 m · then square left</span></span>
+    </div>
+    <div class="float" style="left:14px;bottom:134px;display:flex;align-items:flex-end;gap:10px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+        <div data-ring="60,52,76"></div>
+        <div style="background:#172435;border:1px solid #293A4B;border-radius:11px;padding:3px 9px;font-size:13px;font-weight:800;box-shadow:var(--shadow);white-space:nowrap">52 <span style="font-size:10px;letter-spacing:.08em;color:#8B96A4;font-weight:700">KM/H</span></div>
+      </div>
+      <span class="pillchip" style="margin-bottom:30px;height:34px;font-size:13px;padding:0 12px"><svg class="i s" style="color:#FFB99F"><use href="#i-camera"/></svg>Camera 400 m<span class="sub">· 60</span></span>
+    </div>
+    <div class="float" style="right:14px;bottom:136px;display:flex;flex-direction:column;gap:10px">
+      <div class="btn-sq" style="width:50px;height:50px;border-radius:16px;background:var(--peach);border-color:var(--peach);color:var(--peach-ink)"><svg class="i"><use href="#i-wheel"/></svg></div>
+      <div class="btn-sq" style="width:50px;height:50px;border-radius:16px"><svg class="i"><use href="#i-vol"/></svg></div>
+      <div class="btn-sq" style="width:50px;height:50px;border-radius:16px"><svg class="i"><use href="#i-search"/></svg></div>
+    </div>
+    <div class="navbar">
+      <div class="btn-round" style="width:48px;height:48px;background:transparent"><svg class="i"><use href="#i-close"/></svg></div>
+      <div class="stat"><div class="v" style="color:#9DDCDE">9:50</div><div class="k">Arrive</div></div>
+      <div class="stat"><div class="v">9 min</div><div class="k">Left</div></div>
+      <div class="stat"><div class="v">2.4 km</div><div class="k">To go</div></div>
+      <div class="btn-round" style="width:48px;height:48px;background:#1E2D40;border:none"><svg class="i"><use href="#i-route"/></svg></div>
+    </div>
+    <div class="gb"></div>
+  </div>
+  <div class="cap"><div class="num">13 · Pace notes on a route</div><h3>Rally calls on top of the normal drive</h3>
+    <p>Navigation carries on as usual: rerouting, the speed ring, camera alerts and arrival. Pace notes add a voice layer built from the route's shape. Bends are graded as on a track, and junctions are called by how far they turn: <b>keep</b>, <b>easy</b>, <b>square</b>, <b>acute</b>, <b>hairpin</b>, <b>roundabout, exit 2</b>. The wheel button turns them on and off, and the next call sits in a slim pill under the turn card. Street names stay on the card. The voice gives a turn's heads-up from further out, then says "square right" about 4 seconds before it, instead of the usual "turn right now". Lines never talk over each other.</p>
+    <div id="s-pace-bits" style="margin-top:14px;background:#0B1420;border:1px solid #293A4B;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:.14em;color:#8B96A4">ROUTE PREVIEW · BESIDE START</div>
+      <div style="display:flex;gap:10px">
+        <div class="btn-out" style="height:54px;border-radius:27px;padding:0 18px"><svg class="i s" style="color:var(--peach)"><use href="#i-clock"/></svg>Later</div>
+        <div class="btn-out" style="height:54px;width:54px;border-radius:27px;padding:0;background:var(--peach);border-color:var(--peach);color:#0B1420"><svg class="i" style="width:22px;height:22px;color:#0B1420;stroke:#0B1420"><use href="#i-wheel"/></svg></div>
+        <div class="btn-primary" style="flex:1;height:54px;border-radius:27px;font-size:17px"><svg class="i"><use href="#i-locate"/></svg>Start</div>
+      </div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:.14em;color:#8B96A4">DRIVER MODE · ON THE ROAD</div>
+      <div class="lrow" style="padding:0">
+        <div class="tile" style="background:rgba(157,220,222,.18);color:#9DDCDE"><svg class="i"><use href="#i-route"/></svg></div>
+        <div style="flex:1"><div class="t1">Your route to Mum's</div><div class="t2">Starts navigation with pace notes on</div></div>
+        <svg class="i s muted"><use href="#i-chev"/></svg>
+      </div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:.14em;color:#8B96A4">THE FIRST TIME · ONCE</div>
+      <div style="background:var(--surface);border-radius:24px;padding:20px 22px 14px">
+        <svg class="i" style="color:var(--peach);width:26px;height:26px"><use href="#i-wheel"/></svg>
+        <div style="font-size:22px;font-weight:800;margin-top:10px">Pace notes on the road</div>
+        <div style="font-size:15px;line-height:1.4;color:#8B96A4;margin-top:8px">Calls describe the road's shape, not a safe speed. Keep to the limits; the speed ring and camera alerts carry on as usual.</div>
+        <div style="text-align:right;margin-top:14px;font-weight:700;font-size:14px;color:var(--peach)">Got it</div>
+      </div>
+    </div></div>
+</section>
+
 </main>
 
 <script>
@@ -1061,7 +1129,7 @@ function speedRings(){
       <text x="38" y="39.5" text-anchor="middle" dominant-baseline="central" style="font:900 22px Inter,sans-serif;letter-spacing:-.04em;fill:${over?'#E03E3E':'#0B1420'}">${lim}</text></svg>`;
   });
 }
-buildMap(); setupScenes(); buildNav(); statusIcons(); speedRings();
+buildMap(); setupScenes(); buildNav(); document.getElementById('navmap2').innerHTML=document.getElementById('navmap').innerHTML; statusIcons(); speedRings();
 </script>
 </body>
 </html>

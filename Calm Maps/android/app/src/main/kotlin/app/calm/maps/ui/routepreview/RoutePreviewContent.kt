@@ -69,6 +69,7 @@ import app.calm.maps.ui.components.SheetState
 import app.calm.maps.ui.components.Tag
 import app.calm.maps.ui.components.TopScrim
 import app.calm.maps.ui.components.floatShadow
+import app.calm.maps.ui.drivermode.PaceNotesButton
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
 import java.time.LocalDateTime
@@ -99,6 +100,8 @@ internal fun RoutePreviewContent(
     actions: RoutePreviewActions,
     save: SaveState? = null,
     offline: Boolean = false,
+    /** Pace notes on or off, for a drive; null hides the switch. */
+    paceNotes: Boolean? = null,
     onSheetHeight: (Dp) -> Unit = {},
     onTopHeight: (Dp) -> Unit = {},
 ) {
@@ -123,7 +126,7 @@ internal fun RoutePreviewContent(
         }
 
         CalmBottomSheet(sheet, halfFraction = ROUTE_SHEET_FRACTION, onVisibleHeight = onSheetHeight) {
-            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, offline, actions)
+            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, offline, paceNotes, actions)
         }
     }
 }
@@ -273,6 +276,7 @@ private fun RouteSheet(
     is24h: Boolean,
     save: SaveState?,
     offline: Boolean,
+    paceNotes: Boolean?,
     actions: RoutePreviewActions,
 ) {
     val c = M.colors
@@ -347,6 +351,8 @@ private fun RouteSheet(
                     maxLines = 1,
                 )
             }
+            // Pace notes, round like Later (mockup 13).
+            if (paceNotes != null) PaceNotesButton(paceNotes, actions.onPaceNotes, size = 54.dp, corner = 27.dp, floating = false)
             // `.btn-primary` at 54dp, 17sp.
             val pill = RoundedCornerShape(27.dp)
             val ready = choices.isNotEmpty()
