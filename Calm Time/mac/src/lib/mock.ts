@@ -25,17 +25,20 @@ const proj = (pid: string, name: string, glyph: string, colour: string, billable
   fixed_fee_cents: null, estimate_minutes: null, active: true, ...meta(), ...extra,
 });
 const projects: ProjectRow[] = [
-  proj("p1", "Calm Time", "■", "#5E6B7A", true, { estimate_minutes: 40 * 60 }),
-  proj("p2", "Work", "▲", "#8A6A2F", true, { client_id: "c1" }),
-  proj("p3", "Personal", "●", "#4D7A55", false),
+  proj("p1", "Calm Time", "■", "#CF6A50", false, { estimate_minutes: 40 * 60 }),
+  proj("p2", "Work", "▲", "#3D8BD8", true, { client_id: "c1", estimate_minutes: 30 * 60 }),
+  proj("p3", "Personal", "●", "#27916D", false),
+  proj("p4", "Reading", "◆", "#B36AD6", false),
 ];
 type TaskRow = Omit<Task, "tracked_seconds">;
 const tasks: TaskRow[] = [
   { id: "t1", project_id: "p1", name: "Sync", rate_cents: null, estimate_minutes: 600, done: false, ...meta() },
   { id: "t2", project_id: "p1", name: "Reports", rate_cents: null, estimate_minutes: null, done: false, ...meta() },
 ];
-const tags: Tag[] = ["dev", "design", "admin"].map((name, i) => ({ id: `g${i + 1}`, name, colour: null, ...meta() }));
-const favourites: Favourite[] = [];
+const tags: Tag[] = ["dev", "design", "admin", "ops"].map((name, i) => ({ id: `g${i + 1}`, name, colour: null, ...meta() }));
+const favourites: Favourite[] = [
+  { id: "f1", description: "Norwegian lesson", project_id: "p3", task_id: null, tag_ids: [], billable: false, sort_order: 0, ...meta() },
+];
 
 function at(day: string, hm: string): string {
   const [y, m, d] = day.split("-").map(Number);
@@ -52,18 +55,29 @@ function entry(day: string, a: string, b: string | null, description: string, pr
   };
 }
 const t = today();
-const runningStart = new Date(Date.now() - 102 * 60_000);
+const runningStart = new Date(Date.now() - 50 * 60_000 - 12_000);
 const entries: Entry[] = [
-  { ...entry(t, "00:00", null, "Calm Time API", "p1", { task_id: "t1", tag_ids: ["g1"] }), start_at: runningStart.toISOString().replace(/\.\d{3}Z$/, "Z") },
-  entry(t, "07:00", "07:55", "Standup", "p2"),
-  entry(t, "07:30", "08:10", "Inbox", null, { tag_ids: ["g3"] }),
+  { ...entry(t, "00:00", null, "Dashboard design read", "p1", { tag_ids: ["g2"] }), start_at: runningStart.toISOString().replace(/\.\d{3}Z$/, "Z") },
+  entry(t, "11:45", "13:30", "Tower deploy fix", "p1", { tag_ids: ["g4"] }),
+  entry(t, "10:00", "11:30", "Review + deploy", "p2", { task_id: null }),
+  entry(t, "08:50", "10:00", "Invoice export endpoint", "p2"),
+  entry(t, "08:00", "08:45", "Norwegian lesson", "p3"),
+  entry(addDays(t, -1), "08:00", "08:40", "Norwegian lesson", "p3"),
   entry(addDays(t, -1), "09:00", "12:30", "Calm Time API", "p1", { task_id: "t1", tag_ids: ["g1"] }),
-  entry(addDays(t, -1), "13:30", "17:45", "Report screens", "p1", { task_id: "t2", tag_ids: ["g2"] }),
+  entry(addDays(t, -1), "13:30", "15:45", "Client call + notes", "p2"),
+  entry(addDays(t, -2), "08:15", "09:00", "Norwegian lesson", "p3"),
   entry(addDays(t, -2), "09:15", "11:00", "Client call", "p2"),
-  entry(addDays(t, -2), "11:30", "16:00", "Support queue", "p2", { tag_ids: ["g3"] }),
-  entry(addDays(t, -3), "08:30", "12:00", "Sync protocol", "p1", { tag_ids: ["g1"] }),
-  entry(addDays(t, -4), "10:00", "11:00", "Gym", "p3"),
+  entry(addDays(t, -2), "11:30", "15:00", "Support queue", "p2", { tag_ids: ["g3"] }),
+  entry(addDays(t, -2), "15:30", "17:10", "Report screens", "p1", { task_id: "t2", tag_ids: ["g2"] }),
+  entry(addDays(t, -3), "08:30", "11:00", "Sync protocol", "p1", { tag_ids: ["g1"] }),
+  entry(addDays(t, -3), "11:00", "13:20", "Invoice export", "p2"),
+  entry(addDays(t, -3), "20:00", "20:45", "Reading", "p4"),
+  entry(addDays(t, -4), "08:00", "08:45", "Norwegian lesson", "p3"),
+  entry(addDays(t, -4), "09:00", "12:00", "Planning", "p2"),
+  entry(addDays(t, -4), "13:00", "15:00", "Release notes", "p1", { tag_ids: ["g3"] }),
   entry(addDays(t, -6), "09:00", "15:20", "Planning", "p2"),
+  entry(addDays(t, -8), "10:00", "11:00", "Gym", "p3"),
+  entry(addDays(t, -9), "09:00", "12:30", "Sync protocol", "p1", { tag_ids: ["g1"] }),
 ];
 
 // ---- the rules, roughly ----

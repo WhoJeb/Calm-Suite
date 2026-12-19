@@ -1,5 +1,5 @@
 <!--
-  Side panel for one entry: description, project, task, tags, billable,
+  A sheet on the right of the window for one entry: description, project, task, tags, billable,
   date, start, stop. For an existing entry also Split, Continue and Delete
   (Delete shows an Undo toast, handled by the page).
 
@@ -15,6 +15,7 @@
   import { addDays, clock, dayOf, isoFromLocal, normaliseClock } from "$lib/format";
   import { errorText } from "$lib/errorText";
   import type { EditorTarget, Entry } from "$lib/types";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     target: EditorTarget;
@@ -169,153 +170,188 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside class="editor" aria-label={original ? "Edit entry" : "New entry"} onkeydown={onKey}>
   <header>
-    <h2>{original ? (running ? "Running entry" : "Entry") : "New entry"}</h2>
-    <button class="action quiet" onclick={onClose} aria-label="Close">Close <kbd>esc</kbd></button>
+    <div class="head">
+      <div class="eyebrow" class:peach={running}>{original ? (running ? "Running entry" : "Edit entry") : "New entry"}</div>
+      <h2>{description.trim() || (original ? "(no description)" : "Manual entry")}</h2>
+    </div>
+    <button class="icon-btn" onclick={onClose} aria-label="Close" title="Close (esc)"><Icon name="close" /></button>
   </header>
 
-  <label>
-    <span class="caption">Description</span>
-    <input bind:this={descInput} type="text" bind:value={description} placeholder="(no description)" />
-  </label>
-
-  <label>
-    <span class="caption">Project</span>
-    <select bind:value={projectId} onchange={() => (taskId = "")}>
-      <option value="">No project</option>
-      {#each app.projects.filter((p) => p.active || p.id === projectId) as p (p.id)}
-        <option value={p.id}>{p.glyph} {p.name}</option>
-      {/each}
-    </select>
-  </label>
-
-  {#if tasks.length}
-    <label>
-      <span class="caption">Task</span>
-      <select bind:value={taskId}>
-        <option value="">No task</option>
-        {#each tasks as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
-      </select>
+  <div class="fields">
+    <label class="field">
+      <span>Description</span>
+      <input bind:this={descInput} type="text" bind:value={description} placeholder="(no description)" spellcheck="false" />
     </label>
-  {/if}
 
-  <fieldset>
-    <legend class="caption">Tags</legend>
-    {#each app.tags as t (t.id)}
-      <label class="check"><input type="checkbox" checked={tagIds.includes(t.id)} onchange={() => toggleTag(t.id)} /> #{t.name}</label>
-    {:else}
-      <span class="caption">No tags yet</span>
-    {/each}
-  </fieldset>
+    <div class="two">
+      <label class="field">
+        <span>Project</span>
+        <select bind:value={projectId} onchange={() => (taskId = "")}>
+          <option value="">No project</option>
+          {#each app.projects.filter((p) => p.active || p.id === projectId) as p (p.id)}
+            <option value={p.id}>{p.name}</option>
+          {/each}
+        </select>
+      </label>
+      {#if tasks.length}
+        <label class="field">
+          <span>Task</span>
+          <select bind:value={taskId}>
+            <option value="">No task</option>
+            {#each tasks as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+          </select>
+        </label>
+      {/if}
+    </div>
 
-  <label class="check">
-    <input type="checkbox" bind:checked={billable} onchange={() => (billableTouched = true)} /> Billable ($)
-  </label>
+    <div class="field">
+      <span>Tags</span>
+      <div class="tags">
+        {#each app.tags as t (t.id)}
+          <button type="button" class="chip" class:on={tagIds.includes(t.id)} aria-pressed={tagIds.includes(t.id)} onclick={() => toggleTag(t.id)}>#{t.name}</button>
+        {:else}
+          <span class="muted small">No tags yet</span>
+        {/each}
+      </div>
+    </div>
 
-  <div class="times">
-    <label><span class="caption">Date</span><input type="date" bind:value={date} /></label>
-    <label><span class="caption">Start</span><input type="text" class="num" bind:value={start} placeholder="09:00" /></label>
-    <label><span class="caption">Stop</span><input type="text" class="num" bind:value={stop} placeholder={running ? "running" : "10:00"} /></label>
-  </div>
+    <label class="switchrow">
+      <span><span class="dollar" aria-hidden="true">$</span>Billable</span>
+      <input class="switch" type="checkbox" role="switch" bind:checked={billable} onchange={() => (billableTouched = true)} />
+    </label>
 
-  {#if error}<p class="error small" role="alert">{error}</p>{/if}
+    <div class="times">
+      <label class="field"><span>Date</span><input type="date" bind:value={date} /></label>
+      <label class="field"><span>Start</span><input type="text" class="num" bind:value={start} placeholder="09:00" /></label>
+      <label class="field"><span>Stop</span><input type="text" class="num" bind:value={stop} placeholder={running ? "running" : "10:00"} /></label>
+    </div>
 
-  <div class="buttons">
-    <button class="button" disabled={busy} onclick={save}>{original ? "Save" : "Add entry"}</button>
-    <button class="action quiet" onclick={onClose}>Cancel</button>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+    <div class="buttons">
+      <button class="btn primary" disabled={busy} onclick={save}>{original ? "Save" : "Add entry"}</button>
+      <button class="btn quiet" onclick={onClose}>Cancel</button>
+    </div>
   </div>
 
   {#if original}
     <div class="more">
       <div class="splitline">
-        <button class="action" onclick={split}>Split at</button>
+        <button class="btn ghost sm" onclick={split}><Icon name="split" size={15} />Split at</button>
         <input bind:this={splitInput} data-split type="text" class="num" bind:value={splitAt} aria-label="Split time" />
         <kbd>⌘D</kbd>
       </div>
-      <button class="action" onclick={continueIt}>Continue <kbd>C</kbd></button>
-      <button class="action" onclick={remove}>Delete</button>
+      <div class="row">
+        <button class="btn ghost sm" onclick={continueIt}><Icon name="play" size={13} />Continue <kbd>C</kbd></button>
+        <button class="btn danger sm" onclick={remove}><Icon name="trash" size={15} />Delete</button>
+      </div>
       {#if original.stopped_by === "conflict"}
-        <p class="caption">Stopped automatically because another timer started (on another device).</p>
+        <p class="muted small">Stopped automatically because another timer started (on another device).</p>
       {/if}
       {#if original.overlaps_with.length}
-        <p class="caption">↕ Overlaps {original.overlaps_with.length} other {original.overlaps_with.length === 1 ? "entry" : "entries"}.</p>
+        <p class="muted small">↕ Overlaps {original.overlaps_with.length} other {original.overlaps_with.length === 1 ? "entry" : "entries"}.</p>
       {/if}
-      <p class="caption">Source: {original.source.replace("_", " ")}{original.timezone ? ` · ${original.timezone}` : ""}</p>
+      <p class="muted small">Source: {original.source.replace("_", " ")}{original.timezone ? ` · ${original.timezone}` : ""}</p>
     </div>
   {/if}
 </aside>
 
 <style>
   .editor {
-    width: var(--size-editor);
-    flex: none;
-    border-left: var(--size-hairline) solid var(--color-hairline);
+    position: fixed;
+    top: 38px;
+    right: 0;
+    bottom: 0;
+    width: 400px;
+    z-index: 40;
     background: var(--color-surface);
-    box-shadow: var(--shape-shadow);
-    padding: var(--space-5) var(--space-4);
+    border-left: 1px solid var(--color-hairline);
+    box-shadow: -18px 0 50px rgba(0, 0, 0, 0.3);
+    padding: 22px 22px 28px;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: 18px;
     overflow-y: auto;
   }
   header {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .head {
+    flex: 1;
+    min-width: 0;
   }
   h2 {
-    font-size: var(--font-size-section);
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
   }
-  label {
+  .fields {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 14px;
   }
-  label.check {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-small);
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
   }
-  fieldset {
-    border: none;
-    margin: 0;
-    padding: 0;
+  .two > :only-child {
+    grid-column: 1 / -1;
+  }
+  .tags {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
+    gap: 6px;
   }
-  legend {
-    padding: 0;
-    margin-bottom: 2px;
-    width: 100%;
+  .tags .chip {
+    height: 28px;
+    font-size: 13px;
+  }
+  .switchrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .switchrow > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .times {
     display: grid;
     grid-template-columns: 1.6fr 1fr 1fr;
-    gap: var(--space-3);
+    gap: 10px;
   }
   .buttons {
     display: flex;
-    gap: var(--space-4);
+    gap: 8px;
     align-items: center;
   }
   .more {
-    border-top: var(--size-hairline) solid var(--color-hairline);
-    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-hairline);
+    padding-top: 16px;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-2);
+    gap: 10px;
   }
-  .splitline {
+  .splitline,
+  .row {
     display: flex;
-    gap: var(--space-2);
+    gap: 8px;
     align-items: center;
   }
   .splitline input {
-    width: 4.5em;
+    width: 5.5em;
   }
-  .error {
-    margin: 0;
+  .btn kbd {
+    font-size: 11px;
+    padding: 0 5px;
   }
 </style>

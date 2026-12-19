@@ -1,6 +1,6 @@
 <!--
-  Under a quick-entry field: what the typed line will do, as plain text.
-  "■ Calm Time / Sync · #dev · $ · 45m yesterday", or why it can't.
+  Under a quick-entry field: what the typed line will do, as chips.
+  "■ Calm Time / Sync  #dev  $  45m yesterday       Enter starts", or why it can't.
 -->
 <script lang="ts">
   import { app } from "$lib/app.svelte";
@@ -17,27 +17,49 @@
   });
 </script>
 
-<p class="preview caption">
+<div class="preview">
   {#if q.problems.length}
-    {q.problems.join(" ")}
+    <span class="error">{q.problems.join(" ")}</span>
   {:else}
-    {#if q.project_id || q.task_id}<ProjectName projectId={q.project_id} taskId={q.task_id} />{/if}
-    {#each q.tag_ids as t (t)}<span>#{app.tag(t)?.name}</span>{/each}
-    {#if q.billable}<span>$ billable</span>{/if}
-    {#if when}<span>· manual entry {when}</span>{/if}
+    <span class="what">{q.description || "(no description)"}</span>
+    {#if q.project_id || q.task_id}<span class="chip"><ProjectName projectId={q.project_id} taskId={q.task_id} /></span>{/if}
+    {#each q.tag_ids as t (t)}<span class="chip muted">#{app.tag(t)?.name}</span>{/each}
+    {#if q.billable}<span class="chip"><span class="dollar">$</span>Billable</span>{/if}
+    {#if when}<span class="chip num">Manual · {when}</span>{/if}
     <span class="hint">{when ? "Enter saves" : "Enter starts"}</span>
   {/if}
-</p>
+</div>
 
 <style>
   .preview {
     display: flex;
-    gap: var(--space-3);
+    flex-wrap: wrap;
+    gap: 8px;
     align-items: center;
-    min-height: 1.6em;
-    margin: var(--space-1) 0 0;
+    min-height: 30px;
+  }
+  .what {
+    font-weight: 600;
+    font-size: 14px;
+    margin-right: 4px;
+    max-width: 16em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chip {
+    height: 26px;
+    font-size: 12.5px;
+    padding: 0 10px;
+  }
+  .dollar {
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
   }
   .hint {
     margin-left: auto;
+    font-size: 12px;
+    color: var(--color-ink-secondary);
   }
 </style>

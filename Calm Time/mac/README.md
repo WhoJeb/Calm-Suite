@@ -1,8 +1,9 @@
 # Calm Time — Mac app
 
-A personal time tracker (like Toggl Track, for one person) in the Calm "Paper"
-style. It works fully on its own; point it at your Calm server and it syncs
-with your phone and with Ada.
+A personal time tracker (like Toggl Track, for one person) in the suite's
+Meridian look (Inter, navy/peach; light and dark follow the Mac). It works
+fully on its own; point it at your Calm server and it syncs with your phone
+and with Ada.
 
 Tauri 2 (Rust) + SvelteKit (Svelte 5) + TypeScript, built like `Calm Calendar/mac`.
 
@@ -36,7 +37,7 @@ Closing the window keeps Calm Time in the menu bar. Quit from the menu-bar menu.
    `http://tower:8484` over Tailscale later) and the token, then **Save**.
 
 The app syncs every 30 seconds, 2 seconds after you change something, and when
-you press **Sync now**. The sidebar shows "Synced 10:42", "Offline — 3 changes
+you press **Sync now**. The title band shows "Synced 10:42", "Offline — 3 changes
 waiting" or "Local only". Leave the address empty to stay local only.
 
 ## Keyboard
@@ -54,8 +55,8 @@ waiting" or "Local only". Leave the address empty to stay local only.
 | ⌫ | delete the selected entry (Undo in the bar at the bottom) |
 | ⌘Z | undo the last delete |
 | T | today (back to the top of the Timer screen) |
-| / | search entries |
-| \ | show / hide the sidebar |
+| / | search entries (Week screen) |
+| \ | show / hide the Timer screen's right panel |
 | Esc | close the editor or the ⌘K bar |
 
 Quick entry: `Fix sync bug @calm /sync #dev $` starts a timer on project
@@ -67,7 +68,7 @@ only match things that already exist; nothing is created from a typo.
 
 ```sh
 cd src-tauri && cargo test     # rules vs Calm Time/shared/test-vectors/timer.json, outbox, sync
-npm test                       # quick-entry parser, formatting, reports
+npm test                       # quick-entry parser, formatting, reports, ribbon, periods, swatches
 npm run check                  # Svelte + TypeScript
 ```
 
@@ -82,8 +83,12 @@ skipped unless you ask for it (instructions at the top of that file).
 - `src-tauri/src/sync.rs` — push the outbox, pull changes
 - `src-tauri/src/background.rs`, `tray.rs`, `idle.rs` — sync loop, menu bar, idle time, reminders
 - `src/lib/api.ts` — the only door from the UI to Rust (with a browser mock for `npm run dev`)
-- `src/lib/quickEntry.ts`, `report.ts`, `format.ts` — pure TypeScript, unit-tested
-- `src/lib/components/` — the screens
+- `src/lib/quickEntry.ts`, `report.ts`, `format.ts`, `period.ts`, `ribbon.ts`, `look.ts` — pure TypeScript, unit-tested
+- `src/lib/components/` — the screens: Timer (running card, day ribbon, today), Week, Reports,
+  Projects, Tags, Settings; Tags and Settings are under the sliders button
+
+In a plain browser (`npm run dev`, mock data) `?view=reports` (or week, projects, tags,
+settings) opens that screen directly, for looking at layouts.
 
 ## Not done yet
 
@@ -93,7 +98,9 @@ skipped unless you ask for it (instructions at the top of that file).
 - No invoices, no share links, no activity tracking, no Android (later phases).
 - Fixed-fee projects show their fee next to the report total, not inside it.
 - Reports: one level of grouping chosen from a list (project → task, tag, client);
-  the timesheet shows the week the range starts in.
+  the timesheet shows the week of the range (its last week for longer ranges).
+  No "untracked" tile (gaps aren't worked out anywhere yet) and no PDF/HTML export.
+- The Timer screen has no "Next on calendar" list: Calm Time doesn't read Calm Calendar yet.
 - Undo covers deletes only. Deleted entries come back with a new id.
 - Settings: currency is fixed to A$ and weeks always start on Monday.
 - Several quick edits to a brand-new row before it syncs are sent as separate

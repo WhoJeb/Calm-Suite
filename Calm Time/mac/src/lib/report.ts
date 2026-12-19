@@ -64,6 +64,17 @@ export function dayBars(entries: EntryView[], from: string, to: string, rank: st
   });
 }
 
+/** One bar per month of `year` (YYYY), split by project in rank order; `day` is the month's first day. */
+export function monthBars(entries: EntryView[], year: string, rank: string[]): DayBar[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+    const sums = new Map<string, number>();
+    for (const e of entries) if (e.day.startsWith(month)) sums.set(e.project_id ?? "", (sums.get(e.project_id ?? "") ?? 0) + e.rounded_seconds);
+    const segments = rank.filter((p) => sums.has(p)).map((p) => ({ project_id: p, seconds: sums.get(p)! }));
+    return { day: `${month}-01`, total: segments.reduce((s, x) => s + x.seconds, 0), segments };
+  });
+}
+
 export type GroupBy = "project" | "tag" | "client";
 
 export interface BreakdownRow {

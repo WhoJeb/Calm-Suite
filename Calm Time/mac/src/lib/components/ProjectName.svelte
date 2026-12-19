@@ -1,4 +1,4 @@
-<!-- A project as glyph + name (+ " / task"), the way it's shown everywhere. -->
+<!-- A project as its colour square + name (+ " / task"), the way it's shown in chips and lists. -->
 <script lang="ts">
   import { app } from "$lib/app.svelte";
 
@@ -9,19 +9,23 @@
 
 {#if project}
   <span class="pn">
-    <span class="glyph" style:--c={project.colour} aria-hidden="true">{project.glyph}</span>
-    <span class="name">{project.name}{#if task}<span class="secondary">{" "}/ {task.name}</span>{/if}</span>
+    <span class="sw" style:--c={app.colour(project.id)} aria-hidden="true"></span>
+    <span class="name">{project.name}{#if task}<span class="muted">{" "}/ {task.name}</span>{/if}</span>
   </span>
 {:else if task}
-  <span class="pn"><span class="name secondary">/ {task.name}</span></span>
+  <span class="pn"><span class="name muted">/ {task.name}</span></span>
 {/if}
 
 <style>
   .pn {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-1);
+    gap: 7px;
     min-width: 0;
+  }
+  .sw {
+    width: 9px;
+    height: 9px;
   }
   .name {
     overflow: hidden;

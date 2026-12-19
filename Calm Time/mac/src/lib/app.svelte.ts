@@ -13,13 +13,17 @@ import * as api from "./api";
 import { addDays, today as getToday, weekStartOf } from "./format";
 import { errorText } from "./errorText";
 import { makeLookup } from "./report";
+import { NO_PROJECT, swatchFor } from "./look";
 import type { Away, Client, EntryView, Favourite, Project, Recent, Settings, SyncStatus, Tag, Task } from "./types";
 
-export type View = "timer" | "reports" | "projects" | "tags" | "settings";
+export type View = "timer" | "week" | "reports" | "projects" | "tags" | "settings";
 
 class AppState {
   view = $state<View>("timer");
-  sidebarOpen = $state(true);
+  /** The Timer screen's right-hand panel (this week, by project, start again); the backslash key toggles it. */
+  panelOpen = $state(true);
+  /** Set to ask the Week screen to focus its search field (Search button, "/"). */
+  wantSearch = $state(false);
 
   projects = $state<Project[]>([]);
   tasks = $state<Task[]>([]);
@@ -61,6 +65,20 @@ class AppState {
     this.entries.filter((e) => e.day >= this.weekStart && e.day <= addDays(this.weekStart, 6)).reduce((s, e) => s + this.seconds(e), 0),
   );
 
+  /** Seconds tracked this week per project id ("" = no project), most first (live). */
+  weekByProject = $derived.by(() => {
+    const sums = new Map<string, number>();
+    const end = addDays(this.weekStart, 6);
+    for (const e of this.entries) if (e.day >= this.weekStart && e.day <= end) sums.set(e.project_id ?? "", (sums.get(e.project_id ?? "") ?? 0) + this.seconds(e));
+    return [...sums.entries()].filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);
+  });
+
+  /** The Meridian swatch a project is drawn in (no project → grey). */
+  colour(id: string | null | undefined): string {
+    const p = this.project(id);
+    return p ? swatchFor(p.colour) : NO_PROJECT;
+  }
+
   project(id: string | null | undefined): Project | undefined {
     return id ? this.lookup.projects.get(id) : undefined;
   }
@@ -69,6 +87,12 @@ class AppState {
   }
   tag(id: string): Tag | undefined {
     return this.lookup.tags.get(id);
+  }
+
+  /** Go to the Week screen with the search field focused. */
+  search() {
+    this.view = "week";
+    this.wantSearch = true;
   }
 
   fail(message: string, e: unknown, retry?: () => void) {
