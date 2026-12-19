@@ -98,9 +98,11 @@ class PhotonJsonTest {
 
     @Test
     fun `a category is asked with Photon's tag filter, never the slang`() {
+        // Photon's category filter with no text finds every servo nearby; text like "Petrol station" only finds
+        // the ones named that way (24 vs 0 over Coburg, 2026-12-19).
         val url = PhotonCandidateSource().searchUrl(engine.parse("servo"), newtown)!!
-        assertTrue(url, url.contains("q=Petrol+station"))
-        assertTrue(url, url.contains("&osm_tag=amenity%3Afuel"))
+        assertTrue(url, url.contains("include=osm.amenity.fuel"))
+        assertTrue(url, !url.contains("q="))
         assertTrue(url, !url.contains("servo"))
     }
 

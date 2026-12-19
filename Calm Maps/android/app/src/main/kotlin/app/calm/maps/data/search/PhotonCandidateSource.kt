@@ -45,24 +45,29 @@ class PhotonCandidateSource(
 
     /** `…/api?q=…&lat=…&lon=…&lang=en&limit=15`, with `osm_tag` filters for a category query. Null for nothing to ask. */
     fun searchUrl(query: ParsedQuery, searchPoint: LatLng): String? {
-        val categories = query.categories.toList()
-        val tags = if (query.isCategorySearch && query.brands.isEmpty()) categories.flatMap(PhotonJson::osmTagsFor) else emptyList()
+        // A category ("servo") is asked with Photon's category filter and only the leftover words (a suburb) as
+        // text: text like "Petrol station" only finds places named that way (24 servos vs 0 over Coburg).
+        val categories = if (query.isCategorySearch && query.brands.isEmpty()) {
+            query.categories.flatMap(PhotonJson::osmTagsFor).map { "osm." + it.replace(':', '.') }
+        } else {
+            emptyList()
+        }
         val text = when {
-            // A category: its plain name plus any leftover words (a suburb), filtered by the OSM tags.
-            tags.isNotEmpty() -> (categories.mapNotNull(Categories::displayName).take(1) + query.words).joinToString(" ")
+            categories.isNotEmpty() -> query.words.joinToString(" ")
             // A brand ("maccas"): the brand's own name instead of the slang.
             query.brands.isNotEmpty() && !query.hasAddressParts -> (query.brands.take(1) + query.words).joinToString(" ")
             else -> query.raw
         }.trim()
-        if (text.isEmpty()) return null
+        if (text.isEmpty() && categories.isEmpty()) return null
         return buildString {
-            append(baseUrl).append("/api?q=").append(encode(text))
-            append("&lat=").append(coord(searchPoint.lat)).append("&lon=").append(coord(searchPoint.lng))
+            append(baseUrl).append("/api?")
+            if (text.isNotEmpty()) append("q=").append(encode(text)).append('&')
+            if (categories.isNotEmpty()) append("include=").append(encode(categories.joinToString(","))).append('&')
+            append("lat=").append(coord(searchPoint.lat)).append("&lon=").append(coord(searchPoint.lng))
             append("&lang=en&limit=").append(LIMIT)
-            for (tag in tags) append("&osm_tag=").append(encode(tag))
-            // A category on its own ("servo") means near here: the lat/lon bias alone doesn't keep tag searches
-            // local (it once found petrol stations in Myanmar), so box it in. With a suburb named, don't.
-            if (tags.isNotEmpty() && query.words.isEmpty() && !query.hasAddressParts) {
+            // A category on its own ("servo") means near here: the bias alone doesn't keep it local (it once
+            // found petrol stations in Myanmar), so box it in. With a suburb named, don't.
+            if (categories.isNotEmpty() && query.words.isEmpty() && !query.hasAddressParts) {
                 append("&bbox=").append(coord(searchPoint.lng - NEARBY_BOX_DEGREES)).append(',')
                     .append(coord(searchPoint.lat - NEARBY_BOX_DEGREES)).append(',')
                     .append(coord(searchPoint.lng + NEARBY_BOX_DEGREES)).append(',')
