@@ -11,6 +11,8 @@ import java.time.LocalDateTime
  * drive ([ActiveDrive], kept alive by [NavigationService]; ADR 0004 decision 5). Every number in it was decided by
  * `:core`; the screen only draws it.
  *
+ * @property ring the speed ring; null on a walk or a ride, which get no car-only parts (ADR 0007 amendment 2026-12-20).
+ * @property alert the chip beside the ring; always null on a walk or a ride.
  * @property position where to draw the car: on the route while on it, else where GPS says.
  * @property bearing which way the car is heading, degrees clockwise from north (the camera turns to it).
  * @property rerouting off the route and a new one has been asked for.
@@ -19,7 +21,7 @@ import java.time.LocalDateTime
  */
 data class NavFrame(
     val cards: GuidanceCards,
-    val ring: SpeedRing,
+    val ring: SpeedRing?,
     val alert: AlertChip?,
     val arrival: LocalDateTime,
     val minutesLeft: Int,

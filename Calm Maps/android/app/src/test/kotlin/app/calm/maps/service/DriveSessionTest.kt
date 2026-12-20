@@ -9,6 +9,7 @@ import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.RouteSpeedLimits
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.data.routing.FakeRouteProvider
 import app.calm.maps.data.routing.RouteProvider
 import app.calm.maps.data.routing.RoutingException
@@ -46,6 +47,7 @@ class DriveSessionTest {
         limits: SpeedLimitProvider = noLimits,
         fixedLimits: RouteSpeedLimits? = null,
         demo: DemoDrive? = null,
+        trip: Trip = this.trip,
     ) = DriveSession(
         trip = trip,
         route = route,
@@ -71,9 +73,45 @@ class DriveSessionTest {
 
         val withChip = frames.filter { it.alert != null }
         assertTrue("the camera chip shows on the way", withChip.isNotEmpty())
-        for (f in withChip) assertEquals(f.ring.display, f.alert!!.limitKmh.toString())
-        assertTrue("King St at 40 turns the ring red", frames.any { it.ring.over && it.ring.display == "40" })
+        for (f in withChip) assertEquals(f.ring?.display, f.alert!!.limitKmh.toString())
+        assertTrue("King St at 40 turns the ring red", frames.any { it.ring?.over == true && it.ring?.display == "40" })
         assertTrue("the demo arrives", frames.last().arrived)
+    }
+
+    @Test
+    fun `a new camera chip chimes once, not on every update`() = runTest {
+        val route = kingSt()
+        val demo = DemoDrive(route)
+        val s = session(route, demo.fixes(), fixedLimits = demo.limits, demo = demo)
+        val frames = mutableListOf<NavFrame>()
+        val chimes = mutableListOf<String>()
+        val c1 = launch(start = CoroutineStart.UNDISPATCHED) { s.frames.collect { frames += it } }
+        val c2 = launch(start = CoroutineStart.UNDISPATCHED) { s.chimes.collect { chimes += it.alert.id } }
+        s.run()
+        c1.cancel()
+        c2.cancel()
+        assertTrue("the chip shows on several frames", frames.count { it.alert != null } > 1)
+        assertEquals(listOf("demo-camera"), chimes)
+    }
+
+    @Test
+    fun `walks and rides get no speed ring, no camera chip and no chime`() = runTest {
+        val route = kingSt()
+        val demo = DemoDrive(route)
+        for (mode in listOf(TravelMode.WALKING, TravelMode.CYCLING)) {
+            val s = session(route, demo.fixes(), fixedLimits = demo.limits, demo = demo, trip = trip.copy(mode = mode))
+            val frames = mutableListOf<NavFrame>()
+            val chimes = mutableListOf<String>()
+            val c1 = launch(start = CoroutineStart.UNDISPATCHED) { s.frames.collect { frames += it } }
+            val c2 = launch(start = CoroutineStart.UNDISPATCHED) { s.chimes.collect { chimes += it.alert.id } }
+            s.run()
+            c1.cancel()
+            c2.cancel()
+            assertTrue("$mode arrives", frames.last().arrived)
+            assertTrue("$mode: no ring", frames.all { it.ring == null })
+            assertTrue("$mode: no camera chip", frames.all { it.alert == null })
+            assertEquals(emptyList<String>(), chimes)
+        }
     }
 
     @Test
@@ -95,9 +133,9 @@ class DriveSessionTest {
         val route = kingSt()
         val limits = SpeedLimitProvider { r, _ -> RouteSpeedLimits.fromEdges(listOf(RoadEdge(r.distanceMetres, 50)), r.distanceMetres) }
         val s = session(route, flow { emit(fixAt(100.0, 0.0, t = 1)) }, limits = limits)
-        assertEquals("?", s.frames.value.ring.display)
+        assertEquals("?", s.frames.value.ring?.display)
         s.run()
-        assertEquals("50", s.frames.value.ring.display)
+        assertEquals("50", s.frames.value.ring?.display)
     }
 
     @Test

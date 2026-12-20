@@ -107,3 +107,12 @@ We need to decide which routing engine, where it runs, what a route is in the ap
   - `date_time` is accepted and changes the route. From Flinders St to Queen Victoria Market, the 8 am route goes via Queen St and the untimed one via Kings Way.
   - `alternates` returns nothing when `date_time` is set. The app falls back to extra timed requests (no motorways, then no tolls) through the one-per-second limiter.
 - **Speed limits:** after each route, one `/trace_attributes` call on the route shape gives `edge.speed_limit` per edge, kept as `RouteSpeedLimits`. The ring shows "?" where there is no limit or the call fails.
+
+## Amendment 2026-12-20: the drive's basics, after the first review
+
+A review from the driver's seat found four gaps in how a drive behaves. They are decided here.
+
+- **The screen stays on while the navigation screen is shown**, as Driver mode's does (ADR 0009 decision 7). It goes back to the phone's normal timeout when the screen closes. With the screen off, the notification and the voice carry on as before.
+- **Back doesn't end the drive.** Back on the navigation screen asks "End the drive?". "Keep driving" is the default and the big button; "End" is the small one under it. The drive, the voice and the notification keep running while it shows. Back again, or no answer in 10 seconds, means Keep driving. The End button on the screen still ends the drive at once.
+- **Car-only parts show only when driving** (decision 9). On a walk or a ride there is no speed ring and no camera chip, and nothing chimes (ADR 0008 amendment 2026-12-20 (3)). The drive decides this from the trip's travel mode, in `DriveSession`.
+- **No parking spot at Home.** "Remember where I parked" never saves a spot within 150 m of the Home saved place. This covers both the end-of-drive rule and the Bluetooth rule. Otherwise every drive home showed "Car · 10 m" on Home. `ParkingRules` decides it, and it is tested.

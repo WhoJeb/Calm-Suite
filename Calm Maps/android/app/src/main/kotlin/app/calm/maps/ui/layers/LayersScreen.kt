@@ -209,6 +209,10 @@ fun LayersScreen(navigator: Navigator) {
                     onHotspotWindow = driving.settings::setHotspotWindow,
                     showAllApproved = driving.settings.showAllApprovedSites.collectAsState().value,
                     onShowAllApproved = driving.settings::setShowAllApprovedSites,
+                    cameraChime = driving.settings.cameraChime.collectAsState().value,
+                    onCameraChime = driving.settings::setCameraChime,
+                    spokenCameraAlerts = driving.settings.spokenCameraAlerts.collectAsState().value,
+                    onSpokenCameraAlerts = driving.settings::setSpokenCameraAlerts,
                 )
             } else {
                 LayersSheetContent(

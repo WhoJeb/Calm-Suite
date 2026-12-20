@@ -20,7 +20,8 @@ class ParkingRulesTest {
         lastFix: LatLng? = north(20.0),
         mode: TravelMode = TravelMode.DRIVING,
         demo: Boolean = false,
-    ) = ParkingRules.spotAtEnd(DriveEnd(arrived, lastFix, destination, mode, demo))
+        home: LatLng? = null,
+    ) = ParkingRules.spotAtEnd(DriveEnd(arrived, lastFix, destination, mode, demo, home))
 
     @Test
     fun arrivingSavesTheCarAtTheLastFix() {
@@ -71,6 +72,30 @@ class ParkingRulesTest {
         assertFalse(ParkingRules.savesOnDisconnect(on, "99:88:77:66:55:44"))
         assertFalse(ParkingRules.savesOnDisconnect(on.copy(enabled = false), forester))
         assertFalse(ParkingRules.savesOnDisconnect(on.copy(deviceAddress = null), forester))
+    }
+
+    @Test
+    fun aDriveHomeDoesNotParkTheCar() {
+        // Home is the destination: arriving, or ending just short of it, saves nothing.
+        assertNull(end(arrived = true, lastFix = north(10.0), home = destination))
+        assertNull(end(lastFix = north(140.0), home = destination))
+        // Home a street away from where the drive ended still counts as home.
+        assertNull(end(arrived = true, lastFix = north(20.0), home = north(160.0)))
+    }
+
+    @Test
+    fun parkingAwayFromHomeIsSavedAsBefore() {
+        assertEquals(north(20.0), end(arrived = true, lastFix = north(20.0), home = north(200.0)))
+        assertEquals(north(20.0), end(arrived = true, lastFix = north(20.0), home = null))
+    }
+
+    @Test
+    fun leavingTheCarsBluetoothAtHomeSavesNothing() {
+        val home = destination
+        assertNull(ParkingRules.spotOnDisconnect(north(30.0), home))
+        assertNull(ParkingRules.spotOnDisconnect(north(149.0), home))
+        assertEquals(north(160.0), ParkingRules.spotOnDisconnect(north(160.0), home))
+        assertEquals(north(30.0), ParkingRules.spotOnDisconnect(north(30.0), home = null))
     }
 
     @Test

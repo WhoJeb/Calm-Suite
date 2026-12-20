@@ -38,6 +38,7 @@ import app.calm.maps.service.ActiveDrive
 import app.calm.maps.ui.Screen
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
+import app.calm.maps.ui.components.EndConfirm
 import app.calm.maps.ui.map.CameraState
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
@@ -66,7 +67,8 @@ sealed interface NearbyTracks {
  * your saved courses, "Record a sighting lap") and, once one is picked, the start sheet whose Start stays disabled
  * until "I'm on a closed course" is ticked, every time. While running: the calls ([DriverCallsContent]) or the sighting
  * lap being recorded ([RecordingContent]). The run itself is [DriverMode], which outlives this screen; the screen stays
- * on while it's in front.
+ * on while it's in front. Back never ends a run or throws a lap away on its own: it asks first, with keeping on the
+ * default (ADR 0009 amendment 2026-12-20).
  */
 @Composable
 fun DriverModeScreen(navigator: Navigator) {
@@ -251,7 +253,8 @@ private fun Driving(run: DriverMode.Run.Driving, navigator: Navigator) {
         DriverMode.stop(context)
         navigator.back()
     }
-    BackHandler { end() }
+    var confirmEnd by remember { mutableStateOf(false) }
+    BackHandler { confirmEnd = true }
     Box(Modifier.fillMaxSize()) {
         DriverCallsContent(
             courseName = run.course.name,
@@ -261,6 +264,15 @@ private fun Driving(run: DriverMode.Run.Driving, navigator: Navigator) {
             onMute = { DriverMode.setMuted(!muted) },
             onEnd = ::end,
         )
+        if (confirmEnd) {
+            EndConfirm(
+                title = "End the drive?",
+                keepLabel = "Keep driving",
+                endLabel = "End",
+                onKeep = { confirmEnd = false },
+                onEnd = { confirmEnd = false; end() },
+            )
+        }
     }
 }
 
@@ -279,14 +291,27 @@ private fun Recording() {
         map.setUserLocation(UserLocation(f.position, f.bearingDegrees, driving = true))
         map.moveCamera(CameraState(f.position, FOLLOW_ZOOM, 0.0, 0.0), durationMillis = FOLLOW_EASE_MS)
     }
-    // Back while recording discards it, like End.
-    BackHandler { DriverMode.stop(context) }
-    RecordingContent(
-        travelledMetres = lap.travelledMetres,
-        waitingForGps = fix == null,
-        onEnd = { DriverMode.stop(context) },
-        onFinish = { DriverMode.finishRecording(context) },
-    )
+    // Back asks first: stopping throws the lap away, like End.
+    var confirmStop by remember { mutableStateOf(false) }
+    BackHandler { confirmStop = true }
+    Box(Modifier.fillMaxSize()) {
+        RecordingContent(
+            travelledMetres = lap.travelledMetres,
+            waitingForGps = fix == null,
+            onEnd = { DriverMode.stop(context) },
+            onFinish = { DriverMode.finishRecording(context) },
+        )
+        if (confirmStop) {
+            EndConfirm(
+                title = "Stop the lap?",
+                note = "The lap so far won't be saved.",
+                keepLabel = "Keep recording",
+                endLabel = "Stop",
+                onKeep = { confirmStop = false },
+                onEnd = { confirmStop = false; DriverMode.stop(context) },
+            )
+        }
+    }
 }
 
 private const val CLOCK_TICK_MS = 100L

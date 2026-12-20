@@ -153,3 +153,10 @@ The user reversed decision 5(a): "driver mode should be able to determine direct
 - **Long routes are measured flat round their middle.** Over a few hundred kilometres the flat projection drifts a few percent. Grades and distances are a little off, but matching stays consistent, because fixes use the same projection.
 - **Restarting a drive** (adding a stop along the way, or the debug demo swap) builds the notes afresh, so a call just said may be said again.
 
+## Amendment 2026-12-20: Back doesn't end a run
+
+Back used to end a run on a course, and during a sighting lap it threw the lap away. A stray swipe on a mounted phone did either.
+
+- **On a course**, Back asks "End the drive?", as navigation does (ADR 0007 amendment 2026-12-20). "Keep driving" is the default and the big button.
+- **During a sighting lap**, Back asks "Stop the lap?". "Keep recording" is the default. "Stop" throws the lap away, as End does.
+- The calls, the voice and the recording carry on while the question shows. Back again, or no answer in 10 seconds, keeps going. End and Finish on the screen work as before.

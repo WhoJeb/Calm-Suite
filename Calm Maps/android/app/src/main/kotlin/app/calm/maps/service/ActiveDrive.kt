@@ -9,6 +9,8 @@ import app.calm.maps.drivermode.RoutePacing
 import app.calm.maps.core.drivermode.VoiceAction
 import app.calm.maps.core.drivermode.VoiceLine
 import app.calm.maps.core.drivermode.VoiceMerge
+import app.calm.maps.core.driving.CameraChime
+import app.calm.maps.core.guidance.ChimeTone
 import app.calm.maps.core.trip.GpsFix
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.trip.Route
@@ -23,6 +25,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +47,7 @@ object ActiveDrive {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
     private var voice: VoiceGuide? = null
+    private var chime: CameraChimePlayer? = null
 
     private val driveFlow = MutableStateFlow<Drive?>(null)
     val drive: StateFlow<Drive?> = driveFlow.asStateFlow()
@@ -90,6 +94,7 @@ object ActiveDrive {
             demo = demo,
         )
         val guide = voice ?: VoiceGuide(app).also { voice = it }
+        val bell = chime ?: CameraChimePlayer(app).also { chime = it }
         val planner = TripPlanner.get(app)
         planner.driving(trip)
         // Remember where I parked: a drive starting away from the parked car takes it along, so the spot goes.
@@ -105,6 +110,19 @@ object ActiveDrive {
                 session.spoken.collect { line ->
                     val f = session.frames.value
                     if (f.arrived) speak(guide, line, VoiceLine.OTHER) else speak(guide, line, VoiceLine.TURN, f.cards.turn.distanceMetres)
+                }
+            }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                // A new camera chip: the soft chime, then (if turned on) "Camera ahead, 60". Mute silences both.
+                val settings = DrivingData.get(app).settings
+                session.chimes.collect { chip ->
+                    if (mutedFlow.value) return@collect
+                    val sound = settings.cameraChime.value
+                    if (sound) bell.play()
+                    if (settings.spokenCameraAlerts.value) {
+                        if (sound) delay(ChimeTone.DURATION_MILLIS)
+                        speak(guide, CameraChime.spokenLine(chip), VoiceLine.OTHER, cutIn = false)
+                    }
                 }
             }
             launch(start = CoroutineStart.UNDISPATCHED) {
@@ -131,12 +149,17 @@ object ActiveDrive {
         RoutePacing.set(false)
         voice?.shutdown()
         voice = null
+        chime?.release()
+        chime = null
         NavigationService.stop(context.applicationContext)
     }
 
     fun setMuted(muted: Boolean) {
         mutedFlow.value = muted
-        if (muted) voice?.stop()
+        if (muted) {
+            voice?.stop()
+            chime?.stop()
+        }
     }
 
     /**
@@ -174,12 +197,13 @@ object ActiveDrive {
     /**
      * Says [line] unless muted. With pace notes on, turn prompts and pace calls share the one voice by `:core`'s
      * [VoiceMerge] (ADR 0009 amendment 2026-12-19): a turn prompt near its turn is left to the pace call, a pace call
-     * cuts a heads-up short, and anything else waits; calls go at Driver mode's quicker rate. Off, as always.
+     * cuts a heads-up short, and anything else waits; calls go at Driver mode's quicker rate. Off, as always, except
+     * that a line with [cutIn] false (the spoken camera alert) waits for what's being said instead of cutting it off.
      */
-    private fun speak(guide: VoiceGuide, line: String, kind: VoiceLine, turnDistanceMetres: Double? = null) {
+    private fun speak(guide: VoiceGuide, line: String, kind: VoiceLine, turnDistanceMetres: Double? = null, cutIn: Boolean = true) {
         if (mutedFlow.value) return
         if (!RoutePacing.on.value) {
-            guide.say(line)
+            guide.say(line, queue = !cutIn)
             return
         }
         val speaking = guide.speakingTag?.let { tag -> VoiceLine.entries.firstOrNull { it.name == tag } }
