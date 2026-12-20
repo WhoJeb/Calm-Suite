@@ -641,7 +641,7 @@ private fun PendingCard(p: PendingDownload, freeBytes: Long, onConfirm: () -> Un
  *
  * @param mobileData whether this download may use mobile data (all downloads, or this one).
  * @param checking Update is asking the sources whether anything is newer.
- * @param note what the last Update found ("Already the newest map").
+ * @param note what the last Update found ("Map is up to date").
  */
 @Composable
 private fun CityRow(

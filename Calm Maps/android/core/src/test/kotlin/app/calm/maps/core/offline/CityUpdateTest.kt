@@ -37,8 +37,24 @@ class CityUpdateTest {
     }
 
     @Test
+    fun aMapBuildCountsAsNewerOnlyFromThirtyDaysLater() {
+        assertEquals(30L, CityUpdate.MAP_MIN_GAP_DAYS)
+        // 29 days on: a slightly newer build, not worth a whole new download.
+        assertEquals(Decision.Refresh(emptySet()), CityUpdate.decide(check(map = Source("20261101", "20261130"))))
+        // 30 days on: a new version.
+        assertEquals(Decision.NewMap("20261201"), CityUpdate.decide(check(map = Source("20261101", "20261201"))))
+    }
+
+    @Test
+    fun aSlightlyNewerMapStillRefreshesTheOtherParts() {
+        val c = check(map = Source("20261210", "20261219"), search = Source("2026-12-07", "2026-12-15"))
+        assertEquals(Decision.Refresh(setOf(Part.SEARCH)), CityUpdate.decide(c))
+    }
+
+    @Test
     fun aMapWithNoRecordedBuildIsDownloadedAgain() {
         assertEquals(Decision.NewMap("20261219"), CityUpdate.decide(check(map = Source(null, "20261219"))))
+        assertEquals(Decision.NewMap("20261219"), CityUpdate.decide(check(map = Source("unknown", "20261219"))))
     }
 
     @Test

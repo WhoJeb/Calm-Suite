@@ -140,22 +140,22 @@ class DownloadsTextTest {
     }
 
     @Test
-    fun anUpdateWithNoNewerMapSaysSoAndWhatItRefreshed() {
+    fun anUpdateThatKeepsTheMapSaysItsUpToDateAndWhatItRefreshed() {
         assertEquals(
-            "Already the newest map · camera lists checked",
+            "Map is up to date · camera lists checked",
             DownloadsText.updateNote(UpdateOutcome.NoNewerMap(emptySet(), camerasChecked = true, checkedOnline = true)),
         )
         assertEquals(
-            "Already the newest map · updating search",
+            "Map is up to date · updating search",
             DownloadsText.updateNote(UpdateOutcome.NoNewerMap(setOf(CityUpdate.Part.SEARCH), camerasChecked = false, checkedOnline = true)),
         )
         assertEquals(
-            "Already the newest map · updating search, addresses and routes",
+            "Map is up to date · updating search, addresses and routes",
             DownloadsText.updateNote(
                 UpdateOutcome.NoNewerMap(CityUpdate.Part.entries.toSet(), camerasChecked = false, checkedOnline = true),
             ),
         )
-        assertEquals("Already the newest map", DownloadsText.updateNote(UpdateOutcome.NoNewerMap(emptySet(), false, true)))
+        assertEquals("Map is up to date", DownloadsText.updateNote(UpdateOutcome.NoNewerMap(emptySet(), false, true)))
     }
 
     @Test

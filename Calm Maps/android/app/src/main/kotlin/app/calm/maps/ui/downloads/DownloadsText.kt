@@ -120,7 +120,7 @@ object DownloadsText {
     fun updateNote(outcome: UpdateOutcome): String? = when (outcome) {
         UpdateOutcome.Started -> null
         is UpdateOutcome.NoNewerMap -> buildList {
-            add(if (outcome.checkedOnline) "Already the newest map" else "Couldn't check for a newer map")
+            add(if (outcome.checkedOnline) "Map is up to date" else "Couldn't check for a newer map")
             if (outcome.refreshing.isNotEmpty()) {
                 val names = CityUpdate.Part.entries.filter { it in outcome.refreshing }.map {
                     when (it) {

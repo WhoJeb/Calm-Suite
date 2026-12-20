@@ -7,7 +7,8 @@ import java.time.format.DateTimeFormatter
 /**
  * What Update does for one city download (ADR 0005 amendment 2026-12-20 (2)). Each part's version is compared with
  * the newest its source offers:
- * - a later **map** build means a whole new version of the city, as a first download builds it;
+ * - a **map** build at least [MAP_MIN_GAP_DAYS] later (or no recorded build) means a whole new version of the city,
+ *   as a first download builds it;
  * - otherwise the map is kept, and only the parts whose source is known to be newer are rebuilt. Camera lists are
  *   checked either way (that is the caller's, not a part).
  */
@@ -28,7 +29,7 @@ object CityUpdate {
         /** Download the city again from map build [build]. */
         data class NewMap(val build: String) : Decision
 
-        /** Keep the map; rebuild just [parts] (maybe none). */
+        /** Keep the map (it is up to date, though a slightly newer build may exist); rebuild just [parts] (maybe none). */
         data class Refresh(val parts: Set<Part>) : Decision
     }
 
@@ -38,8 +39,15 @@ object CityUpdate {
      */
     const val EXTRACT_SLACK_DAYS = 2L
 
+    /**
+     * How much later a map build must be to download the city again: Protomaps builds daily, and a few days of map
+     * edits aren't worth about 100 MB. A city with no recorded build (or one that can't be read) is always updated.
+     */
+    const val MAP_MIN_GAP_DAYS = 30L
+
     fun decide(check: Check): Decision {
-        if (isNewer(check.map.have, check.map.newest)) return Decision.NewMap(check.map.newest!!)
+        // At least MAP_MIN_GAP_DAYS later: "newer by more than one day less than that".
+        if (isNewer(check.map.have, check.map.newest, slackDays = MAP_MIN_GAP_DAYS - 1)) return Decision.NewMap(check.map.newest!!)
         val parts = check.parts.filter { (part, s) -> isNewer(s.have, s.newest, slackFor(part)) }.keys
         return Decision.Refresh(parts.toSet())
     }

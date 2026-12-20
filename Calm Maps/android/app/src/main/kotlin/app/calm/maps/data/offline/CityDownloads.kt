@@ -55,7 +55,7 @@ sealed interface UpdateOutcome {
     data object Started : UpdateOutcome
 
     /**
-     * No newer map build: nothing downloaded for the map. [refreshing] are the parts being rebuilt from a newer source,
+     * No map build 30 days newer ([CityUpdate.MAP_MIN_GAP_DAYS]): nothing downloaded for the map. [refreshing] are the parts being rebuilt from a newer source,
      * [camerasChecked] whether the camera lists were checked here, and [checkedOnline] false when Protomaps' build list
      * couldn't be read (so "newest" is only the pinned build).
      */
@@ -149,7 +149,7 @@ class CityDownloads private constructor(context: Context) {
 
     /**
      * Update and Try again (ADR 0005 amendment 2026-12-20 (2)). An unfinished download carries on. A finished one is
-     * checked first ([CityUpdate]): a newer map build downloads a fresh copy (the current one keeps working until the
+     * checked first ([CityUpdate]): a map build at least 30 days newer downloads a fresh copy (the current one keeps working until the
      * new one is in place); otherwise the map stays, only parts with a newer source are rebuilt ([CityRefresh]), and
      * the camera lists are checked.
      */
@@ -169,7 +169,7 @@ class CityDownloads private constructor(context: Context) {
                 UpdateOutcome.Started
             }
             is CityUpdate.Decision.Refresh -> {
-                Log.i(TAG, "$id: map ${map.version} is the newest; refreshing ${decision.parts}")
+                Log.i(TAG, "$id: map ${map.version} is up to date; refreshing ${decision.parts}")
                 // Search and addresses rebuild in the city's own job; route files in theirs, on Wi-Fi while charging,
                 // with the old ones working meanwhile.
                 val inJob = decision.parts - CityUpdate.Part.ROUTES
