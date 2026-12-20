@@ -126,7 +126,10 @@ interface SavedPlacesRepository {
      */
     suspend fun recordUse(place: Place): Place
 
-    /** Saves [place] as [choice] says (label, note, lists, Home, Work); counts as a use. Returns the stored place. */
+    /**
+     * Saves [place] as [choice] says (label, note, lists, Home, Work); counts as a use. Returns the stored place. A
+     * [kept][Place.kept] place stays kept whatever is ticked: only [delete] lets it go.
+     */
     suspend fun save(place: Place, choice: SaveChoice): Place
 
     /**
@@ -292,8 +295,9 @@ class StoredSavedPlacesRepository(
         transact {
             val used = use(place)
             val id = used.id!!
-            // The picker says what keeps a place, so a place it saves is never merely kept.
-            val updated = used.copy(label = choice.label?.trim()?.ifEmpty { null }, note = choice.note?.trim()?.ifEmpty { null }, kept = false)
+            // `kept` is left as it was: the user kept this place on purpose, so only Delete place lets it go. Done with
+            // nothing ticked on a kept place keeps it saved.
+            val updated = used.copy(label = choice.label?.trim()?.ifEmpty { null }, note = choice.note?.trim()?.ifEmpty { null })
             dao.upsertPlace(PlaceRows.toEntity(updated, id, clock.instant()))
 
             // Lists: keep the place where it was in lists it stays in; new lists get it at the end.

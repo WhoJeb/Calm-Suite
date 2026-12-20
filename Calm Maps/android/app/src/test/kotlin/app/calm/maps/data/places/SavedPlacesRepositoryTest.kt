@@ -169,13 +169,30 @@ class SavedPlacesRepositoryTest {
     }
 
     @Test
-    fun `saving a kept place with nothing ticked makes it a recent again`() = runTest {
+    fun `Done with no changes on a kept place keeps it`() = runTest {
         val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
         val saved = repository.save(cafe, SaveChoice(lists = setOf(list.id)))
         repository.removeFromList(saved.id!!, list.id)
+        val kept = repository.place(saved.id!!).first()!!
+        // The picker opens on it with nothing ticked; Done saves exactly that.
+        val choice = app.calm.maps.ui.savedlists.ListPickerState.of(kept, isHome = false, isWork = false).choice(repository.lists.first())
+        repository.save(kept, choice)
+        val after = repository.place(saved.id!!).first()!!
+        assertTrue(after.kept)
+        assertEquals(listOf(saved.id), repository.places.first().map { it.id })
+    }
+
+    @Test
+    fun `a kept place stays saved when it joins a list and is unticked again, until Delete place`() = runTest {
+        val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val saved = repository.save(cafe, SaveChoice(lists = setOf(list.id)))
+        repository.removeFromList(saved.id!!, list.id)
+        repository.save(saved, SaveChoice(lists = setOf(list.id)))
         repository.save(saved, SaveChoice())
+        assertTrue(repository.place(saved.id!!).first()!!.kept)
+        assertEquals(listOf(saved.id), repository.places.first().map { it.id })
+        repository.delete(saved.id!!)
         assertTrue(repository.places.first().isEmpty())
-        assertFalse(repository.place(saved.id!!).first()!!.kept)
     }
 
     @Test

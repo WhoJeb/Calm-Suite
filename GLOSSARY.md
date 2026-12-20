@@ -126,7 +126,7 @@ _Avoid_: pin (for the record; a pin is how a place is drawn), POI, location, mar
 **Saved list** — A named list of places with its own colour and icon, shown or hidden on the map as a whole (Home, Work, Favourites, Want to go, a trip). A place can be in several lists.
 _Avoid_: collection, folder, bookmark list, label (that's a Calendar label).
 
-**Saved place** — A place the user keeps: in a saved list, named or noted by them, Home or Work, or taken out of its last list without being deleted. Never pruned from recents. The Saved screen shows the ones in no list as "Other saved places".
+**Saved place** — A place the user keeps: in a saved list, named or noted by them, Home or Work, or taken out of its last list without being deleted (then only Delete place un-saves it). Never pruned from recents. The Saved screen shows the ones in no list as "Other saved places".
 _Avoid_: favourite (that's one list), bookmark.
 
 **Address fix** — The user's own correction of where an address is, made by nudging a pin to the right house. Searched first and kept for next time; can also be reported to OpenStreetMap.
