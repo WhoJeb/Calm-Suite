@@ -34,9 +34,9 @@ class DownloadJobs(context: Context) {
             putLong(DownloadJobService.KEY_REQUESTED_AT, requestedAt)
         })
 
-    /** Schedules the home state's addresses job; says which kind Android took. */
-    fun scheduleHomeAddresses(mobileData: Boolean): Scheduler =
-        schedule(DownloadPlans.HOME_ADDRESSES_JOB_ID, DownloadPlans.homeAddresses(mobileData), PersistableBundle().apply {
+    /** Schedules the home state's addresses job ([stateCode]'s, for its size); says which kind Android took. */
+    fun scheduleHomeAddresses(mobileData: Boolean, stateCode: String?): Scheduler =
+        schedule(DownloadPlans.HOME_ADDRESSES_JOB_ID, DownloadPlans.homeAddresses(mobileData, stateCode), PersistableBundle().apply {
             putString(DownloadJobService.KEY_KIND, DownloadJobService.KIND_HOME_ADDRESSES)
         })
 

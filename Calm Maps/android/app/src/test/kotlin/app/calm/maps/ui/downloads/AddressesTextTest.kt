@@ -2,6 +2,7 @@ package app.calm.maps.ui.downloads
 
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddressStatus
+import app.calm.maps.data.index.HomeAddresses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -13,11 +14,21 @@ class AddressesTextTest {
     private val zone = ZoneId.of("Australia/Melbourne")
     private val today = LocalDate.of(2026, 12, 19)
     private fun millis(date: LocalDate) = date.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
-    private fun status(s: HomeAddressStatus, mobileData: Boolean = false) = DownloadsText.addresses(s, "Victoria", mobileData, today, zone)
+    private fun status(s: HomeAddressStatus, mobileData: Boolean = false) =
+        DownloadsText.addresses(s, "Victoria", HomeAddresses.estimatedBytes("VIC"), mobileData, today, zone)
 
     @Test
     fun beforeAnythingDownloadsItSaysWhatItIsAndHowBig() {
         assertEquals("About 475 MB · finds every street address in Victoria", status(HomeAddressStatus()))
+    }
+
+    @Test
+    fun aStateNotMeasuredYetGetsNoSizeRatherThanAGuess() {
+        assertNull(HomeAddresses.estimatedBytes("SA"))
+        assertEquals(
+            "Finds every street address in South Australia",
+            DownloadsText.addresses(HomeAddressStatus(), "South Australia", HomeAddresses.estimatedBytes("SA"), false, today, zone),
+        )
     }
 
     @Test

@@ -14,7 +14,7 @@ class DownloadCamerasTest {
 
     @Test
     fun downloadingAdelaideTurnsOnSouthAustraliasCameras() {
-        val change = DownloadCameras.change(mapOf("adelaide" to adelaide), followed = emptyMap(), autoOn = emptySet(), homeState = AuState.VIC)
+        val change = DownloadCameras.change(mapOf("adelaide" to adelaide), followed = emptyMap(), autoOn = emptySet(), keep = setOf(AuState.VIC))
         assertEquals(setOf(AuState.SA), change.enable)
         assertEquals(mapOf("adelaide" to setOf(AuState.SA)), change.followed)
     }
@@ -38,26 +38,26 @@ class DownloadCamerasTest {
 
     @Test
     fun aDownloadAcrossTheMurrayTurnsOnBothStates() {
-        val change = DownloadCameras.change(mapOf("albury" to albury), emptyMap(), emptySet(), AuState.VIC)
+        val change = DownloadCameras.change(mapOf("albury" to albury), emptyMap(), emptySet(), setOf(AuState.VIC))
         assertEquals(setOf(AuState.NSW, AuState.VIC), change.enable)
     }
 
     @Test
     fun tasmaniaAndPlacesAbroadTurnNothingOn() {
-        val change = DownloadCameras.change(mapOf("hobart" to hobart, "dallas" to dallas), emptyMap(), emptySet(), AuState.VIC)
+        val change = DownloadCameras.change(mapOf("hobart" to hobart, "dallas" to dallas), emptyMap(), emptySet(), setOf(AuState.VIC))
         assertEquals(emptySet<AuState>(), change.enable)
     }
 
     @Test
     fun aCityAlreadyFollowedChangesNothing() {
-        val change = DownloadCameras.change(mapOf("adelaide" to adelaide), mapOf("adelaide" to setOf(AuState.SA)), setOf(AuState.SA), AuState.VIC)
+        val change = DownloadCameras.change(mapOf("adelaide" to adelaide), mapOf("adelaide" to setOf(AuState.SA)), setOf(AuState.SA), setOf(AuState.VIC))
         assertEquals(emptySet<AuState>(), change.enable)
         assertEquals(emptySet<AuState>(), change.disable)
     }
 
     @Test
     fun deletingTheLastCityInAStateTurnsOffWhatADownloadTurnedOn() {
-        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = setOf(AuState.SA), homeState = AuState.VIC)
+        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = setOf(AuState.SA), keep = setOf(AuState.VIC))
         assertEquals(setOf(AuState.SA), change.disable)
         assertEquals(emptyMap<String, Set<AuState>>(), change.followed)
     }
@@ -67,20 +67,27 @@ class DownloadCamerasTest {
         val change = DownloadCameras.change(
             mapOf("victor" to victorHarbor),
             mapOf("adelaide" to setOf(AuState.SA), "victor" to setOf(AuState.SA)),
-            autoOn = setOf(AuState.SA), homeState = AuState.VIC,
+            autoOn = setOf(AuState.SA), keep = setOf(AuState.VIC),
         )
         assertEquals(emptySet<AuState>(), change.disable)
     }
 
     @Test
     fun aStateTheUserTurnedOnByHandStaysOn() {
-        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = emptySet(), homeState = AuState.VIC)
+        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = emptySet(), keep = setOf(AuState.VIC))
         assertEquals(emptySet<AuState>(), change.disable)
     }
 
     @Test
     fun homesStateStaysOn() {
-        val change = DownloadCameras.change(emptyMap(), mapOf("albury" to setOf(AuState.NSW, AuState.VIC)), setOf(AuState.NSW, AuState.VIC), homeState = AuState.VIC)
+        val change = DownloadCameras.change(emptyMap(), mapOf("albury" to setOf(AuState.NSW, AuState.VIC)), setOf(AuState.NSW, AuState.VIC), keep = setOf(AuState.VIC))
         assertEquals(setOf(AuState.NSW), change.disable)
+    }
+
+    @Test
+    fun deletingADownloadNeverTurnsOffTheHomeStateEvenWhenHomeIsElsewhere() {
+        // Home in Victoria, home state chosen as SA: deleting Adelaide keeps SA's cameras.
+        val change = DownloadCameras.change(emptyMap(), mapOf("adelaide" to setOf(AuState.SA)), autoOn = setOf(AuState.SA), keep = setOf(AuState.VIC, AuState.SA))
+        assertEquals(emptySet<AuState>(), change.disable)
     }
 }

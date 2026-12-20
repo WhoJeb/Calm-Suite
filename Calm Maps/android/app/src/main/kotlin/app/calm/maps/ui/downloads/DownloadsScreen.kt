@@ -146,6 +146,7 @@ fun DownloadsScreen(navigator: Navigator) {
     var freeBytes by remember { mutableStateOf(downloads.freeBytes()) }
     val homeAddresses = remember { HomeAddresses.get(context) }
     val addresses by homeAddresses.status.collectAsState()
+    val addressesState by homeAddresses.state.collectAsState()
     var showCredits by remember { mutableStateOf(false) }
     BackHandler(enabled = showCredits) { showCredits = false }
     // Camera lists follow downloads; the city rows say which states came with each.
@@ -258,7 +259,7 @@ fun DownloadsScreen(navigator: Navigator) {
             DownloadsSheetContent(
                 cities = cities,
                 addresses = addresses,
-                stateName = homeAddresses.stateName,
+                stateCode = addressesState,
                 freeBytes = freeBytes,
                 mobileData = mobileData,
                 query = query,
@@ -309,7 +310,8 @@ fun DownloadsScreen(navigator: Navigator) {
 fun DownloadsSheetContent(
     cities: List<CityWithParts>,
     addresses: HomeAddressStatus,
-    stateName: String,
+    /** The addresses' state (`SA`), or null while no home state is known: then there's no addresses row. */
+    stateCode: String?,
     freeBytes: Long,
     mobileData: Boolean,
     query: String,
@@ -369,8 +371,10 @@ fun DownloadsSheetContent(
                 }
             }
 
-            SectionLabel("Addresses", top = 14.dp)
-            AddressesRow(addresses, stateName, mobileData, today, zone, onGetAddresses, onDeleteAddresses)
+            if (stateCode != null) {
+                SectionLabel("Addresses", top = 14.dp)
+                AddressesRow(addresses, stateCode, mobileData, today, zone, onGetAddresses, onDeleteAddresses)
+            }
 
             if (pending != null) PendingCard(pending, freeBytes, onConfirm, onCancel)
 
@@ -465,7 +469,7 @@ fun DownloadsSheetContent(
 @Composable
 private fun AddressesRow(
     s: HomeAddressStatus,
-    stateName: String,
+    stateCode: String,
     mobileData: Boolean,
     today: LocalDate,
     zone: ZoneId,
@@ -473,6 +477,7 @@ private fun AddressesRow(
     onDelete: () -> Unit,
 ) {
     val c = M.colors
+    val stateName = HomeAddresses.nameOf(stateCode)
     var confirmDelete by remember { mutableStateOf(false) }
     val busy = s.state == HomeAddressState.QUEUED || s.state == HomeAddressState.RUNNING
     Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 8.dp)) {
@@ -485,7 +490,7 @@ private fun AddressesRow(
             Column(Modifier.weight(1f)) {
                 Text("$stateName's addresses", style = rowTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    DownloadsText.addresses(s, stateName, mobileData, today, zone),
+                    DownloadsText.addresses(s, stateName, HomeAddresses.estimatedBytes(stateCode), mobileData, today, zone),
                     style = rowSub.copy(color = if (s.state == HomeAddressState.FAILED) c.accentIcon else c.ink2),
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -795,7 +800,7 @@ private fun DownloadsPreview(c: MeridianColors) {
             val sheet = rememberSheetState(SheetHeight.FULL, setOf(SheetHeight.HALF, SheetHeight.FULL))
             CalmBottomSheet(sheet, halfFraction = HALF_FRACTION) {
                 DownloadsSheetContent(
-                    cities = previewCities(), addresses = HomeAddressStatus(), stateName = "Victoria", freeBytes = 41_200_000_000, mobileData = false, query = "", results = emptyList(),
+                    cities = previewCities(), addresses = HomeAddressStatus(), stateCode = "SA", freeBytes = 41_200_000_000, mobileData = false, query = "", results = emptyList(),
                     searchNote = null,
                     pending = PendingDownload(
                         "Chongqing", "Central city, China", Bbox(106.25, 29.30, 106.85, 29.85), CityDownloads.KIND_LISTED,

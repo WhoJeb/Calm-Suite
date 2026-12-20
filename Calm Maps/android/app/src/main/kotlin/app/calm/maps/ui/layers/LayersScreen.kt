@@ -79,6 +79,8 @@ import app.calm.maps.data.places.MockupSeed
 import app.calm.maps.data.places.SavedPlacesRepository
 import app.calm.maps.data.places.withPlaces
 import app.calm.maps.data.settings.LayerChoices
+import app.calm.maps.core.geo.AuState
+import app.calm.maps.data.settings.HomeStates
 import app.calm.maps.data.settings.LayerSettings
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
@@ -152,6 +154,8 @@ fun LayersScreen(navigator: Navigator) {
     val withPlaces = remember(lists, places) { withPlaces(lists, places) }
     val driving = remember { DrivingData.get(context) }
     val drivingData by driving.cameras.data.collectAsState(initial = DrivingDataSnapshot.EMPTY)
+    val homeStates = remember { HomeStates.get(context) }
+    val homeState by homeStates.current.collectAsState()
     // "Driving data" opens inside the sheet; back returns to the layers.
     var showDrivingData by remember { mutableStateOf(false) }
     BackHandler(enabled = showDrivingData) { showDrivingData = false }
@@ -213,6 +217,8 @@ fun LayersScreen(navigator: Navigator) {
                     onCameraChime = driving.settings::setCameraChime,
                     spokenCameraAlerts = driving.settings.spokenCameraAlerts.collectAsState().value,
                     onSpokenCameraAlerts = driving.settings::setSpokenCameraAlerts,
+                    homeState = homeState,
+                    onChooseHomeState = homeStates::choose,
                 )
             } else {
                 LayersSheetContent(
@@ -230,6 +236,7 @@ fun LayersScreen(navigator: Navigator) {
                     onPinStyle = { settings.setPinStyle(it) },
                     onListShown = { id, shown -> scope.launch { repository.setShownOnMap(id, shown) } },
                     driving = drivingData,
+                    homeState = homeState?.state,
                     onDrivingData = { showDrivingData = true },
                     onOfflineMaps = { navigator.open(Screen.Downloads) },
                     onDriverMode = { navigator.open(Screen.DriverMode) },
@@ -262,6 +269,8 @@ fun LayersSheetContent(
     onPinStyle: (app.calm.maps.ui.map.MultiListStyle) -> Unit = {},
     onListShown: (String, Boolean) -> Unit,
     driving: DrivingDataSnapshot = DrivingDataSnapshot.EMPTY,
+    /** Listed first in the Driving data row's summary. */
+    homeState: AuState? = null,
     onDrivingData: () -> Unit = {},
     onOfflineMaps: () -> Unit = {},
     onDriverMode: () -> Unit = {},
@@ -330,7 +339,7 @@ fun LayersSheetContent(
             // Not in mockup 07: which states' camera lists are downloaded, and how fresh they are.
             LayerRow(
                 icon = CalmIcons.Note, tileFill = c.surface2, tileTint = c.ink2,
-                title = "Driving data", subtitle = drivingDataSummary(driving, ZoneId.systemDefault()),
+                title = "Driving data", subtitle = drivingDataSummary(driving, ZoneId.systemDefault(), homeState),
                 modifier = Modifier.clickable(onClick = onDrivingData),
             ) {
                 Icon(CalmIcons.Chevron, "Open driving data", tint = c.ink2, modifier = Modifier.size(20.dp))

@@ -188,6 +188,10 @@ The user will test against Organic Maps and report back (Q1), so the rules below
 - **Changing ranking is a code change in one place.** SQLite only finds candidates, so a ranking fix doesn't need the index rebuilt. A normalisation or table change does: it bumps the index `schema`, and the download job rebuilds older files.
 - **Places are snapshots.** A saved place doesn't move when OSM or G-NAF changes. A shop that moved shows its new spot only in fresh search results, and the user re-saves it.
 - **The index is the biggest unknown in a city download's size.** Building the Victorian G-NAF index and Melbourne (ADR 0005) will show the real size, and whether FTS4's speed meets the 100 ms target.
-- **Still to confirm:** the home state (Victoria, assumed from the user's examples; confirm); G-NAF's licence limits; whether Stadia's free-plan terms allow keeping a result the user saved; Photon's fair-use limits for as-you-type search (the 400 ms debounce and 3-character minimum may need tuning).
+- **Still to confirm:** G-NAF's licence limits; whether Stadia's free-plan terms allow keeping a result the user saved; Photon's fair-use limits for as-you-type search (the 400 ms debounce and 3-character minimum may need tuning).
 
 Sources: [Android SQLite driver docs](https://developer.android.com/kotlin/multiplatform/sqlite), [androidx.sqlite releases](https://developer.android.com/jetpack/androidx/releases/sqlite), [Room 3 with FTS5 (Kotlin Slack)](https://slack-chats.kotlinlang.org/t/34195444/room-3-with-fts5), [Geocode.earth data sources](https://geocode.earth/data/), [G-NAF](https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf).
+
+## Amendment 2026-12-20: the home state is worked out
+
+"The home state" in this ADR is no longer Victoria by assumption. It is worked out from the user's choice, Home's saved place, where the phone is, or the downloaded cities (ADR 0005 amendment 2026-12-20 (2)). Search reads every `addresses/<state>/gnaf.sqlite` on the phone, so a file for an earlier home state keeps working until the user deletes it.

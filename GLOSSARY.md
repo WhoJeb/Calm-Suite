@@ -132,6 +132,9 @@ _Avoid_: override (that's a Calendar override), correction, edit.
 **City download** — A city or region kept on the phone so it works with no signal, built by the phone itself on Wi-Fi while charging. Holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). Downloading or updating one also fetches the driving data (camera lists and camera use) of the states it touches; that stays with the states, not the download. Updated monthly; neighbouring downloads join up.
 _Avoid_: offline map (for the whole thing), region pack, extract (that's the raw OpenStreetMap input), tile pack.
 
+**Home state** — The Australian state whose street addresses the app offers to keep on the phone and whose cameras it turns on first. Worked out, never assumed: the user's choice, else Home's saved place, else the last one worked out, else where the phone first was, else the downloaded cities' state, else unknown (ADR 0005 amendment 2026-12-20 (2)).
+_Avoid_: home region, default state, my state.
+
 **Route area** — A group of city downloads that touch or overlap and share one set of route files, built from all their raw OpenStreetMap together, so a route can cross from one to the next. A download on its own is a route area of one.
 _Avoid_: routing region, graph, tile set.
 

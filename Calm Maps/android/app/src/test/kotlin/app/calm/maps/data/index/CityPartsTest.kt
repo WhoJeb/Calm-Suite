@@ -60,7 +60,7 @@ class CityPartsTest {
     @Test
     fun aCityInTheHomeStateOrAbroadCarriesNoAddresses() = runBlocking {
         val folder = Files.createTempDirectory("city.building").toFile()
-        val builder = GnafAddressesBuilder(JdbcSql, findRelease = { error("G-NAF should not be fetched") })
+        val builder = GnafAddressesBuilder(JdbcSql, homeState = { "VIC" }, findRelease = { error("G-NAF should not be fetched") })
         assertEquals(CityPart.ADDRESSES, builder.part)
         assertEquals(PartResult(0, null), builder.build(job(folder)))
         val dallas = Bbox(west = -97.0, south = 32.6, east = -96.6, north = 33.0)

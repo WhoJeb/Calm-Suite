@@ -25,6 +25,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.calm.maps.core.driving.HotspotWindow
 import app.calm.maps.core.geo.AuState
+import app.calm.maps.core.geo.HomeState
+import app.calm.maps.core.geo.HomeStateSource
 import app.calm.maps.data.driving.DrivingDataSnapshot
 import app.calm.maps.data.driving.StateDrivingStatus
 import app.calm.maps.ui.components.Chip
@@ -51,9 +57,25 @@ import java.util.Locale
 private val DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 private val SHORT_DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
+/** [items] with the home state's first and the rest in their usual order (Polish 9); unchanged with no home state. */
+fun <T> homeFirst(items: List<T>, home: AuState?, stateOf: (T) -> AuState): List<T> =
+    if (home == null) items else items.sortedBy { if (stateOf(it) == home) 0 else 1 }
+
+/** The home state row's title: "Home state: South Australia", or "Home state: not known yet". */
+fun homeStateTitle(home: HomeState?): String = "Home state: ${home?.state?.fullName ?: "not known yet"}"
+
+/** Under the home state row: where it came from, in plain words. */
+fun homeStateSource(home: HomeState?): String = when (home?.source) {
+    null -> "Set Home, or tap Change"
+    HomeStateSource.CHOSEN -> "Your choice"
+    HomeStateSource.HOME_PLACE -> "From Home's address"
+    HomeStateSource.PHONE -> "From where the phone was"
+    HomeStateSource.DOWNLOADS -> "From your downloaded cities"
+}
+
 /** "VIC, NSW · updated 19 Dec 2026", "VIC · out of date", or "VIC · not downloaded yet": the Layers row's summary. */
-fun drivingDataSummary(snapshot: DrivingDataSnapshot, zone: ZoneId): String {
-    val on = snapshot.states.filter { it.enabled }
+fun drivingDataSummary(snapshot: DrivingDataSnapshot, zone: ZoneId, home: AuState? = null): String {
+    val on = homeFirst(snapshot.states.filter { it.enabled }, home) { it.state }
     if (on.isEmpty()) return "No states turned on"
     val codes = on.joinToString(", ") { it.state.code }
     val latest = on.mapNotNull { it.lastUpdated }.maxOrNull()
@@ -164,6 +186,8 @@ fun DrivingDataContent(
     onCameraChime: (Boolean) -> Unit = {},
     spokenCameraAlerts: Boolean = false,
     onSpokenCameraAlerts: (Boolean) -> Unit = {},
+    homeState: HomeState? = null,
+    onChooseHomeState: (AuState?) -> Unit = {},
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val c = M.colors
@@ -192,6 +216,7 @@ fun DrivingDataContent(
                 style = M.type.small.copy(fontSize = 13.sp, lineHeight = 18.sp),
                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 6.dp),
             )
+            HomeStateRow(homeState, onChooseHomeState)
             unmatchedLine(snapshot.needDownloadCount, snapshot.notFoundCount)?.let {
                 Text(it, style = M.type.small.copy(fontSize = 13.sp, lineHeight = 18.sp, color = c.ink),
                     modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 6.dp))
@@ -211,10 +236,52 @@ fun DrivingDataContent(
             )
             HotspotWindowRow(snapshot, hotspotWindow, onHotspotWindow)
             ShowAllApprovedRow(showAllApproved, onShowAllApproved)
-            for (status in snapshot.states) {
+            for (status in homeFirst(snapshot.states, homeState?.state) { it.state }) {
                 StateRow(status, zone, onStateEnabled, onUpdateNow)
             }
             Spacer(Modifier.height(40.dp + navBottom))
+        }
+    }
+}
+
+/**
+ * "Home state: South Australia · Change" (ADR 0008 amendment 2026-12-20 (4)): which state's addresses the app offers
+ * and whose cameras come on first. Change shows the states as chips, plus "Work it out" to go back to the automatic
+ * order (ADR 0005 amendment 2026-12-20 (2)).
+ */
+@Composable
+private fun HomeStateRow(home: HomeState?, onChoose: (AuState?) -> Unit) {
+    val c = M.colors
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(homeStateTitle(home), style = M.type.chip.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink))
+                Text(homeStateSource(home), style = M.type.small.copy(fontSize = 12.5.sp, lineHeight = 16.sp), modifier = Modifier.padding(top = 2.dp))
+            }
+            val shape = RoundedCornerShape(15.dp)
+            Box(
+                Modifier.height(30.dp).border(1.dp, c.hairline, shape).clip(shape).clickable { open = !open }.padding(horizontal = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (open) "Done" else "Change", style = M.type.chip.copy(fontSize = 12.5.sp))
+            }
+        }
+        if (open) {
+            val chosen = home?.state?.takeIf { home.source == HomeStateSource.CHOSEN }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, top = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Chip("Work it out", style = if (chosen == null) ChipStyle.ON else ChipStyle.OUTLINED, onClick = { onChoose(null) })
+                for (state in AuState.entries) {
+                    Chip(state.code, style = if (state == chosen) ChipStyle.ON else ChipStyle.OUTLINED, onClick = { onChoose(state) })
+                }
+            }
         }
     }
 }

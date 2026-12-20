@@ -19,6 +19,7 @@ import app.calm.maps.data.search.CandidateSources
 import app.calm.maps.data.search.OnPhoneIndexSource
 import app.calm.maps.data.search.OwnPlacesSource
 import app.calm.maps.data.index.AndroidSql
+import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
 import app.calm.maps.data.index.osm.OsmSearchBuilder
 import app.calm.maps.data.offline.CityPartBuilders
@@ -85,7 +86,7 @@ class AppContainer(context: Context) {
     init {
         // A city download builds its search index and, in another Australian state, that state's addresses (ADR 0005).
         CityPartBuilders.register(OsmSearchBuilder(AndroidSql))
-        CityPartBuilders.register(GnafAddressesBuilder(AndroidSql))
+        CityPartBuilders.register(GnafAddressesBuilder(AndroidSql, homeState = { HomeAddresses.get(appContext).stateCode }))
         CityPartBuilders.register(RouteFilesPart(routeFiles))
     }
 

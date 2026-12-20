@@ -66,7 +66,7 @@ class CameraListRepositoryTest {
         answers["https://example.test/${state.code}.csv"] = { FeedResponse(200, body.toByteArray(), etag, null) }
     }
 
-    private val settings = InMemoryDrivingSettings()
+    private val settings = InMemoryDrivingSettings(setOf(AuState.VIC))
 
     private fun repository() = CameraListRepository(
         CameraListStore(folder.root), http, settings, clock, CoroutineScope(Dispatchers.Unconfined), ::source,
@@ -75,7 +75,7 @@ class CameraListRepositoryTest {
     private fun status(repo: CameraListRepository, state: AuState) = repo.current().states.first { it.state == state }
 
     @Test
-    fun onlyVictoriaIsOnAtFirstAndOnlyItDownloads() = runTest {
+    fun onlyTheStatesThatAreOnDownload() = runTest {
         serve(AuState.VIC, "-37.8,145.0\nAdam Street,Golden Square\n")
         serve(AuState.NSW, "-33.9,151.1\n")
         val repo = repository()

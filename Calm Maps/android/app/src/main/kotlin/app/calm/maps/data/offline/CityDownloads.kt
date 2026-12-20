@@ -13,6 +13,7 @@ import app.calm.maps.core.offline.PmtilesExtract
 import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.data.offline.routes.RouteFiles
 import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.settings.HomeStates
 import app.calm.maps.ui.map.MapSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,8 +141,9 @@ class CityDownloads private constructor(context: Context) {
      */
     suspend fun followCameraStates(driving: DrivingData = DrivingData.get(app)) = cameraLock.withLock {
         val cities = dao.allCities().associate { it.city.id to it.city.area }
-        val home = SavedPlacesRepository.get().home.first()?.point?.let { AreaStates.stateAt(it.lat, it.lng) }
-        val change = DownloadCameras.change(cities, readFollowed(), driving.settings.autoStates.value, home)
+        val homePlace = SavedPlacesRepository.get().home.first()?.point?.let { AreaStates.stateAt(it.lat, it.lng) }
+        val keep = setOfNotNull(homePlace, HomeStates.get(app).current.value?.state)
+        val change = DownloadCameras.change(cities, readFollowed(), driving.settings.autoStates.value, keep)
         for (state in change.enable) driving.enableForDownload(state)
         for (state in change.disable) driving.disableForDownload(state)
         prefs.edit().putString(KEY_CAMERA_STATES, change.followed.entries.joinToString(";") { (id, states) ->

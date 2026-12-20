@@ -199,3 +199,20 @@ See `Calm Maps/spikes/melbourne-routing.md`.
 ## Amendment 2026-12-20: driving data with each download
 
 A download or update now has one more step, after the parts and before the swap: it fetches the driving data of every Australian state its area touches. That means each state's camera lists, SA's fixed cameras from OpenStreetMap, and SA's camera usage files. The step runs under the download's own network rule and skips anything fetched within the day. It never fails the download, and a done marker in the building folder keeps a resumed job from fetching it twice. ADR 0008's amendment of the same date has the details. Step 4's OpenStreetMap speed cameras in the search index are still not built. SA's come from their own feed instead.
+
+## Amendment 2026-12-20 (2): the home state is worked out, not assumed
+
+Decision 5 assumed Victoria. The app no longer assumes any state. It works the home state out, in this order:
+
+1. **The user's choice**, if they picked one (Layers → Driving data → "Home state · Change").
+2. **Home's saved place**, if it is in Australia. If Home moves to another state, the home state follows.
+3. **The last state worked out**, kept on the phone so it doesn't change from one launch to the next. It is only replaced by a better source than the one it came from (a phone location replaces one that came from downloads).
+4. **Where the phone is**, from the first fix the app already gets. No new location request; travelling later doesn't change it.
+5. **The downloaded cities' states**: the state most of them are in (the oldest download breaks a tie).
+6. Otherwise **unknown**. Home's address tip doesn't show, and the Offline maps screen has no addresses row until a state is known.
+
+The rule is `:core` `HomeStateRule`, a pure function with tests. The point-in-state test is the one city downloads already use (`AreaStates`).
+
+The addresses follow it, with one guard: a file already on the phone (or being built) keeps its own state, so changing the home state never deletes or rebuilds addresses by itself. The row shows that state's name with its Delete button; once it is deleted, the row offers the new home state's addresses. A city in the state whose addresses are on the phone still carries no addresses of its own.
+
+**Sizes.** Only Victoria's size is known (475 MB built, 247 MB read, November 2026). For other states the row and the job give no size until one has been built. No figure is guessed.

@@ -1,6 +1,7 @@
 package app.calm.maps.data.driving
 
 import android.content.SharedPreferences
+import app.calm.maps.core.driving.HomeStateCameras
 import app.calm.maps.core.driving.HotspotWindow
 import app.calm.maps.core.geo.AuState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,15 +10,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Which states' camera lists the phone downloads and shows. Only Victoria, the home state, to start with; the
- * Driving data screen adds others by hand, and a city download adds the states it touches (`DownloadCameras`). A small store for now; ADR 0004 decision 7 moves settings into Room later,
- * behind this same interface.
+ * Which states' camera lists the phone downloads and shows. None to start with: the home state's turn on once it is
+ * known ([enableForHomeState], ADR 0008 amendment 2026-12-20 (4)), the Driving data screen adds others by hand, and a
+ * city download adds the states it touches (`DownloadCameras`). A small store for now; ADR 0004 decision 7 moves
+ * settings into Room later, behind this same interface.
  */
 interface DrivingSettings {
     val enabledStates: StateFlow<Set<AuState>>
 
     /** The user turns a state on or off (the Driving data screen). Either way it is theirs now, not a download's. */
     fun setStateEnabled(state: AuState, enabled: Boolean)
+
+    /**
+     * The home state is [home] now: turns its cameras on if it is new and the user has never switched a state by hand
+     * (`:core` [HomeStateCameras]). Never turns a state off. Returns the state it turned on, if any.
+     */
+    fun enableForHomeState(home: AuState?): AuState?
 
     /** States a city download turned on ([enableForDownload]), not the user; only these are turned off with it. */
     val autoStates: StateFlow<Set<AuState>>
@@ -57,7 +65,8 @@ interface DrivingSettings {
     fun setSpokenCameraAlerts(on: Boolean)
 
     companion object {
-        val DEFAULT_STATES: Set<AuState> = setOf(AuState.VIC)
+        /** No state is assumed: the home state's cameras come on once it is known. */
+        val DEFAULT_STATES: Set<AuState> = emptySet()
         const val DEFAULT_CAMERA_CHIME = true
         const val DEFAULT_SPOKEN_CAMERA_ALERTS = false
     }
@@ -70,9 +79,25 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
     private val auto = MutableStateFlow(read(KEY_AUTO).orEmpty())
     override val autoStates: StateFlow<Set<AuState>> = auto.asStateFlow()
 
+    // Installs from before home states never saved this: read it from what they did save.
+    private var byHand = if (prefs.contains(KEY_BY_HAND)) prefs.getBoolean(KEY_BY_HAND, false)
+    else HomeStateCameras.setByHandBefore(read(KEY), auto.value)
+    private var homeApplied = AuState.fromCode(prefs.getString(KEY_HOME_APPLIED, null))
+
     override fun setStateEnabled(state: AuState, enabled: Boolean) {
         StateSwitches.byHand(this.state, auto, state, enabled)
+        byHand = true
         save()
+    }
+
+    @Synchronized
+    override fun enableForHomeState(home: AuState?): AuState? {
+        val step = HomeStateCameras.step(home, state.value, byHand, homeApplied)
+        if (step.turnOn == null && step.applied == homeApplied) return null
+        step.turnOn?.let { on -> state.update { it + on } }
+        homeApplied = step.applied
+        save()
+        return step.turnOn
     }
 
     override fun enableForDownload(state: AuState) {
@@ -89,6 +114,8 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
         prefs.edit()
             .putString(KEY, state.value.joinToString(",") { it.code })
             .putString(KEY_AUTO, auto.value.joinToString(",") { it.code })
+            .putBoolean(KEY_BY_HAND, byHand)
+            .putString(KEY_HOME_APPLIED, homeApplied?.code)
             .apply()
     }
 
@@ -138,6 +165,8 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
     private companion object {
         const val KEY = "cameraStates"
         const val KEY_AUTO = "cameraStatesFromDownloads"
+        const val KEY_BY_HAND = "cameraStatesByHand"
+        const val KEY_HOME_APPLIED = "cameraHomeStateApplied"
         const val KEY_MOBILE_ALERTS = "mobileSiteAlerts"
         const val KEY_WINDOW = "hotspotWindow"
         const val KEY_SHOW_ALL = "showAllApprovedSites"
@@ -154,7 +183,20 @@ class InMemoryDrivingSettings(initial: Set<AuState> = DrivingSettings.DEFAULT_ST
     private val auto = MutableStateFlow(emptySet<AuState>())
     override val autoStates: StateFlow<Set<AuState>> = auto.asStateFlow()
 
-    override fun setStateEnabled(state: AuState, enabled: Boolean) = StateSwitches.byHand(this.state, auto, state, enabled)
+    private var byHand = false
+    private var homeApplied: AuState? = null
+
+    override fun setStateEnabled(state: AuState, enabled: Boolean) {
+        StateSwitches.byHand(this.state, auto, state, enabled)
+        byHand = true
+    }
+
+    override fun enableForHomeState(home: AuState?): AuState? {
+        val step = HomeStateCameras.step(home, state.value, byHand, homeApplied)
+        step.turnOn?.let { on -> state.update { it + on } }
+        homeApplied = step.applied
+        return step.turnOn
+    }
 
     override fun enableForDownload(state: AuState) = StateSwitches.forDownload(this.state, auto, state)
 

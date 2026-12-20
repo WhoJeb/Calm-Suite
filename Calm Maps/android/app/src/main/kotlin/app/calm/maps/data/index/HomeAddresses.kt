@@ -4,13 +4,18 @@ import android.content.Context
 import android.util.Log
 import app.calm.maps.core.geo.AuState
 import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
-import app.calm.maps.data.index.gnaf.GnafStates
 import app.calm.maps.data.offline.DownloadJobs
 import app.calm.maps.data.offline.JobReconcile
+import app.calm.maps.data.settings.HomeStates
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Clock
@@ -38,8 +43,13 @@ data class HomeAddressStatus(
 }
 
 /**
- * The home state's G-NAF addresses (ADR 0005 decision 5) as a download the user asks for: `addresses/VIC/gnaf.sqlite`,
- * about 475 MB, built on the phone by [HomeAddressesRun] from about 250 MB read out of the national zip. Nothing is
+ * The home state's G-NAF addresses (ADR 0005 decision 5) as a download the user asks for: `addresses/<state>/gnaf.sqlite`
+ * (Victoria's: about 475 MB, built on the phone by [HomeAddressesRun] from about 250 MB read out of the national zip).
+ *
+ * Which state: the home state ([HomeStates], worked out, never assumed) until the user taps Get; from then on the file's
+ * own state, kept until the file is deleted, so a new home state never deletes or rebuilds addresses by itself (ADR 0005
+ * amendment 2026-12-20 (2)). Null while no home state is known and nothing is on the phone.
+ * Nothing is
  * fetched until the user taps Get, which schedules a user-initiated data transfer job ([DownloadJobs]), so the build
  * isn't cut off after Android's 10 minutes. Like city downloads it waits for Wi-Fi unless the downloads screen's mobile
  * data switch is on; it doesn't need charging, but it is best done on charge (about a minute of hard work on a Mac,
@@ -53,22 +63,48 @@ class HomeAddresses private constructor(context: Context) {
     private val clock: Clock = Clock.systemDefaultZone()
     private val current = MutableStateFlow(load())
     private val jobs = DownloadJobs(app)
+    private val homeStates = HomeStates.get(app)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** The home state's G-NAF code, and its name for the screen ("Victoria"). */
-    val stateCode: String = GnafStates.HOME
-    val stateName: String = AuState.fromCode(stateCode)?.fullName ?: stateCode
+    /** The state of the file on the phone (or being built), or null when there is none. */
+    private val pinned = MutableStateFlow(prefs.getString(KEY_FILE_STATE, null) ?: stateOnDisk())
+
+    /** The G-NAF code (`SA`) of the addresses this row is about: the file's state, else the home state, else null. */
+    val state: StateFlow<String?> = combine(pinned, homeStates.current) { p, h -> p ?: h?.state?.code }
+        .stateIn(scope, SharingStarted.Eagerly, pinned.value ?: homeStates.current.value?.state?.code)
+
+    val stateCode: String? get() = pinned.value ?: homeStates.current.value?.state?.code
+
+    /** The state's name for the screen ("South Australia"). */
+    val stateName: String? get() = stateCode?.let(::nameOf)
 
     /** The file search reads, `addresses/<state>/gnaf.sqlite` under `noBackupFilesDir`. */
-    val file: File = File(app.noBackupFilesDir, "addresses/$stateCode/${GnafAddressesBuilder.FILE_NAME}")
+    val file: File? get() = stateCode?.let(::fileFor)
 
     /** Scratch space for the staging file while it builds (also under `noBackupFilesDir`, so it isn't backed up). */
-    internal val workDir: File = File(app.noBackupFilesDir, "index-work/addresses-$stateCode")
+    internal val workDir: File? get() = stateCode?.let { File(app.noBackupFilesDir, "index-work/addresses-$it") }
+
+    private fun fileFor(code: String) = File(app.noBackupFilesDir, "addresses/$code/${GnafAddressesBuilder.FILE_NAME}")
+
+    /** A file or build left by a version that didn't save its state: the folder's name says which. */
+    private fun stateOnDisk(): String? {
+        val built = File(app.noBackupFilesDir, "addresses").listFiles()
+            ?.firstOrNull { File(it, GnafAddressesBuilder.FILE_NAME).isFile }?.name
+        val building = File(app.noBackupFilesDir, "index-work").listFiles()
+            ?.firstOrNull { it.isDirectory && it.name.startsWith("addresses-") }?.name?.removePrefix("addresses-")
+        return (built ?: building)?.takeIf { AuState.fromCode(it) != null }
+    }
+
+    private fun pin(code: String?) {
+        pinned.value = code
+        prefs.edit().putString(KEY_FILE_STATE, code).apply()
+    }
 
     val status: StateFlow<HomeAddressStatus> = current.asStateFlow()
 
     private val tip = MutableStateFlow(!prefs.getBoolean(KEY_TIP_DONE, false))
 
-    /** Home's one-time tip ("Get Victoria's addresses…") hasn't been tapped or dismissed yet. */
+    /** Home's one-time tip ("Get South Australia's addresses…") hasn't been tapped or dismissed yet. */
     val tipPending: StateFlow<Boolean> = tip.asStateFlow()
 
     /** The tip was tapped or dismissed: it never shows again. */
@@ -79,16 +115,18 @@ class HomeAddresses private constructor(context: Context) {
 
     /** Starts the download (or an update, or carries on after Try again); [mobileData] lets it run off Wi-Fi. */
     fun get(mobileData: Boolean) {
+        val code = stateCode ?: return
+        pin(code)
         save(current.value.copy(state = HomeAddressState.QUEUED, done = 0, total = 0, error = null))
         // A user-initiated job already waiting or running carries on; otherwise (none, or a plain one) it's scheduled
         // now, from the tap, which is when Android allows a user-initiated one.
-        if (jobs.pendingHomeAddresses() != JobReconcile.Pending.USER_INITIATED) jobs.scheduleHomeAddresses(mobileData)
+        if (jobs.pendingHomeAddresses() != JobReconcile.Pending.USER_INITIATED) jobs.scheduleHomeAddresses(mobileData, stateCode)
     }
 
     /** Re-queues a waiting or running build under a changed mobile data rule (it carries on from its checkpoints). */
     fun mobileDataChanged(mobileData: Boolean) {
         val s = current.value.state
-        if (s == HomeAddressState.QUEUED || s == HomeAddressState.RUNNING) jobs.scheduleHomeAddresses(mobileData)
+        if (s == HomeAddressState.QUEUED || s == HomeAddressState.RUNNING) jobs.scheduleHomeAddresses(mobileData, stateCode)
     }
 
     /** As [app.calm.maps.data.offline.CityDownloads.reconcileJobs], for the home state's addresses. */
@@ -98,7 +136,7 @@ class HomeAddresses private constructor(context: Context) {
         val action = JobReconcile.decide(wants, jobs.pendingHomeAddresses(), jobs.lastExitUserStopped(), onScreen)
         when (action) {
             JobReconcile.Action.NOTHING -> Unit
-            JobReconcile.Action.SCHEDULE -> jobs.scheduleHomeAddresses(mobileData)
+            JobReconcile.Action.SCHEDULE -> jobs.scheduleHomeAddresses(mobileData, stateCode)
             JobReconcile.Action.MARK_STOPPED -> failed(JobReconcile.STOPPED)
         }
         if (action != JobReconcile.Action.NOTHING) Log.i("HomeAddresses", "Addresses job: $action")
@@ -110,18 +148,22 @@ class HomeAddresses private constructor(context: Context) {
         save(HomeAddressStatus())
         jobs.cancelHomeAddresses()
         withContext(Dispatchers.IO) {
-            file.delete()
-            File(file.path + ".part").delete()
-            workDir.deleteRecursively()
+            file?.let { f ->
+                f.delete()
+                File(f.path + ".part").delete()
+            }
+            workDir?.deleteRecursively()
         }
         save(HomeAddressStatus())
+        // Nothing on the phone now: the row follows the home state again.
+        pin(null)
     }
 
     /** Asks data.gov.au whether a newer G-NAF release than the file's is out (once per screen visit is plenty). */
     suspend fun checkForUpdate() {
         val now = current.value
         if (!now.onPhone || now.version == null) return
-        val newest = runCatching { GnafAddressesBuilder(AndroidSql).newestRelease().version }.getOrNull() ?: return
+        val newest = runCatching { GnafAddressesBuilder(AndroidSql, homeState = { stateCode }).newestRelease().version }.getOrNull() ?: return
         if (newest > now.version) current.value = current.value.copy(newerRelease = newest)
     }
 
@@ -131,11 +173,18 @@ class HomeAddresses private constructor(context: Context) {
      */
     fun refreshFromDisk() {
         val s = current.value
+        val file = file ?: return
         val present = file.isFile
         when {
-            present && !s.onPhone -> save(s.copy(state = HomeAddressState.READY, sizeBytes = file.length(), version = readVersion(), updatedAt = file.lastModified()))
-            present && s.sizeBytes != file.length() -> save(s.copy(sizeBytes = file.length(), version = readVersion(), updatedAt = file.lastModified()))
-            !present && s.onPhone && s.state == HomeAddressState.READY -> save(HomeAddressStatus())
+            present && !s.onPhone -> {
+                pin(stateCode)
+                save(s.copy(state = HomeAddressState.READY, sizeBytes = file.length(), version = readVersion(file), updatedAt = file.lastModified()))
+            }
+            present && s.sizeBytes != file.length() -> save(s.copy(sizeBytes = file.length(), version = readVersion(file), updatedAt = file.lastModified()))
+            !present && s.onPhone && s.state == HomeAddressState.READY -> {
+                save(HomeAddressStatus())
+                pin(null)
+            }
         }
     }
 
@@ -159,7 +208,7 @@ class HomeAddresses private constructor(context: Context) {
         HomeAddressStatus(HomeAddressState.READY, sizeBytes = sizeBytes, version = version, updatedAt = clock.millis()),
     )
 
-    private fun readVersion(): String? = runCatching {
+    private fun readVersion(file: File): String? = runCatching {
         AndroidSql.read(file).use { db -> db.list("SELECT value FROM meta WHERE key = 'gnaf_release'") { it.string(0) }.firstOrNull() }
     }.getOrNull()
 
@@ -188,8 +237,16 @@ class HomeAddresses private constructor(context: Context) {
     }
 
     companion object {
-        /** What the screen promises before anything downloads (VIC, November 2026: 475.6 MB built, 247 MB read). */
-        const val ESTIMATED_BYTES = 475_000_000L
+        /**
+         * What the screen promises before anything downloads, for the states that have been built and measured (VIC,
+         * November 2026: 475.6 MB built, 247 MB read). Null for the rest: no size is guessed.
+         */
+        private val ESTIMATED_BYTES: Map<String, Long> = mapOf("VIC" to 475_000_000L)
+
+        fun estimatedBytes(stateCode: String): Long? = ESTIMATED_BYTES[stateCode]
+
+        /** A G-NAF code's state name ("South Australia"), or the code itself. */
+        fun nameOf(code: String): String = AuState.fromCode(code)?.fullName ?: code
 
         /** Room needed while it builds: the staging file, the new file and the old one side by side. */
         const val NEEDED_FREE_BYTES = 1_500_000_000L
@@ -200,6 +257,7 @@ class HomeAddresses private constructor(context: Context) {
         private const val KEY_UPDATED = "updated"
         private const val KEY_ERROR = "error"
         private const val KEY_TIP_DONE = "tip_done"
+        private const val KEY_FILE_STATE = "file_state"
 
         @Volatile private var shared: HomeAddresses? = null
 

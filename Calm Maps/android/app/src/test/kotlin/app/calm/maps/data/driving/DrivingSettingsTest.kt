@@ -49,4 +49,28 @@ class DrivingSettingsTest {
         assertEquals(false, settings.cameraChime.value)
         assertEquals(true, settings.spokenCameraAlerts.value)
     }
+
+    @Test
+    fun noStateIsOnUntilAHomeStateIsKnown() {
+        assertEquals(emptySet<AuState>(), InMemoryDrivingSettings().enabledStates.value)
+    }
+
+    @Test
+    fun theHomeStatesCamerasComeOnOnceAndNothingIsTurnedOff() {
+        val settings = InMemoryDrivingSettings(setOf(AuState.VIC))
+        assertEquals(AuState.SA, settings.enableForHomeState(AuState.SA))
+        assertEquals(setOf(AuState.VIC, AuState.SA), settings.enabledStates.value)
+        // Home state unknown again, or the same one again: nothing changes.
+        assertEquals(null, settings.enableForHomeState(null))
+        assertEquals(null, settings.enableForHomeState(AuState.SA))
+        assertEquals(setOf(AuState.VIC, AuState.SA), settings.enabledStates.value)
+    }
+
+    @Test
+    fun afterTheUserSwitchesAStateTheHomeStateTurnsNothingOn() {
+        val settings = InMemoryDrivingSettings(emptySet())
+        settings.setStateEnabled(AuState.NSW, true)
+        assertEquals(null, settings.enableForHomeState(AuState.SA))
+        assertEquals(setOf(AuState.NSW), settings.enabledStates.value)
+    }
 }
