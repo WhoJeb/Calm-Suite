@@ -250,7 +250,8 @@ Step 3 for routes is the big unknown. Nobody publishes free, ready-made Valhalla
 
 - Pick a city from a list, or draw an area on the map.
 - See each download's size before and after, and the phone's free space. Pixels have no memory card.
-- Update or delete a city; updates arrive monthly.
+- Update or delete a city; updates arrive monthly. Update downloads the map again only when there's a newer one ("Already the newest map" otherwise), and refreshes search, addresses and camera lists when theirs are newer.
+- Routes that wait for Wi-Fi and charging can be built now, on battery and any connection. A download waiting for Wi-Fi can use mobile data for just that one.
 - Neighbouring downloads join up, so a route can cross from one to the next.
 - Real sizes are still unknown. Building Melbourne and Chongqing first will show them; a city is expected to be tens to a few hundred MB. All of Australia's raw map data is 938 MB.
 

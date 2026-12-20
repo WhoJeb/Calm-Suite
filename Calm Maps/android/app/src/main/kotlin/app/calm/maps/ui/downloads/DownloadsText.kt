@@ -4,6 +4,7 @@ import app.calm.maps.core.driving.AlertType
 import app.calm.maps.core.driving.MOBILE_CAMERA_TYPES
 import app.calm.maps.core.geo.AuState
 import app.calm.maps.core.offline.Bbox
+import app.calm.maps.core.offline.CityUpdate
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddressStatus
 import app.calm.maps.data.index.HomeAddresses
@@ -12,6 +13,8 @@ import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.DownloadCameras
 import app.calm.maps.data.offline.CityWithParts
 import app.calm.maps.data.offline.PartState
+import app.calm.maps.data.offline.UpdateOutcome
+import app.calm.maps.data.offline.routes.RouteFilesPart
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -64,17 +67,76 @@ object DownloadsText {
         return (map.doneBytes.toFloat() / map.totalBytes).coerceIn(0f, 1f)
     }
 
-    /** What of the download works offline now: "Map offline · search, addresses and routes later". */
+    /**
+     * What of the download works offline now, and when the rest comes: "Map offline · search and addresses later ·
+     * routes build on Wi-Fi while charging". Routes being built are left to the status line.
+     */
     fun parts(city: CityWithParts): String {
         val ready = CityPart.entries.filter { city.part(it)?.state == PartState.READY }
-        val later = CityPart.entries.filter { city.part(it)?.state == PartState.NOT_STARTED }
+        val later = CityPart.entries.filter { it != CityPart.ROUTES && city.part(it)?.state == PartState.NOT_STARTED }
         val failed = CityPart.entries.filter { city.part(it)?.state == PartState.FAILED }
         val bits = mutableListOf<String>()
         if (ready.isNotEmpty()) bits += "${join(ready).replaceFirstChar(Char::uppercase)} offline"
         if (failed.isNotEmpty()) bits += "${join(failed)} failed"
         if (later.isNotEmpty()) bits += "${join(later)} later"
+        routesWhen(city)?.let { bits += it }
         return bits.joinToString(" · ").replaceFirstChar(Char::uppercase)
     }
+
+    /** When routes that aren't on the phone yet will build: on Wi-Fi while charging, now, or what they wait for. */
+    private fun routesWhen(city: CityWithParts): String? {
+        val routes = city.part(CityPart.ROUTES) ?: return null
+        return when (routes.state) {
+            PartState.NOT_STARTED -> ROUTES_ON_WIFI
+            PartState.QUEUED -> when (routes.error) {
+                null, RouteFilesPart.WAITING -> ROUTES_ON_WIFI
+                RouteFilesPart.BUILDING_NOW -> "routes building now"
+                else -> "routes " + routes.error.orEmpty().replaceFirstChar(Char::lowercase)
+            }
+            PartState.RUNNING, PartState.READY, PartState.FAILED -> null
+        }
+    }
+
+    private const val ROUTES_ON_WIFI = "routes build on Wi-Fi while charging"
+
+    /**
+     * Whether the row offers "Build routes now": the city is on the phone and its routes wait for Wi-Fi and charging
+     * (not already building, nor started by the user).
+     */
+    fun canBuildRoutesNow(city: CityWithParts): Boolean {
+        val routes = city.part(CityPart.ROUTES) ?: return false
+        return city.part(CityPart.MAP)?.state == PartState.READY && routes.state == PartState.QUEUED &&
+            (routes.error == null || routes.error == RouteFilesPart.WAITING)
+    }
+
+    /** The note under "Build routes now". */
+    const val BUILD_NOW_NOTE = "Uses battery, and mobile data when you're off Wi-Fi"
+
+    /** Whether the row says "Waiting for Wi-Fi", so it offers "Use mobile data for this one". */
+    fun waitsForWifi(city: CityWithParts, mobileData: Boolean): Boolean =
+        !mobileData && city.part(CityPart.MAP)?.state == PartState.QUEUED
+
+    /** What Update found, for a line on the row; null when the row's own progress says it. */
+    fun updateNote(outcome: UpdateOutcome): String? = when (outcome) {
+        UpdateOutcome.Started -> null
+        is UpdateOutcome.NoNewerMap -> buildList {
+            add(if (outcome.checkedOnline) "Already the newest map" else "Couldn't check for a newer map")
+            if (outcome.refreshing.isNotEmpty()) {
+                val names = CityUpdate.Part.entries.filter { it in outcome.refreshing }.map {
+                    when (it) {
+                        CityUpdate.Part.SEARCH -> "search"
+                        CityUpdate.Part.ADDRESSES -> "addresses"
+                        CityUpdate.Part.ROUTES -> "routes"
+                    }
+                }
+                add("updating " + joinWords(names))
+            }
+            if (outcome.camerasChecked) add("camera lists checked")
+        }.joinToString(" · ")
+    }
+
+    private fun joinWords(names: List<String>) =
+        if (names.size == 1) names.single() else names.dropLast(1).joinToString(", ") + " and " + names.last()
 
     /**
      * The camera lists that came with a download ([DownloadCameras]): "Cameras · SA (fixed, mobile, use up to 30 Nov)",
@@ -134,10 +196,7 @@ object DownloadsText {
         java.time.YearMonth.parse(version).format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.UK))
     }.getOrDefault(version)
 
-    private fun join(parts: List<CityPart>): String {
-        val names = parts.map { name(it) }
-        return if (names.size == 1) names.single() else names.dropLast(1).joinToString(", ") + " and " + names.last()
-    }
+    private fun join(parts: List<CityPart>): String = joinWords(parts.map { name(it) })
 
     private fun name(part: CityPart) = when (part) {
         CityPart.MAP -> "map"

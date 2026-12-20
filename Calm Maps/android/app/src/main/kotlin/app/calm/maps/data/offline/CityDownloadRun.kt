@@ -8,6 +8,7 @@ import app.calm.maps.core.offline.FileRangeSource
 import app.calm.maps.core.offline.HttpRangeSource
 import app.calm.maps.core.offline.PmtilesReader
 import app.calm.maps.core.offline.SourceChanged
+import app.calm.maps.core.offline.SourceGone
 import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.ui.map.MapSources
 import kotlinx.coroutines.CancellationException
@@ -24,8 +25,8 @@ import java.io.IOException
 import java.time.Instant
 
 /**
- * Downloads one city (ADR 0005 decision 2): the map first, cut from the Protomaps build by range requests
- * ([ExtractRun], resumable), then every registered [CityPartBuilder] (search, addresses, routes), then the driving data
+ * Downloads one city (ADR 0005 decision 2): the map first, cut from the newest Protomaps build by range requests
+ * ([ExtractRun], resumable; the build is saved with the plan, [OfflineFiles.SOURCE_FILE]), then every registered [CityPartBuilder] (search, addresses, routes), then the driving data
  * of the states it touches ([fetchDrivingData], ADR 0008), then a manifest, then one rename puts the new folder in place. Run by [DownloadJobService], as a user-initiated data transfer job when
  * the user started it (no 10-minute limit), or as a plain job that Android stops after about 10 minutes and runs
  * again ([DownloadPlans]).
@@ -34,6 +35,9 @@ import java.time.Instant
  * again and carries on from what's on disk in `cities/<id>.building/`: the map from its last saved request; a part
  * from its own checkpoints (the raw extract and G-NAF's entries resume byte by byte, G-NAF's staging file by file).
  * Done markers in the building folder say which steps are finished.
+ *
+ * An update that found no newer map ([CityRefresh] in the building folder) doesn't download the map: the finished one
+ * and the unchanged parts are put in the building folder, and only the parts with a newer source are built.
  */
 class CityDownloadRun(context: Context, private val host: TransferHost) {
     private val app = context.applicationContext
@@ -53,44 +57,62 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
         building.mkdirs()
         val mapFile = File(building, OfflineFiles.MAP_FILE)
         return try {
+            var refresh = CityRefresh.read(building)
             if (!File(building, MAP_DONE).exists()) {
-                if (!downloadMap(city, building, mapFile)) return TransferHost.Result.RETRY
+                if (refresh != null && !seedRefresh(city, building, refresh)) {
+                    // The finished map has gone: download it after all.
+                    File(building, OfflineFiles.REFRESH_FILE).delete()
+                    refresh = null
+                }
+                if (refresh == null && !downloadMap(city, building, mapFile)) return TransferHost.Result.RETRY
                 File(building, MAP_DONE).createNewFile()
             }
-            val built = buildParts(city, building, mapFile) ?: return TransferHost.Result.RETRY
+            val built = buildParts(city, building, mapFile, refresh) ?: return TransferHost.Result.RETRY
             if (!File(building, DRIVING_DONE).exists()) {
                 fetchDrivingData(city)
                 if (isStopped) return TransferHost.Result.RETRY
                 File(building, DRIVING_DONE).createNewFile()
             }
+            val mapVersion = File(building, OfflineFiles.SOURCE_FILE).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null }
+                ?: MapSources.BUILD_VERSION
             // A rerun after a kill may find the map already renamed.
             val named = files.versionedMapIn(building)
             if (named == null) {
-                val version = writeManifest(city, building, mapFile.length(), built)
+                val version = writeManifest(city, building, mapFile.length(), mapVersion, built)
                 if (!mapFile.renameTo(File(building, files.versionedMapName(version)))) throw IOException("Can't name the map file")
             }
             files.swapIn(id)
+            withContext(Dispatchers.IO) {
+                // An update's own notes are done with once it's in.
+                File(files.cityDir(id), OfflineFiles.REFRESH_FILE).delete()
+                files.cityDir(id).listFiles { f -> f.name.endsWith(KEPT) }?.forEach { it.delete() }
+            }
 
             val now = downloads.now()
             val size = files.mapFile(id)?.length() ?: error("The map file is missing after the swap")
-            dao.upsertPart(CityPartEntity(id, CityPart.MAP, PartState.READY, size, MapSources.BUILD_VERSION, size, size, null, now))
+            dao.upsertPart(CityPartEntity(id, CityPart.MAP, PartState.READY, size, mapVersion, size, size, null, now))
             for ((part, outcome) in built) {
-                // A deferred part's row belongs to its own job from here (buildParts left it QUEUED).
-                if (outcome.state == PartState.QUEUED) continue
+                // A deferred part's row belongs to its own job from here (buildParts left it QUEUED); a kept one is as it was.
+                if (outcome.state == PartState.QUEUED || outcome.kept) continue
                 dao.upsertPart(
                     CityPartEntity(id, part, outcome.state, outcome.result?.sizeBytes ?: 0, outcome.result?.version, 0, 0, outcome.error, now),
                 )
             }
             dao.setUpdatedAt(id, now)
+            downloads.endMobileDataFor(id)
             TransferHost.Result.DONE
         } catch (e: CancellationException) {
             // Stopped: the job runs again and carries on. Not a failure, so the row stays as it was.
             if (isStopped) TransferHost.Result.RETRY else throw e
         } catch (e: SourceChanged) {
             // The build was replaced mid-download: start the map again against the new one.
-            File(building, OfflineFiles.PLAN_FILE).delete()
-            File(building, OfflineFiles.PROGRESS_FILE).delete()
-            mapFile.delete()
+            startMapAgain(building, mapFile)
+            TransferHost.Result.RETRY
+        } catch (e: SourceGone) {
+            // A daily build is deleted after about a week: start the map again against one that's there.
+            Log.i(TAG, "Download of $id: ${e.message}; planning again")
+            NewestSources.forgetMapBuild()
+            startMapAgain(building, mapFile)
             TransferHost.Result.RETRY
         } catch (e: IOException) {
             Log.i(TAG, "Download of $id paused: ${e.message}")
@@ -106,13 +128,57 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
         }
     }
 
-    /** Cuts `map.pmtiles` into the building folder. False when stopped before it finished. */
+    private fun startMapAgain(building: File, mapFile: File) {
+        File(building, OfflineFiles.PLAN_FILE).delete()
+        File(building, OfflineFiles.PROGRESS_FILE).delete()
+        File(building, OfflineFiles.SOURCE_FILE).delete()
+        mapFile.delete()
+    }
+
+    /**
+     * An update that keeps the map ([CityRefresh]): the finished map and the parts not being rebuilt go into the
+     * building folder, each kept part with a marker so [buildParts] leaves it (and its row) as it was. False when the
+     * finished map is missing.
+     */
+    private suspend fun seedRefresh(city: CityWithParts, building: File, refresh: CityRefresh): Boolean {
+        val id = city.city.id
+        val seeded = withContext(Dispatchers.IO) {
+            val map = files.mapFile(id)
+            if (!CityRefresh.seed(files.cityDir(id), building, map, refresh)) return@withContext false
+            File(building, OfflineFiles.SOURCE_FILE).writeText(refresh.mapVersion ?: MapSources.BUILD_VERSION)
+            for (part in CityPartBuilders.PARTS) {
+                if (refresh.rebuilds(part)) continue
+                val row = city.part(part)
+                File(building, "${part.name.lowercase()}$KEPT").writeText(
+                    Json.encodeToString(SavedResult.serializer(), SavedResult(row?.sizeBytes ?: 0, row?.version)),
+                )
+            }
+            true
+        }
+        if (seeded) {
+            // The map is in: the row moves on to the parts ("Building search").
+            val size = File(building, OfflineFiles.MAP_FILE).length()
+            mapState(id, PartState.RUNNING, size, size)
+        }
+        return seeded
+    }
+
+    /** Cuts `map.pmtiles` into the building folder from the newest build. False when stopped before it finished. */
     private suspend fun downloadMap(city: CityWithParts, building: File, out: File): Boolean = coroutineScope {
         val id = city.city.id
         val planFile = File(building, OfflineFiles.PLAN_FILE)
+        val sourceFile = File(building, OfflineFiles.SOURCE_FILE)
+        // The build is chosen once, when the map is planned, and saved first, so a resumed job reads the same one.
+        val buildUrl = if (planFile.isFile) {
+            MapSources.buildUrl(withContext(Dispatchers.IO) { sourceFile.takeIf { it.isFile }?.readText()?.trim() }?.ifEmpty { null } ?: MapSources.BUILD_VERSION)
+        } else {
+            val build = NewestSources.mapBuild()
+            withContext(Dispatchers.IO) { sourceFile.writeText(build.version) }
+            build.url
+        }
         val plan = withContext(Dispatchers.IO) {
             if (planFile.isFile) planFile.inputStream().use(ExtractPlan::readFrom)
-            else downloads.planFor(city.city.area, city.city.maxZoom).also { p ->
+            else downloads.planFor(city.city.area, city.city.maxZoom, buildUrl).also { p ->
                 val tmp = File(building, OfflineFiles.PLAN_FILE + ".tmp")
                 tmp.outputStream().use(p::writeTo)
                 if (!tmp.renameTo(planFile)) throw IOException("Can't save the download plan")
@@ -142,7 +208,7 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
         try {
             val finished = withContext(Dispatchers.IO) {
                 ExtractRun(plan, out, File(building, OfflineFiles.PROGRESS_FILE))
-                    .run(HttpRangeSource(MapSources.BUILD_URL), isStopped = { isStopped }) { done, total -> progress.value = done to total }
+                    .run(HttpRangeSource(buildUrl), isStopped = { isStopped }) { done, total -> progress.value = done to total }
             }
             if (finished) {
                 // Open what was written, as MapLibre will (ADR 0005 decision 2.6: check before swapping in).
@@ -182,14 +248,25 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
         }
     }
 
-    private class Outcome(val state: PartState, val result: PartResult?, val error: String?)
+    /** A part's end state. [kept]: an update that left it as it was ([CityRefresh]); its row isn't touched. */
+    private class Outcome(val state: PartState, val result: PartResult?, val error: String?, val kept: Boolean = false)
 
-    /** Runs each available part builder. Null when stopped part-way (the job runs again later). */
-    private suspend fun buildParts(city: CityWithParts, building: File, mapFile: File): Map<CityPart, Outcome>? {
+    /**
+     * Runs each available part builder, except the parts [refresh] keeps. Null when stopped part-way (the job runs
+     * again later).
+     */
+    private suspend fun buildParts(city: CityWithParts, building: File, mapFile: File, refresh: CityRefresh?): Map<CityPart, Outcome>? {
         val id = city.city.id
         val out = LinkedHashMap<CityPart, Outcome>()
         for (builder in CityPartBuilders.all()) {
             val part = builder.part
+            val kept = File(building, "${part.name.lowercase()}$KEPT")
+            if (refresh != null && kept.isFile) {
+                val saved = runCatching { Json.decodeFromString<SavedResult>(kept.readText()) }.getOrNull()
+                val row = city.part(part)
+                out[part] = Outcome(row?.state ?: PartState.NOT_STARTED, saved?.takeIf { row?.state == PartState.READY }?.let { PartResult(it.sizeBytes, it.version) }, null, kept = true)
+                continue
+            }
             if (!builder.isAvailable) {
                 out[part] = Outcome(PartState.NOT_STARTED, null, null)
                 continue
@@ -259,13 +336,13 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
     )
 
     /** Writes the manifest and returns its version. */
-    private fun writeManifest(city: CityWithParts, building: File, mapBytes: Long, built: Map<CityPart, Outcome>): Int {
+    private fun writeManifest(city: CityWithParts, building: File, mapBytes: Long, mapVersion: String, built: Map<CityPart, Outcome>): Int {
         val previous = runCatching {
             json.decodeFromString<Manifest>(File(files.cityDir(city.city.id), OfflineFiles.MANIFEST_FILE).readText()).version
         }.getOrDefault(0)
         val c = city.city
         val sizes = mapOf("map" to mapBytes) + built.mapNotNull { (part, o) -> o.result?.let { part.name.lowercase() to it.sizeBytes } }
-        val sources = mapOf("protomaps" to MapSources.BUILD_VERSION) +
+        val sources = mapOf("protomaps" to mapVersion) +
             built.mapNotNull { (part, o) -> o.result?.version?.let { part.name.lowercase() to it } }
         val manifest = Manifest(
             schema = 1, id = c.id, name = c.name, kind = c.kind, bbox = listOf(c.west, c.south, c.east, c.north),
@@ -290,6 +367,9 @@ class CityDownloadRun(context: Context, private val host: TransferHost) {
         internal const val CHANNEL_ID = "city-downloads"
         private const val MAP_DONE = "map.done"
         private const val DRIVING_DONE = "driving.done"
+
+        /** Beside a part an update kept ([CityRefresh]): its size and version, for the manifest. */
+        private const val KEPT = ".kept"
         private const val TAG = "CityDownload"
         private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
 
