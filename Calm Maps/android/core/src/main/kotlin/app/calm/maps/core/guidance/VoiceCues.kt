@@ -47,6 +47,19 @@ data class VoiceCues private constructor(
         /** About how long a cue takes to say: it starts this many seconds of travel before its distance. */
         const val SPEECH_LEAD_SECONDS = 1.5
 
+        /**
+         * About where the current manoeuvre's next prompt will be said: the largest cue distance the car hasn't reached
+         * yet, plus the speech lead at [speedMps]. Null once every cue is behind. Used to make that line ahead of time
+         * (ADR 0010 decision 3); a guess, so a miss only means the line is made when it's due.
+         */
+        fun nextCueDistance(distanceMetres: Double, speedMps: Double, limitKmh: Int?): Double? {
+            val speed = if (speedMps.isNaN() || speedMps < 0.0) 0.0 else speedMps
+            val lead = speed * SPEECH_LEAD_SECONDS
+            val cues = if (isFast(speed, limitKmh)) FAST_ROAD_CUES_METRES else TOWN_CUES_METRES
+            val next = cues.filter { it < distanceMetres - lead }.maxOrNull() ?: return null
+            return next + lead
+        }
+
         fun isFast(speedMps: Double, limitKmh: Int?): Boolean =
             (limitKmh != null && limitKmh >= FAST_LIMIT_KMH) || speedMps >= FAST_SPEED_MPS
     }

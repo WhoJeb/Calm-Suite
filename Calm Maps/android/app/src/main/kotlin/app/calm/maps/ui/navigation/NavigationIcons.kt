@@ -33,6 +33,9 @@ internal object NavigationIcons {
 
     val Close = line(2f, "M18 6 6 18M6 6l12 12")
     val Volume = line(2f, "M4 9.3h3.6L12.5 5v14l-4.9-4.3H4z", "M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6")
+    /** Not in the mockup: the speaker with one wave, for the Important voice level (ADR 0010 decision 10). */
+    val VolumeLow = line(2f, "M4 9.3h3.6L12.5 5v14l-4.9-4.3H4z", "M16 9a4.2 4.2 0 0 1 0 6")
+
     /** Not in the mockup: the speaker with a cross, for muted voice. */
     val Muted = line(2f, "M4 9.3h3.6L12.5 5v14l-4.9-4.3H4z", "M16.5 9.5l5 5M21.5 9.5l-5 5")
     val Search = line(2f, circle(10.5f, 10.5f, 6.5f), "M15.5 15.5 20.5 20.5")

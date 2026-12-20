@@ -121,6 +121,10 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Compass button** on Home when the map is turned. The map library's own compass, hidden under the status bar, is gone.
 - **Offline routing confirmed on the Pixel:** Melbourne's route files built on the phone, and trips are answered from them.
 
+## Built 2026-12-20: the voice
+- **Calm voice:** a natural British English voice made on the phone (Piper through sherpa-onnx), a one-time 67 MB download from Layers â†’ Driving â†’ Voice. Three voices: Cori, Alba, a Northern English man. The phone's voice stays as the other choice and the fallback. See ADR 0010.
+- **Voice levels** instead of mute: All, Important, Off, on the voice button and in the Voice screen.
+
 ## Known gaps
 - **School zones aren't used by the speed ring yet,** though term dates are built in.
 - **Peak-hour slowdowns use Victoria's holidays** in every state.
@@ -136,6 +140,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Hook turns:** there's no official list, and only 6 of about 49 are known.
 - **Joined route areas:** neighbouring downloads aren't yet joined into one route area, so a trip between two cities goes online.
 - **Not yet tried on a real drive:** live navigation, voice, parking, and Bluetooth.
+- **Calm voice untried on the Pixel:** how quickly lines start, how it sounds over road noise, and that it runs under GrapheneOS's memory protections. If it crashes, the phone's voice takes over until the next app update.
 
 ## Not approved (2026-12-19)
 - **Calm Calendar hand-off.**

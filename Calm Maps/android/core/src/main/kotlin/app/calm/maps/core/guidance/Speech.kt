@@ -47,7 +47,7 @@ object Speech {
 
     private val LEADING = mapOf("St" to "Saint", "Mt" to "Mount")
 
-    private val STREET_TYPES = mapOf(
+    internal val STREET_TYPES = mapOf(
         "St" to "Street", "Rd" to "Road", "Hwy" to "Highway", "Pde" to "Parade", "Ave" to "Avenue",
         "Av" to "Avenue", "Dr" to "Drive", "Cres" to "Crescent", "Ct" to "Court", "Pl" to "Place",
         "Tce" to "Terrace", "Bvd" to "Boulevard", "Blvd" to "Boulevard", "Ln" to "Lane", "La" to "Lane",

@@ -49,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.widget.Toast
+import app.calm.maps.data.speech.VoiceSettings
 
 /** What the start sheet is about to start (mockup 11): driving a course, or recording a sighting lap. */
 sealed interface DriverStart {
@@ -249,7 +251,7 @@ private fun Driving(run: DriverMode.Run.Driving, navigator: Navigator) {
     val map = LocalMapController.current
     val frame by DriverMode.frame.collectAsStateWithLifecycle()
     val fix by DriverMode.fix.collectAsStateWithLifecycle()
-    val muted by DriverMode.muted.collectAsStateWithLifecycle()
+    val voiceLevel by remember { VoiceSettings.get(context) }.level.collectAsStateWithLifecycle()
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(CLOCK_TICK_MS)
@@ -278,8 +280,8 @@ private fun Driving(run: DriverMode.Run.Driving, navigator: Navigator) {
             courseName = run.course.name,
             frame = frame,
             nowMillis = now,
-            muted = muted,
-            onMute = { DriverMode.setMuted(!muted) },
+            voiceLevel = voiceLevel,
+            onMute = { Toast.makeText(context, DriverMode.cycleVoiceLevel(context).note, Toast.LENGTH_SHORT).show() },
             onEnd = ::end,
         )
         if (confirmEnd) {

@@ -11,6 +11,10 @@ import app.calm.maps.core.drivermode.VoiceLine
 import app.calm.maps.core.drivermode.VoiceMerge
 import app.calm.maps.core.driving.CameraChime
 import app.calm.maps.core.guidance.ChimeTone
+import app.calm.maps.core.guidance.VoiceCues
+import app.calm.maps.core.speech.SpokenKind
+import app.calm.maps.core.speech.VoiceLevel
+import app.calm.maps.core.speech.VoiceLevels
 import app.calm.maps.core.trip.GpsFix
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.trip.Route
@@ -19,6 +23,7 @@ import app.calm.maps.core.trip.stopsReached
 import app.calm.maps.data.parking.DriveEnd
 import app.calm.maps.data.parking.Parking
 import app.calm.maps.data.parking.ParkingRules
+import app.calm.maps.data.speech.VoiceSettings
 import app.calm.maps.data.trips.TripPlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -64,8 +69,8 @@ object ActiveDrive {
     /** The route being driven, after any reroutes. */
     val route: StateFlow<Route?> = routeFlow.asStateFlow()
 
-    private val mutedFlow = MutableStateFlow(false)
-    val muted: StateFlow<Boolean> = mutedFlow.asStateFlow()
+    /** How much the voice says (ADR 0010 decision 10); set once the first drive starts, kept in [VoiceSettings]. */
+    private var level: StateFlow<VoiceLevel> = MutableStateFlow(VoiceLevel.DEFAULT)
 
     /** The latest fix the drive has followed (GPS or the demo car), for pace notes on the route. */
     private val fixFlow = MutableStateFlow<GpsFix?>(null)
@@ -85,6 +90,9 @@ object ActiveDrive {
         // [RoutePacing], which rides along with the drive instead.
         DriverMode.stop(app)
         stopSession()
+        val voiceSettings = VoiceSettings.get(app)
+        level = voiceSettings.level
+        val text = GuidanceText(container.hookTurns)
         val demoDrive = if (demo) DemoDrive(route) else null
         val session = DriveSession(
             trip = trip,
@@ -92,7 +100,7 @@ object ActiveDrive {
             fixes = (demoDrive?.fixes() ?: container.location.fixes).onEach { fixFlow.value = it },
             routes = container.routing,
             speedLimits = container.speedLimits,
-            text = GuidanceText(container.hookTurns),
+            text = text,
             clock = container.clock,
             fixedLimits = demoDrive?.limits,
             // The demo uses its own made-up camera; a real drive looks ahead through the camera lists of the states
@@ -114,27 +122,41 @@ object ActiveDrive {
             launch(start = CoroutineStart.UNDISPATCHED) { followStops(app, session, guide, planner) }
             launch(start = CoroutineStart.UNDISPATCHED) { session.currentRoute.collect { routeFlow.value = it } }
             launch(start = CoroutineStart.UNDISPATCHED) {
+                // Each line sorted by kind, for the voice level: the first is the start line, then turn prompts
+                // (close to the turn or a heads-up), then the arrival.
+                var first = true
                 session.spoken.collect { line ->
                     val f = session.frames.value
-                    if (f.arrived) speak(guide, line, VoiceLine.OTHER) else speak(guide, line, VoiceLine.TURN, f.cards.turn.distanceMetres)
+                    val spoken = when {
+                        f.arrived -> SpokenKind.ARRIVAL
+                        first -> SpokenKind.START
+                        else -> VoiceLevels.turnKind(f.cards.turn.distanceMetres, speedMps())
+                    }
+                    first = false
+                    if (f.arrived) speak(guide, line, VoiceLine.OTHER, spoken) else speak(guide, line, VoiceLine.TURN, spoken, f.cards.turn.distanceMetres)
                 }
             }
+            launch(start = CoroutineStart.UNDISPATCHED) { prepareNextPrompt(session, guide, text) }
             launch(start = CoroutineStart.UNDISPATCHED) {
-                // A new camera chip: the soft chime, then (if turned on) "Camera ahead, 60". Mute silences both.
+                // Off stops whatever is being said, and the chime.
+                level.collect { if (it == VoiceLevel.OFF) { voice?.stop(); chime?.stop() } }
+            }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                // A new camera chip: the soft chime, then (if turned on) "Camera ahead, 60". Off silences both.
                 val settings = DrivingData.get(app).settings
                 session.chimes.collect { chip ->
-                    if (mutedFlow.value) return@collect
+                    if (!VoiceLevels.chimes(level.value)) return@collect
                     val sound = settings.cameraChime.value
                     if (sound) bell.play()
                     if (settings.spokenCameraAlerts.value) {
                         if (sound) delay(ChimeTone.DURATION_MILLIS)
-                        speak(guide, CameraChime.spokenLine(chip), VoiceLine.OTHER, cutIn = false)
+                        speak(guide, CameraChime.spokenLine(chip), VoiceLine.OTHER, SpokenKind.CAMERA, cutIn = false)
                     }
                 }
             }
             launch(start = CoroutineStart.UNDISPATCHED) {
                 RoutePacing.follow(session.currentRoute, fixFlow.filterNotNull(), { CourseStore.get(app).scale.value }) { line ->
-                    speak(guide, line, VoiceLine.PACE)
+                    speak(guide, line, VoiceLine.PACE, SpokenKind.PACE_CALL)
                 }
             }
             session.run()
@@ -161,11 +183,30 @@ object ActiveDrive {
         NavigationService.stop(context.applicationContext)
     }
 
-    fun setMuted(muted: Boolean) {
-        mutedFlow.value = muted
-        if (muted) {
+    /**
+     * The voice button: All → Important → Off (ADR 0010 decision 10), remembered for later drives and Driver mode.
+     * Off stops what is being said, and the chime. Returns the new level.
+     */
+    fun cycleVoiceLevel(context: Context): VoiceLevel = VoiceSettings.get(context).cycleLevel().also { next ->
+        if (next == VoiceLevel.OFF) {
             voice?.stop()
             chime?.stop()
+        }
+    }
+
+    /** The car's speed now, for sorting turn prompts and guessing the next one. */
+    private fun speedMps(): Double = fixFlow.value?.speedMps ?: 0.0
+
+    /**
+     * Makes the current turn's next prompt ahead of time (ADR 0010 decision 3): the line as it will be said at the
+     * next cue distance, if this level says it. A guess: when it misses, the line is made when it's due.
+     */
+    private suspend fun prepareNextPrompt(session: DriveSession, guide: VoiceGuide, text: GuidanceText) {
+        session.frames.collect { f ->
+            if (f.arrived || f.rerouting || f.waitingForGps) return@collect
+            val at = VoiceCues.nextCueDistance(f.cards.turn.distanceMetres, speedMps(), limitKmh = null) ?: return@collect
+            if (!VoiceLevels.speaks(level.value, VoiceLevels.turnKind(at, speedMps()))) return@collect
+            guide.prepare(text.spokenLine(f.cards.copy(turn = f.cards.turn.copy(distanceMetres = at))))
         }
     }
 
@@ -195,20 +236,27 @@ object ActiveDrive {
             }
             for (arrival in stopsReached(current, last, index)) {
                 planner.reachedStop()
-                speak(guide, arrival.spoken, VoiceLine.OTHER)
+                speak(guide, arrival.spoken, VoiceLine.OTHER, SpokenKind.STOP_REACHED)
             }
             last = index
         }
     }
 
     /**
-     * Says [line] unless muted. With pace notes on, turn prompts and pace calls share the one voice by `:core`'s
+     * Says [line] if the voice level says its [spoken] kind (`:core` [VoiceLevels]). With pace notes on, turn prompts and pace calls share the one voice by `:core`'s
      * [VoiceMerge] (ADR 0009 amendment 2026-12-19): a turn prompt near its turn is left to the pace call, a pace call
      * cuts a heads-up short, and anything else waits; calls go at Driver mode's quicker rate. Off, as always, except
      * that a line with [cutIn] false (the spoken camera alert) waits for what's being said instead of cutting it off.
      */
-    private fun speak(guide: VoiceGuide, line: String, kind: VoiceLine, turnDistanceMetres: Double? = null, cutIn: Boolean = true) {
-        if (mutedFlow.value) return
+    private fun speak(
+        guide: VoiceGuide,
+        line: String,
+        kind: VoiceLine,
+        spoken: SpokenKind,
+        turnDistanceMetres: Double? = null,
+        cutIn: Boolean = true,
+    ) {
+        if (!VoiceLevels.speaks(level.value, spoken)) return
         if (!RoutePacing.on.value) {
             guide.say(line, queue = !cutIn)
             return

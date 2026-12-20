@@ -95,6 +95,10 @@ import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import android.widget.Toast
+import app.calm.maps.core.speech.VoiceLevel
+import app.calm.maps.data.speech.VoiceSettings
+import app.calm.maps.ui.layers.voiceButtonDescription
 
 /**
  * Mockup screen 06 ("06 · Navigating", the key screen). No sheet: the Turn card (with lanes) and the joined Then card
@@ -129,7 +133,7 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
     val drive by ActiveDrive.drive.collectAsStateWithLifecycle()
     val frame by ActiveDrive.frame.collectAsStateWithLifecycle()
     val route by ActiveDrive.route.collectAsStateWithLifecycle()
-    val muted by ActiveDrive.muted.collectAsStateWithLifecycle()
+    val voiceLevel by remember { VoiceSettings.get(context) }.level.collectAsStateWithLifecycle()
     // Pace notes on the road (ADR 0009 amendment): a switch beside mute, the next call under the turn card.
     val pace = rememberPaceSwitch()
     val paceNext by RoutePacing.next.collectAsStateWithLifecycle()
@@ -307,14 +311,14 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         frame = frame,
         text = text,
         error = error,
-        muted = muted,
+        voiceLevel = voiceLevel,
         following = following,
         is24h = is24h,
         pace = if (drive?.trip?.mode == TravelMode.DRIVING) PaceUi(pace.on, paceNext) else null,
         actions = NavigationActions(
             onPace = pace.toggle,
             onEnd = ::end,
-            onMute = { ActiveDrive.setMuted(!muted) },
+            onMute = { Toast.makeText(context, ActiveDrive.cycleVoiceLevel(context).note, Toast.LENGTH_SHORT).show() },
             onSearch = { along = AlongRouteUi() },
             onOverview = { following = !following },
             onOverviewLongPress = if (BuildConfig.DEBUG) {
@@ -392,7 +396,7 @@ internal fun NavigationContent(
     frame: NavFrame?,
     text: GuidanceText,
     error: String?,
-    muted: Boolean,
+    voiceLevel: VoiceLevel,
     following: Boolean,
     is24h: Boolean,
     actions: NavigationActions,
@@ -445,7 +449,14 @@ internal fun NavigationContent(
                 // Mute and search (`.float` right 14, bottom 136).
                 Column(Modifier.padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (pace != null) PaceNotesButton(pace.on, actions.onPace)
-                    FloatSquare(if (muted) NavigationIcons.Muted else NavigationIcons.Volume, if (muted) "Unmute" else "Mute", actions.onMute)
+                    FloatSquare(
+                        when (voiceLevel) {
+                            VoiceLevel.ALL -> NavigationIcons.Volume
+                            VoiceLevel.IMPORTANT -> NavigationIcons.VolumeLow
+                            VoiceLevel.OFF -> NavigationIcons.Muted
+                        },
+                        voiceButtonDescription(voiceLevel), actions.onMute,
+                    )
                     FloatSquare(NavigationIcons.Search, "Search along the way", actions.onSearch)
                 }
             }

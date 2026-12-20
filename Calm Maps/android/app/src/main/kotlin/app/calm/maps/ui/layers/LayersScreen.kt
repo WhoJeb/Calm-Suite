@@ -120,6 +120,10 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import app.calm.maps.core.speech.EngineChoice
+import app.calm.maps.core.speech.VoicePackState
+import app.calm.maps.data.speech.VoicePackStore
+import app.calm.maps.data.speech.VoiceSettings
 
 /** Sizes and rules of the layers sheet. */
 internal object LayersSheet {
@@ -159,6 +163,21 @@ fun LayersScreen(navigator: Navigator) {
     // "Driving data" opens inside the sheet; back returns to the layers.
     var showDrivingData by remember { mutableStateOf(false) }
     BackHandler(enabled = showDrivingData) { showDrivingData = false }
+    // "Voice" opens inside the sheet too (ADR 0010 decision 11).
+    var showVoice by remember { mutableStateOf(false) }
+    BackHandler(enabled = showVoice) { showVoice = false }
+    val voiceSettings = remember { VoiceSettings.get(context) }
+    val voicePacks = remember { VoicePackStore.get(context) }
+    val voiceLevel by voiceSettings.level.collectAsState()
+    val voiceChoice by voiceSettings.preferenceChoice.collectAsState()
+    val voiceBroken by voiceSettings.calmBrokenOnVersion.collectAsState()
+    val voicePack by voiceSettings.pack.collectAsState()
+    val voiceStates by voicePacks.states.collectAsState()
+    val voiceLine = run {
+        val ready = voiceStates[voicePack.id] == VoicePackState.Ready
+        val facts = voiceFacts(voiceChoice, voiceBroken, ready)
+        voiceSummary(facts.preference, ready, EngineChoice.calmFellBack(facts), voiceLevel)
+    }
 
     // Rain radar: the row's line, the playback strip and the "Rain nearby" chip.
     val radar = remember { RainRadar.get(context) }
@@ -200,7 +219,9 @@ fun LayersScreen(navigator: Navigator) {
             halfFraction = LayersSheet.HALF_FRACTION,
             onVisibleHeight = { visible = it; map.setInsets(MapInsets(bottom = it.value)) },
         ) {
-            if (showDrivingData) {
+            if (showVoice) {
+                VoicePage(visibleHeight = visible, onBack = { showVoice = false })
+            } else if (showDrivingData) {
                 DrivingDataContent(
                     snapshot = drivingData,
                     visibleHeight = visible,
@@ -240,6 +261,8 @@ fun LayersScreen(navigator: Navigator) {
                     onDrivingData = { showDrivingData = true },
                     onOfflineMaps = { navigator.open(Screen.Downloads) },
                     onDriverMode = { navigator.open(Screen.DriverMode) },
+                    voiceLine = voiceLine,
+                    onVoice = { showVoice = true },
                     radar = strip,
                     onPlayPause = {
                         radar.playback.update { p ->
@@ -274,6 +297,9 @@ fun LayersSheetContent(
     onDrivingData: () -> Unit = {},
     onOfflineMaps: () -> Unit = {},
     onDriverMode: () -> Unit = {},
+    /** The Voice row's line: who speaks and the voice level. */
+    voiceLine: String = "Phone\u2019s voice \u00B7 All",
+    onVoice: () -> Unit = {},
     radar: RadarStrip = RadarStrip.OFF,
     onPlayPause: () -> Unit = {},
     onSeek: (Int) -> Unit = {},
@@ -351,6 +377,14 @@ fun LayersSheetContent(
                 modifier = Modifier.clickable(onClick = onDriverMode),
             ) {
                 Icon(CalmIcons.Chevron, "Open Driver mode", tint = c.ink2, modifier = Modifier.size(20.dp))
+            }
+            // Not in mockup 07: the voice, its download and how much it says (ADR 0010 decision 11).
+            LayerRow(
+                icon = app.calm.maps.ui.navigation.NavigationIcons.Volume, tileFill = c.surface2, tileTint = c.ink2,
+                title = "Voice", subtitle = voiceLine,
+                modifier = Modifier.clickable(onClick = onVoice),
+            ) {
+                Icon(CalmIcons.Chevron, "Open voice settings", tint = c.ink2, modifier = Modifier.size(20.dp))
             }
 
             // Not in mockup 07: the spec's "More weather (later)" row, under the drawn rows so they stay where drawn.
