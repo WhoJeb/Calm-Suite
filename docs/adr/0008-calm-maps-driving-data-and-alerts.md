@@ -155,3 +155,13 @@ Point 1 and the spec say a camera chip comes "with a soft chime". Until now the 
 4. **Settings**, in Layers → Driving data, beside "Alert for mobile cameras": "Chime for cameras" (on by default) and "Say cameras out loud" (off by default).
 5. **Mute mutes both.** The navigation screen's mute button silences the chime as well as the voice.
 6. **Driving only.** Walks and rides get no camera chip and no chime (ADR 0007 amendment 2026-12-20).
+
+## Amendment 2026-12-20 (4): cameras follow the home state
+
+The first amendment's "the default is VIC" is replaced. A fresh install has no camera states on until a home state is known (ADR 0005 amendment 2026-12-20 (3)). Then:
+
+1. **The home state's cameras turn on by themselves**, once for each new home state, as long as the user has never switched a state on or off by hand in Driving data. They are never turned off by this, and a state the user turned on stays on. Deleting downloads never turns off the home state (nor Home's state).
+2. **Existing installs** keep every state they have on. When this version first runs, states switched by hand before it count as the user's: if what is on, minus what downloads turned on, is anything other than the old default (Victoria), the user is taken to have chosen, and nothing turns on by itself.
+3. **Driving data lists the home state first**, then the rest in the usual order, and starts with a row "Home state: South Australia · Change". Change shows the states as chips, plus "Work it out", which goes back to the automatic order.
+
+The rule for when to turn a state on is `:core` `HomeStateCameras`, with tests.

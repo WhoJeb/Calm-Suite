@@ -32,8 +32,11 @@ object DownloadPlans {
         val estimatedDownloadBytes: Long? = null,
     )
 
-    /** What the home state's addresses read out of the G-NAF zip (Victoria, November 2026: 247 MB). */
-    const val HOME_ADDRESSES_DOWNLOAD_BYTES = 250_000_000L
+    /**
+     * What a state's addresses read out of the G-NAF zip, for the states measured so far (Victoria, November 2026:
+     * 247 MB). Others tell JobScheduler nothing rather than a guess.
+     */
+    private val HOME_ADDRESSES_DOWNLOAD_BYTES: Map<String, Long> = mapOf("VIC" to 250_000_000L)
 
     /** The home state's addresses job. City jobs never take it ([cityJobId]). */
     const val HOME_ADDRESSES_JOB_ID = 1
@@ -46,9 +49,9 @@ object DownloadPlans {
     fun city(mobileData: Boolean) = Plan(Scheduler.USER_INITIATED_JOB, network(mobileData), charging = false, storageNotLow = true)
 
     /** The home state's addresses, as the downloads screen's Get, Update or Try again asks for them. */
-    fun homeAddresses(mobileData: Boolean) = Plan(
+    fun homeAddresses(mobileData: Boolean, stateCode: String?) = Plan(
         Scheduler.USER_INITIATED_JOB, network(mobileData), charging = false, storageNotLow = true,
-        estimatedDownloadBytes = HOME_ADDRESSES_DOWNLOAD_BYTES,
+        estimatedDownloadBytes = stateCode?.let(HOME_ADDRESSES_DOWNLOAD_BYTES::get),
     )
 
     /** Route files: built when the phone is on Wi-Fi and charging, so never "started by the user" as Android means it. */

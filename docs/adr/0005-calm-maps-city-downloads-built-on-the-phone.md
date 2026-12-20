@@ -216,3 +216,20 @@ A download or update now has one more step, after the parts and before the swap:
    This changes decision 3's "rebuilds it whole" for the case where the map hasn't changed.
 4. **"Build routes now".** A city whose routes wait for Wi-Fi and charging gets a button that builds them at once, on any connection, without charging (`DownloadPlans.routesNow`). A note says it uses battery and, off Wi-Fi, mobile data. It is still a WorkManager job split into runs of 9 minutes or less (amendment 2, decision 3), because the build runs in its own process in steps. The rows say "Routes build on Wi-Fi while charging" unless the user chose to build now.
 5. **Mobile data for one download.** A row waiting for Wi-Fi has a "Use mobile data for this one" chip. It lets that download use any connection until it finishes. The setting at the foot of the sheet still covers every download.
+
+## Amendment 2026-12-20 (3): the home state is worked out, not assumed
+
+Decision 5 assumed Victoria. The app no longer assumes any state. It works the home state out, in this order:
+
+1. **The user's choice**, if they picked one (Layers → Driving data → "Home state · Change").
+2. **Home's saved place**, if it is in Australia. If Home moves to another state, the home state follows.
+3. **The last state worked out**, kept on the phone so it doesn't change from one launch to the next. It is only replaced by a better source than the one it came from (a phone location replaces one that came from downloads).
+4. **Where the phone is**, from the first fix the app already gets. No new location request; travelling later doesn't change it.
+5. **The downloaded cities' states**: the state most of them are in (the oldest download breaks a tie).
+6. Otherwise **unknown**. Home's address tip doesn't show, and the Offline maps screen has no addresses row until a state is known.
+
+The rule is `:core` `HomeStateRule`, a pure function with tests. The point-in-state test is the one city downloads already use (`AreaStates`).
+
+The addresses follow it, with one guard: a file already on the phone (or being built) keeps its own state, so changing the home state never deletes or rebuilds addresses by itself. The row shows that state's name with its Delete button; once it is deleted, the row offers the new home state's addresses. A city in the state whose addresses are on the phone still carries no addresses of its own.
+
+**Sizes.** Only Victoria's size is known (475 MB built, 247 MB read, November 2026). For other states the row and the job give no size until one has been built. No figure is guessed.

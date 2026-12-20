@@ -474,3 +474,4 @@ Still to confirm before building (from the concept body, not the questions table
   - **Peak hour:** without free traffic data, use built-in time-of-week slowdowns by road type and area (CBD and arterials slower at peak), plus clearway hours from OSM conditional parking tags.
   - **Later:** learn typical speeds from the user's own drives, by time of week, and feed them into Valhalla's predicted-speed slots (2016 five-minute slots per road) when route files are built on the phone.
 - **Home state:** Victoria, inferred from the user's Melbourne and Flinders St examples. Confirm when convenient; G-NAF VIC is the always-on-phone address set.
+- **Update 2026-12-20:** no state is assumed now. The app works the home state out from your choice, Home's saved place, where the phone is, or your downloaded cities, and you can change it in Layers → Driving data (ADR 0005 amendment 2026-12-20 (3)).

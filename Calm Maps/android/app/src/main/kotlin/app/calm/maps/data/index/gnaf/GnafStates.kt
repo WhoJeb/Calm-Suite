@@ -7,9 +7,6 @@ package app.calm.maps.data.index.gnaf
  * Bay Territory counts as New South Wales. Null outside Australia.
  */
 object GnafStates {
-    /** The home state, whose addresses are always on the phone (ADR 0005 decision 5: Victoria, assumed). */
-    const val HOME = "VIC"
-
     fun at(lat: Double, lon: Double): String? {
         if (lat !in -44.0..-9.0 || lon !in 112.0..154.5) return null
         return when {

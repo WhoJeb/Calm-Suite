@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import app.calm.maps.data.index.AndroidSql
 import app.calm.maps.data.offline.CityDownloads
+import app.calm.maps.data.settings.HomeStates
 import java.io.File
 import java.time.Clock
 import java.util.concurrent.TimeUnit
@@ -67,6 +68,12 @@ class DrivingData private constructor(context: Context) {
         }
         // Downloads made before cameras came with them (or while the app was closed) bring their states' lists now.
         scope.launch { runCatching { CityDownloads.get(context).followCameraStates(this@DrivingData) } }
+        // The home state's cameras come on once it is known (ADR 0008 amendment 2026-12-20 (4)); none are turned off.
+        scope.launch {
+            HomeStates.get(context).current.map { it?.state }.distinctUntilChanged().collect { home ->
+                if (settings.enableForHomeState(home) != null) cameras.refreshDue()
+            }
+        }
     }
 
     /** Turns a state's lists on or off; turning one on fetches it now if it's due. */

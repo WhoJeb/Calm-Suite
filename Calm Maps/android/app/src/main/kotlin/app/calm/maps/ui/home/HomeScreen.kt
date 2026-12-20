@@ -111,6 +111,7 @@ fun HomeScreen(navigator: Navigator) {
     val addresses = remember { HomeAddresses.get(context) }
     val tipPending by addresses.tipPending.collectAsState()
     val addressStatus by addresses.status.collectAsState()
+    val addressState by addresses.state.collectAsState()
     // Remember where I parked: a chip while a spot is saved, with how far it is from the phone's last known position.
     val parking = remember { Parking.get(context) }
     val car by parking.repository.car.collectAsState(initial = null)
@@ -135,7 +136,8 @@ fun HomeScreen(navigator: Navigator) {
         onProfile = { navigator.open(Screen.Downloads) },
         onMarkRbt = rememberMarkRbtAction(map),
         // Once, until tapped or dismissed: the home state's addresses are a big download the user chooses (ADR 0005).
-        addressesTip = "Get ${addresses.stateName}'s addresses for exact address search"
+        // No tip while no home state is known: nothing is assumed (ADR 0005 amendment 2026-12-20 (2)).
+        addressesTip = addressesTip(addressState)
             .takeIf { tipPending && addressStatus.state == HomeAddressState.NONE && !addressStatus.onPhone },
         onAddressesTip = {
             addresses.tipDone()
@@ -150,6 +152,10 @@ fun HomeScreen(navigator: Navigator) {
     // A tapped camera or RBT marker's card, over Home.
     DrivingAlertCardHost(map)
 }
+
+/** Home's one-time addresses tip for the home state [stateCode] (`SA`), or null while no home state is known. */
+fun addressesTip(stateCode: String?): String? =
+    stateCode?.let { "Get ${HomeAddresses.nameOf(it)}'s addresses for exact address search" }
 
 /** Everything Home draws over the map, positioned as in the 412×892 mockup and moved clear of the system bars. */
 @Composable

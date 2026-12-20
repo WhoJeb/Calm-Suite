@@ -7,7 +7,6 @@ import app.calm.maps.core.offline.Bbox
 import app.calm.maps.core.offline.CityUpdate
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddressStatus
-import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.data.offline.AreaStates
 import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.DownloadCameras
@@ -166,11 +165,14 @@ object DownloadsText {
         return if (bits.isEmpty()) "" else bits.joinToString(", ", prefix = " (", postfix = ")")
     }
 
-    /** The home state's addresses row's second line: what it is, its progress, why it waits or failed, or its age. */
-    fun addresses(s: HomeAddressStatus, stateName: String, mobileData: Boolean, today: LocalDate, zone: ZoneId): String {
+    /**
+     * The home state's addresses row's second line: what it is, its progress, why it waits or failed, or its age.
+     * [estimatedBytes] is the state's size before it is built, if known; otherwise no size is shown.
+     */
+    fun addresses(s: HomeAddressStatus, stateName: String, estimatedBytes: Long?, mobileData: Boolean, today: LocalDate, zone: ZoneId): String {
         val charging = "best while charging"
         return when (s.state) {
-            HomeAddressState.NONE -> "About ${size(HomeAddresses.ESTIMATED_BYTES)} · finds every street address in $stateName"
+            HomeAddressState.NONE -> (estimatedBytes?.let { "About ${size(it)} · finds" } ?: "Finds") + " every street address in $stateName"
             HomeAddressState.QUEUED -> "${s.error ?: if (mobileData) "Waiting for a connection" else "Waiting for Wi-Fi"} · $charging"
             HomeAddressState.RUNNING -> {
                 val doing = if (s.onPhone) "Updating" else "Getting addresses"

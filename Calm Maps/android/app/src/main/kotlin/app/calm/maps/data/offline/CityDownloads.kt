@@ -13,11 +13,14 @@ import app.calm.maps.core.offline.OfflineMap
 import app.calm.maps.core.offline.PmtilesExtract
 import app.calm.maps.data.driving.DrivingData
 import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
+import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.data.index.gnaf.GnafStates
 import app.calm.maps.data.index.osm.OsmSearchBuilder
 import app.calm.maps.data.offline.routes.RouteFiles
 import app.calm.maps.data.offline.routes.RouteFilesPart
 import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.settings.HomeStates
+import app.calm.maps.ui.map.MapSources
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -202,7 +205,7 @@ class CityDownloads private constructor(context: Context) {
         val available = CityPartBuilders.all().filter { it.isAvailable }.map { it.part }.toSet()
         val centre = city.city.area.center
         val state = GnafStates.at(centre.lat, centre.lng)
-        val addressesApply = CityPart.ADDRESSES in available && state != null && state != GnafStates.HOME
+        val addressesApply = CityPart.ADDRESSES in available && state != null && state != HomeAddresses.get(app).stateCode
         val routes = city.part(CityPart.ROUTES)
         val routesApply = CityPart.ROUTES in available && (routes == null || routes.state == PartState.READY || routes.state == PartState.FAILED)
         val extract = async {
@@ -279,8 +282,9 @@ class CityDownloads private constructor(context: Context) {
      */
     suspend fun followCameraStates(driving: DrivingData = DrivingData.get(app)) = cameraLock.withLock {
         val cities = dao.allCities().associate { it.city.id to it.city.area }
-        val home = SavedPlacesRepository.get().home.first()?.point?.let { AreaStates.stateAt(it.lat, it.lng) }
-        val change = DownloadCameras.change(cities, readFollowed(), driving.settings.autoStates.value, home)
+        val homePlace = SavedPlacesRepository.get().home.first()?.point?.let { AreaStates.stateAt(it.lat, it.lng) }
+        val keep = setOfNotNull(homePlace, HomeStates.get(app).current.value?.state)
+        val change = DownloadCameras.change(cities, readFollowed(), driving.settings.autoStates.value, keep)
         for (state in change.enable) driving.enableForDownload(state)
         for (state in change.disable) driving.disableForDownload(state)
         prefs.edit().putString(KEY_CAMERA_STATES, change.followed.entries.joinToString(";") { (id, states) ->

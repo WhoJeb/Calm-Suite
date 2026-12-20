@@ -37,7 +37,8 @@ data class GnafRelease(val zipUrl: String, val version: String)
  */
 class GnafAddressesBuilder(
     private val opener: SqlOpener,
-    private val homeState: String = GnafStates.HOME,
+    /** The state whose addresses are kept on the phone on their own ([app.calm.maps.data.index.HomeAddresses]), or null. */
+    private val homeState: () -> String?,
     private val findRelease: suspend () -> GnafRelease = ::latestRelease,
 ) : CityPartBuilder {
     override val part: CityPart = CityPart.ADDRESSES
@@ -46,7 +47,7 @@ class GnafAddressesBuilder(
     override suspend fun build(job: CityBuildJob): PartResult {
         val centre = job.area.center
         val state = GnafStates.at(centre.lat, centre.lng)
-        if (state == null || state == homeState) return PartResult(0, null)
+        if (state == null || state == homeState()) return PartResult(0, null)
         val out = File(job.folder, FILE_NAME)
         val work = File(job.folder, "gnaf-work")
         val release = findRelease()
@@ -159,7 +160,10 @@ class GnafAddressesBuilder(
             "2026-11",
         )
 
-        /** Roughly what Victoria's wanted files add up to unzipped, for progress when streaming the whole zip. */
+        /**
+         * Roughly what Victoria's wanted files add up to unzipped, for progress when streaming the whole zip. Other states
+         * differ, so there progress is only rough.
+         */
         private const val STREAMED_ESTIMATE = 900_000_000L
 
         private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")

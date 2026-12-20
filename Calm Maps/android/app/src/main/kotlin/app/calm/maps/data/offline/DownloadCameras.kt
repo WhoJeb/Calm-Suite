@@ -10,7 +10,7 @@ import app.calm.maps.core.offline.Bbox
  * usage files itself ([toFetch], `CityDownloadRun`). A download outside Australia brings none.
  *
  * Deleting the last download in a state turns that state off again, but only if a download turned it on (the user
- * never switched it on by hand) and Home isn't in it.
+ * never switched it on by hand) and it isn't the home state or Home's state.
  */
 object DownloadCameras {
     /** What to switch, and which states each download has brought, by download id, to keep for next time. */
@@ -32,14 +32,14 @@ object DownloadCameras {
      * @param cities every download on the phone (or on its way), by id.
      * @param followed the states each download brought last time, by id.
      * @param autoOn states a download turned on, not the user.
-     * @param homeState the state Home is in, never turned off here.
+     * @param keep states never turned off here: the home state and the state Home is in.
      */
-    fun change(cities: Map<String, Bbox>, followed: Map<String, Set<AuState>>, autoOn: Set<AuState>, homeState: AuState?): Change {
+    fun change(cities: Map<String, Bbox>, followed: Map<String, Set<AuState>>, autoOn: Set<AuState>, keep: Set<AuState>): Change {
         val now = cities.mapValues { (id, area) -> followed[id] ?: statesFor(area) }
         val enable = cities.keys.filter { it !in followed }.flatMapTo(LinkedHashSet()) { now.getValue(it) }
         val gone = followed.filterKeys { it !in cities }.values.flatten().toSet()
         val stillWanted = now.values.flatten().toSet()
-        val disable = gone.filterTo(LinkedHashSet()) { it in autoOn && it !in stillWanted && it != homeState }
+        val disable = gone.filterTo(LinkedHashSet()) { it in autoOn && it !in stillWanted && it !in keep }
         return Change(enable, disable, now)
     }
 }

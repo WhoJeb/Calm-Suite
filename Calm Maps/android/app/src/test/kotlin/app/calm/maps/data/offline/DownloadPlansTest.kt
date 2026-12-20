@@ -26,17 +26,23 @@ class DownloadPlansTest {
     @Test
     fun `with mobile data allowed, any connection will do`() {
         assertEquals(Network.ANY, DownloadPlans.city(mobileData = true).network)
-        assertEquals(Network.ANY, DownloadPlans.homeAddresses(mobileData = true).network)
+        assertEquals(Network.ANY, DownloadPlans.homeAddresses(mobileData = true, stateCode = "SA").network)
     }
 
     @Test
     fun `getting the home state's addresses is a user-initiated job too, sized for the bytes it reads`() {
-        val plan = DownloadPlans.homeAddresses(mobileData = false)
+        val plan = DownloadPlans.homeAddresses(mobileData = false, stateCode = "VIC")
         assertEquals(Scheduler.USER_INITIATED_JOB, plan.scheduler)
         assertEquals(Network.UNMETERED, plan.network)
         assertTrue(plan.storageNotLow)
         assertFalse(plan.charging)
         assertEquals(250_000_000L, plan.estimatedDownloadBytes)
+    }
+
+    @Test
+    fun `a state not measured yet gives JobScheduler no size rather than a guess`() {
+        assertEquals(null, DownloadPlans.homeAddresses(mobileData = false, stateCode = "SA").estimatedDownloadBytes)
+        assertEquals(null, DownloadPlans.homeAddresses(mobileData = false, stateCode = null).estimatedDownloadBytes)
     }
 
     @Test

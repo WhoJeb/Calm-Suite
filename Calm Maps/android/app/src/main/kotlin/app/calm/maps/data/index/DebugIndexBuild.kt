@@ -6,7 +6,6 @@ import android.os.Looper
 import android.widget.Toast
 import app.calm.maps.core.offline.Bbox
 import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
-import app.calm.maps.data.index.gnaf.GnafStates
 import app.calm.maps.data.index.osm.OsmSearchBuilder
 import app.calm.maps.data.offline.CityBuildJob
 import app.calm.maps.data.offline.OfflineFiles
@@ -63,15 +62,18 @@ object DebugIndexBuild {
                     moveInto(File(folder, OfflineFiles.SEARCH_FILE), File(finished, OfflineFiles.SEARCH_FILE))
                     "${result.sizeBytes / 1_000_000} MB, OSM of ${result.version}"
                 }
-                step(app, "${GnafStates.HOME} addresses") {
-                    val home = HomeAddresses.get(app)
-                    home.file.parentFile?.mkdirs()
+                // The home state's addresses, once a home state is known (nothing is assumed).
+                val home = HomeAddresses.get(app)
+                val state = home.stateCode
+                val homeFile = home.file
+                if (state != null && homeFile != null) step(app, "$state addresses") {
+                    homeFile.parentFile?.mkdirs()
                     var lastTenth = -1
-                    val result = GnafAddressesBuilder(AndroidSql).buildState(GnafStates.HOME, home.file, File(work, "gnaf"), { done, total ->
+                    val result = GnafAddressesBuilder(AndroidSql, homeState = { state }).buildState(state, homeFile, File(work, "gnaf"), { done, total ->
                         val tenth = (done * 10 / total.coerceAtLeast(1)).toInt()
                         if (tenth != lastTenth) {
                             lastTenth = tenth
-                            toast(app, "${GnafStates.HOME} addresses: ${tenth * 10}%")
+                            toast(app, "$state addresses: ${tenth * 10}%")
                         }
                     })
                     home.refreshFromDisk()

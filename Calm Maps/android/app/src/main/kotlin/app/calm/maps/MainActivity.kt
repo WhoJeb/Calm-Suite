@@ -44,6 +44,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val downloads = app.calm.maps.data.offline.CityDownloads.get(ctx)
+                // The home state follows Home, the phone's fixes and the downloads while the app runs (ADR 0005
+                // amendment 2026-12-20 (2)); started once, from here, so background jobs only read the stored one.
+                app.calm.maps.data.settings.HomeStates.start(ctx, (ctx as CalmMapsApplication).container.location)
                 downloads.reconcileJobs(onScreen = true)
                 app.calm.maps.data.index.HomeAddresses.get(ctx).reconcileJob(downloads.mobileDataAllowed.value, onScreen = true)
             }.onFailure { android.util.Log.w("DownloadJobs", "Couldn't check download jobs", it) }
