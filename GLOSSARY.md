@@ -195,5 +195,11 @@ _Avoid_: call (alone, for the note; a call is saying it), instruction, cue (that
 **Pace notes on the road** — Pace notes for a navigation route, switched on from the route preview, the navigation screen or Driver mode's "Your route to …". They are an extra voice layer: the drive keeps its turn card, rerouting, speed ring and alerts, and the pace call takes the place of the turn prompt at the turn. A one-time note says the calls describe the road's shape, not a safe speed (ADR 0009 amendment).
 _Avoid_: road mode, Driver mode on the road (Driver mode on its own means a course), rally navigation.
 
+**Calm voice** — Calm Maps' own spoken voice: a natural-sounding British English voice (Cori, Alba or a Northern English man) made on the phone by a small neural text-to-speech model, downloaded once (about 67 MB). The other choice is the **phone's voice** (the phone's own text-to-speech), which also takes over if Calm voice can't start (ADR 0010).
+_Avoid_: AI voice, language model, natural voice (alone), TTS (for this one).
+
+**Voice level** — How much the voice says while driving and in Driver mode: **All** (everything), **Important** (only the prompt close to each turn, stops, arrival, cameras and pace calls) or **Off** (silent, camera chime too). The voice button cycles through them; remembered across drives (ADR 0010 decision 10).
+_Avoid_: mute (that's Off), volume (the phone's own), verbosity.
+
 **Sighting lap** — One slow drive round a course that isn't mapped, while the phone records the line to build pace notes from. It closes by itself on returning to the start, or with Finish for a point-to-point course. Saved, so the course can be driven again.
 _Avoid_: recon, practice lap, recording (alone), track (that's the GPX feature).

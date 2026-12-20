@@ -18,5 +18,6 @@ internal object DriverModeIcons {
     val Info: ImageVector = CalmIcons.line(CalmIcons.circle(12f, 12f, 8.8f), "M12 11v5.5M12 7.8v.2")
     val Play: ImageVector = CalmIcons.filled("M8,5.5 v13 l10.5,-6.5 Z")
     val Volume: ImageVector = CalmIcons.line("M4 9.3h3.6L12.5 5v14l-4.9-4.3H4z", "M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6")
+    val VolumeLow: ImageVector = CalmIcons.line("M4 9.3h3.6L12.5 5v14l-4.9-4.3H4z", "M16 9a4.2 4.2 0 0 1 0 6")
     val Muted: ImageVector = CalmIcons.line("M4 9.3h3.6L12.5 5v14l-4.9-4.3H4z", "M16.5 9.5l5 5M21.5 9.5l-5 5")
 }

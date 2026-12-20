@@ -7,7 +7,11 @@ import app.calm.maps.core.drivermode.DriverFrame
 import app.calm.maps.core.drivermode.DriverRun
 import app.calm.maps.core.drivermode.GradeScale
 import app.calm.maps.core.drivermode.SightingLap
+import app.calm.maps.core.speech.SpokenKind
+import app.calm.maps.core.speech.VoiceLevel
+import app.calm.maps.core.speech.VoiceLevels
 import app.calm.maps.core.trip.GpsFix
+import app.calm.maps.data.speech.VoiceSettings
 import app.calm.maps.service.ActiveDrive
 import app.calm.maps.service.VoiceGuide
 import kotlinx.coroutines.CoroutineScope
@@ -58,8 +62,8 @@ object DriverMode {
     private val fixFlow = MutableStateFlow<GpsFix?>(null)
     val fix: StateFlow<GpsFix?> = fixFlow.asStateFlow()
 
-    private val mutedFlow = MutableStateFlow(false)
-    val muted: StateFlow<Boolean> = mutedFlow.asStateFlow()
+    /** The voice level (ADR 0010 decision 10), shared with navigation; set at each start. */
+    private var level: StateFlow<VoiceLevel> = MutableStateFlow(VoiceLevel.DEFAULT)
 
     /** Drives [course] with calls on [scale]. */
     fun drive(context: Context, course: Course, scale: GradeScale) {
@@ -74,7 +78,7 @@ object DriverMode {
                 val step = run.step(state, fix)
                 state = step.state
                 frameFlow.value = step.frame
-                step.say?.let { if (!mutedFlow.value) guide.say(it) }
+                step.say?.let { say(guide, it, SpokenKind.PACE_CALL) }
             }
         }
         startService(app)
@@ -85,14 +89,14 @@ object DriverMode {
         val app = begin(context)
         runFlow.value = Run.Recording
         val guide = guide(app)
-        if (!mutedFlow.value) guide.say("Recording. Drive the course slowly.")
+        say(guide, "Recording. Drive the course slowly.", SpokenKind.DRIVER_STATUS)
         job = scope.launch {
             locations(app).collect { fix ->
                 fixFlow.value = fix
                 val next = lapFlow.value.add(fix)
                 lapFlow.value = next
                 if (next.closed) {
-                    if (!mutedFlow.value) guide.say("Lap closed.")
+                    say(guide, "Lap closed.", SpokenKind.DRIVER_STATUS)
                     finishRecording(app)
                 }
             }
@@ -117,9 +121,13 @@ object DriverMode {
         recordedFlow.value = null
     }
 
-    fun setMuted(muted: Boolean) {
-        mutedFlow.value = muted
-        if (muted) voice?.stop()
+    /** The voice button: All → Important → Off, shared with navigation. Off stops what is being said. */
+    fun cycleVoiceLevel(context: Context): VoiceLevel = VoiceSettings.get(context).cycleLevel().also { next ->
+        if (next == VoiceLevel.OFF) voice?.stop()
+    }
+
+    private fun say(guide: VoiceGuide, line: String, kind: SpokenKind) {
+        if (VoiceLevels.speaks(level.value, kind)) guide.say(line)
     }
 
     /** Ends the run: GPS, voice and notification. */
@@ -148,6 +156,7 @@ object DriverMode {
         // One at a time: a navigation drive in progress ends (ADR 0009 decision 7).
         if (ActiveDrive.drive.value != null) ActiveDrive.stop(app)
         stop(app)
+        level = VoiceSettings.get(app).level
         lapFlow.value = SightingLap.START
         recordedFlow.value = null
         return app

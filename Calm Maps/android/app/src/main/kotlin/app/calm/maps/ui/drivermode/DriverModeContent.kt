@@ -67,6 +67,8 @@ import app.calm.maps.ui.theme.ListColours
 import app.calm.maps.ui.theme.M
 import app.calm.maps.ui.theme.MeridianNight
 import app.calm.maps.ui.theme.MeridianPalette
+import app.calm.maps.core.speech.VoiceLevel
+import app.calm.maps.ui.layers.voiceButtonDescription
 
 /** Mockup 10: the course picker sheet over the map, with the scale choice at the top. */
 @Composable
@@ -237,7 +239,7 @@ internal fun DriverCallsContent(
     courseName: String,
     frame: DriverFrame?,
     nowMillis: Long,
-    muted: Boolean,
+    voiceLevel: VoiceLevel,
     onMute: () -> Unit,
     onEnd: () -> Unit,
 ) {
@@ -277,7 +279,12 @@ internal fun DriverCallsContent(
                         .clip(shape).clickable(onClick = onMute),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(if (muted) DriverModeIcons.Muted else DriverModeIcons.Volume, if (muted) "Unmute" else "Mute", tint = c.ink, modifier = Modifier.size(22.dp))
+                    val icon = when (voiceLevel) {
+                        VoiceLevel.ALL -> DriverModeIcons.Volume
+                        VoiceLevel.IMPORTANT -> DriverModeIcons.VolumeLow
+                        VoiceLevel.OFF -> DriverModeIcons.Muted
+                    }
+                    Icon(icon, voiceButtonDescription(voiceLevel), tint = c.ink, modifier = Modifier.size(22.dp))
                 }
             }
             BottomBar(onEnd, "End Driver mode") {
@@ -555,7 +562,7 @@ private fun CallsPreview() = MeridianPalette(MeridianNight) {
                 onCourse = true, located = true, speedMps = 39.4, lap = 3, lapStartMillis = 0, lastLapMillis = 101_200,
                 bestLapMillis = 100_800, finished = false, timeMillis = 72_400,
             ),
-            nowMillis = 72_400, muted = false, onMute = {}, onEnd = {},
+            nowMillis = 72_400, voiceLevel = VoiceLevel.ALL, onMute = {}, onEnd = {},
         )
     }
 }
