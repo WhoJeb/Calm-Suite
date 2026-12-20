@@ -31,4 +31,22 @@ class DrivingSettingsTest {
         settings.disableForDownload(AuState.SA)
         assertEquals(setOf(AuState.VIC, AuState.SA), settings.enabledStates.value)
     }
+
+    @Test
+    fun theCameraChimeStartsOnAndTheSpokenLineOff() {
+        val settings = InMemoryDrivingSettings()
+        assertEquals(true, settings.cameraChime.value)
+        assertEquals(false, settings.spokenCameraAlerts.value)
+        assertEquals(true, DrivingSettings.DEFAULT_CAMERA_CHIME)
+        assertEquals(false, DrivingSettings.DEFAULT_SPOKEN_CAMERA_ALERTS)
+    }
+
+    @Test
+    fun theCameraSoundSwitchesAreTheUsers() {
+        val settings = InMemoryDrivingSettings()
+        settings.setCameraChime(false)
+        settings.setSpokenCameraAlerts(true)
+        assertEquals(false, settings.cameraChime.value)
+        assertEquals(true, settings.spokenCameraAlerts.value)
+    }
 }

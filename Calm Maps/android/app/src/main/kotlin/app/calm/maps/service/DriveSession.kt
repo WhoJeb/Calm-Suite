@@ -1,6 +1,8 @@
 package app.calm.maps.service
 
 import app.calm.maps.core.driving.Alert
+import app.calm.maps.core.driving.AlertChip
+import app.calm.maps.core.driving.CameraChime
 import app.calm.maps.core.driving.nextAlertAhead
 import app.calm.maps.core.driving.speedRing
 import app.calm.maps.core.guidance.GuidanceText
@@ -12,6 +14,7 @@ import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.RouteSpeedLimits
 import app.calm.maps.core.trip.TrackingStatus
 import app.calm.maps.core.trip.TripProgress
+import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.TripTracker
 import app.calm.maps.core.trip.Trip
 import app.calm.maps.data.routing.RouteProvider
@@ -40,7 +43,9 @@ import kotlin.math.roundToLong
  * One drive along a trip: follows the fixes with `:core`'s [TripTracker], keeps the Then card steady
  * ([ThenCardState]), reads the limit at the car's progress for the speed ring, finds the next alert, decides when the
  * voice speaks ([VoiceCues]) and reroutes from where the car is when it goes off route. It publishes a [NavFrame] per
- * fix and the lines to say on [spoken].
+ * fix, the lines to say on [spoken], and each new camera chip to chime for on [chimes] ([CameraChime]).
+ *
+ * The speed ring and camera alerts are for cars: a walk or a ride gets neither (ADR 0007 amendment 2026-12-20).
  *
  * After each route comes back, the route's speed limits are fetched once (one `/trace_attributes` call, waiting its
  * turn with every other router request); until then, and where the map has none, the ring shows "?".
@@ -78,6 +83,10 @@ class DriveSession(
     private var lastRerouteAt = Long.MIN_VALUE / 2
     private var spokeStart = false
     private var spokeArrival = false
+    private var chime = CameraChime.START
+
+    /** Whether this trip is a drive: only drives get the speed ring and camera alerts. */
+    private val driving = trip.mode == TravelMode.DRIVING
 
     private val frameFlow = MutableStateFlow(frame())
     val frames: StateFlow<NavFrame> = frameFlow.asStateFlow()
@@ -89,6 +98,10 @@ class DriveSession(
     private val spokenFlow = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     /** Lines for the voice to say, as they become due. */
     val spoken: SharedFlow<String> = spokenFlow.asSharedFlow()
+
+    private val chimeFlow = MutableSharedFlow<AlertChip>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** A camera chip that has just appeared, once per camera per drive: time for the chime. */
+    val chimes: SharedFlow<AlertChip> = chimeFlow.asSharedFlow()
 
     /** Follows the fixes until they end or the caller cancels. */
     suspend fun run() = coroutineScope {
@@ -107,9 +120,18 @@ class DriveSession(
             lastRerouteAt = nowMillis
             rerouteJob = scope.launch { reroute(fix) }
         }
+        val next = publish()
+        speak(next)
+    }
+
+    /** Works out the frame now, shows it, and chimes if a new camera chip came with it. */
+    private fun publish(): NavFrame {
         val next = frame()
         frameFlow.value = next
-        speak(next)
+        val step = chime.update(next.alert)
+        chime = step.state
+        if (step.chime) chimeFlow.tryEmit(next.alert!!)
+        return next
     }
 
     private fun frame(): NavFrame {
@@ -121,7 +143,7 @@ class DriveSession(
 
         val shapeScale = if (route.distanceMetres > 0) tracker.shapeLengthMetres / route.distanceMetres else 1.0
         val limit = limits.limitAt(progress.alongMetres)
-        val alert = nextAlertAhead(
+        val alert = if (!driving) null else nextAlertAhead(
             route = route.geometry,
             progressMetres = progress.alongShapeMetres,
             alerts = alerts(),
@@ -133,7 +155,7 @@ class DriveSession(
         val arrived = progress.status == TrackingStatus.ARRIVED
         return NavFrame(
             cards = step.cards,
-            ring = speedRing(speed * 3.6, limit),
+            ring = if (driving) speedRing(speed * 3.6, limit) else null,
             alert = alert,
             arrival = LocalDateTime.now(clock).plusSeconds(progress.remainingSeconds.roundToLong()),
             minutesLeft = if (arrived) 0 else wholeMinutes(progress.remainingSeconds),
@@ -194,7 +216,7 @@ class DriveSession(
         trip = remaining
         useRoute(fresh)
         lastFix?.let { progress = tracker.update(progress, it) }
-        frameFlow.value = frame()
+        publish()
         if (fixedLimits == null) fetchLimits(fresh)
     }
 
@@ -212,7 +234,7 @@ class DriveSession(
         val fetched = speedLimits.limits(forRoute, trip.mode)
         if (route === forRoute) {
             limits = fetched
-            frameFlow.value = frame()
+            publish()
         }
     }
 

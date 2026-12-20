@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -84,6 +85,7 @@ import app.calm.maps.data.routing.formatMinutes
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.Screen
+import app.calm.maps.ui.components.EndConfirm
 import app.calm.maps.ui.components.floatShadow
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
@@ -103,6 +105,9 @@ import java.time.format.DateTimeFormatter
  * the screen as in the mockup, or the whole route from above (the route button). The route preview starts the drive;
  * if none is running for this trip (the app was reopened), the screen asks for a route and starts one.
  *
+ * The screen stays on while it's shown. Back doesn't end the drive: it asks "End the drive?", with Keep driving the
+ * default (ADR 0007 amendment 2026-12-20); the End button ends it at once.
+ *
  * Debug builds: long-press the route button to swap GPS for the demo drive (a pretend car), and back.
  */
 @Composable
@@ -113,6 +118,12 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
     val is24h = DateFormat.is24HourFormat(context)
     val text = remember { GuidanceText(container.hookTurns) }
     val screenHeight = LocalConfiguration.current.screenHeightDp.toFloat()
+    // The screen stays on while navigating, as in Driver mode, so the next turn is always in view.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
 
     val drive by ActiveDrive.drive.collectAsStateWithLifecycle()
     val frame by ActiveDrive.frame.collectAsStateWithLifecycle()
@@ -269,7 +280,9 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         ActiveDrive.stop(context)
         navigator.home()
     }
-    BackHandler { end() }
+    // Back asks before ending: a stray swipe on a mounted phone mustn't stop the guidance.
+    var confirmEnd by remember { mutableStateOf(false) }
+    BackHandler { confirmEnd = true }
     // Registered after, so back closes the sheet first.
     BackHandler(enabled = along != null) { along = null }
 
@@ -312,6 +325,15 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
                 modifier = Modifier.onSizeChanged { sheetInset = with(density) { it.height.toDp().value } },
             )
         }
+    }
+    if (confirmEnd) {
+        EndConfirm(
+            title = "End the drive?",
+            keepLabel = "Keep driving",
+            endLabel = "End",
+            onKeep = { confirmEnd = false },
+            onEnd = { confirmEnd = false; end() },
+        )
     }
 }
 
@@ -388,9 +410,10 @@ internal fun NavigationContent(
                 // Speed ring and alert chips (`.float` left 14, bottom 134).
                 if (frame != null) {
                     Row(Modifier.padding(bottom = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SpeedRingWithSpeed(frame.ring)
-                        Column(Modifier.padding(bottom = 30.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (frame.ring.state == SpeedRingState.SCHOOL_ZONE_CHECK_SIGNS) {
+                        // Walks and rides have no ring (ADR 0007 amendment 2026-12-20).
+                        frame.ring?.let { SpeedRingWithSpeed(it) }
+                        Column(Modifier.padding(bottom = if (frame.ring != null) 30.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (frame.ring?.state == SpeedRingState.SCHOOL_ZONE_CHECK_SIGNS) {
                                 AlertPill(NavigationIcons.Hazard, "School zone", "· check signs")
                             }
                             frame.alert?.let { AlertChipPill(it) }

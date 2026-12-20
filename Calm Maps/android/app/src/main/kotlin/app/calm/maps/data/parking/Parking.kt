@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -53,10 +54,13 @@ class Parking private constructor(context: Context) {
         }
     }
 
-    /** A drive ended as [end] says: parks the car at the last fix when it ended normally. */
+    /** A drive ended as [end] says: parks the car at the last fix when it ended normally, unless that's at Home. */
     fun driveEnded(end: DriveEnd) {
-        val spot = ParkingRules.spotAtEnd(end) ?: return
-        scope.launch { repository.save(spot, ParkedBy.DRIVE_END) }
+        if (ParkingRules.spotAtEnd(end) == null) return
+        scope.launch {
+            val spot = ParkingRules.spotAtEnd(end.copy(home = home())) ?: return@launch
+            repository.save(spot, ParkedBy.DRIVE_END)
+        }
     }
 
     /** The car card's note, saved as it is typed. */
@@ -74,8 +78,14 @@ class Parking private constructor(context: Context) {
         scope.launch { repository.clear() }
     }
 
-    /** Parks the car at [point] now (the phone left the car's Bluetooth). */
-    fun saveFromBluetooth(point: LatLng): Job = scope.launch { repository.save(point, ParkedBy.BLUETOOTH) }
+    /** Parks the car at [point] now (the phone left the car's Bluetooth), unless that's at Home. */
+    fun saveFromBluetooth(point: LatLng): Job = scope.launch {
+        val spot = ParkingRules.spotOnDisconnect(point, home()) ?: return@launch
+        repository.save(spot, ParkedBy.BLUETOOTH)
+    }
+
+    /** Where the Home saved place is, if one is set. */
+    private suspend fun home(): LatLng? = container.savedPlaces.home.first()?.point
 
     private fun readBluetooth() = BluetoothParking(
         enabled = prefs.getBoolean(KEY_ENABLED, false),

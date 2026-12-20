@@ -46,8 +46,20 @@ interface DrivingSettings {
 
     fun setShowAllApprovedSites(on: Boolean)
 
+    /** "Chime for cameras": a soft chime when a new camera chip appears (ADR 0008 amendment 2026-12-20 (3)). On by default. */
+    val cameraChime: StateFlow<Boolean>
+
+    fun setCameraChime(on: Boolean)
+
+    /** "Say cameras out loud": the voice says "Camera ahead, 60" after the chime. Off by default. */
+    val spokenCameraAlerts: StateFlow<Boolean>
+
+    fun setSpokenCameraAlerts(on: Boolean)
+
     companion object {
         val DEFAULT_STATES: Set<AuState> = setOf(AuState.VIC)
+        const val DEFAULT_CAMERA_CHIME = true
+        const val DEFAULT_SPOKEN_CAMERA_ALERTS = false
     }
 }
 
@@ -104,6 +116,22 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
         prefs.edit().putBoolean(KEY_SHOW_ALL, on).apply()
     }
 
+    private val chime = MutableStateFlow(prefs.getBoolean(KEY_CHIME, DrivingSettings.DEFAULT_CAMERA_CHIME))
+    override val cameraChime: StateFlow<Boolean> = chime.asStateFlow()
+
+    override fun setCameraChime(on: Boolean) {
+        chime.value = on
+        prefs.edit().putBoolean(KEY_CHIME, on).apply()
+    }
+
+    private val spoken = MutableStateFlow(prefs.getBoolean(KEY_SPOKEN, DrivingSettings.DEFAULT_SPOKEN_CAMERA_ALERTS))
+    override val spokenCameraAlerts: StateFlow<Boolean> = spoken.asStateFlow()
+
+    override fun setSpokenCameraAlerts(on: Boolean) {
+        spoken.value = on
+        prefs.edit().putBoolean(KEY_SPOKEN, on).apply()
+    }
+
     private fun read(key: String): Set<AuState>? =
         prefs.getString(key, null)?.split(',')?.mapNotNull { AuState.fromCode(it) }?.toSet()
 
@@ -113,6 +141,8 @@ class SharedPreferencesDrivingSettings(private val prefs: SharedPreferences) : D
         const val KEY_MOBILE_ALERTS = "mobileSiteAlerts"
         const val KEY_WINDOW = "hotspotWindow"
         const val KEY_SHOW_ALL = "showAllApprovedSites"
+        const val KEY_CHIME = "cameraChime"
+        const val KEY_SPOKEN = "spokenCameraAlerts"
     }
 }
 
@@ -149,6 +179,20 @@ class InMemoryDrivingSettings(initial: Set<AuState> = DrivingSettings.DEFAULT_ST
 
     override fun setShowAllApprovedSites(on: Boolean) {
         showAll.value = on
+    }
+
+    private val chime = MutableStateFlow(DrivingSettings.DEFAULT_CAMERA_CHIME)
+    override val cameraChime: StateFlow<Boolean> = chime.asStateFlow()
+
+    override fun setCameraChime(on: Boolean) {
+        chime.value = on
+    }
+
+    private val spoken = MutableStateFlow(DrivingSettings.DEFAULT_SPOKEN_CAMERA_ALERTS)
+    override val spokenCameraAlerts: StateFlow<Boolean> = spoken.asStateFlow()
+
+    override fun setSpokenCameraAlerts(on: Boolean) {
+        spoken.value = on
     }
 }
 

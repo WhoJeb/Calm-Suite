@@ -160,6 +160,10 @@ fun DrivingDataContent(
     onHotspotWindow: (HotspotWindow) -> Unit = {},
     showAllApproved: Boolean = false,
     onShowAllApproved: (Boolean) -> Unit = {},
+    cameraChime: Boolean = true,
+    onCameraChime: (Boolean) -> Unit = {},
+    spokenCameraAlerts: Boolean = false,
+    onSpokenCameraAlerts: (Boolean) -> Unit = {},
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val c = M.colors
@@ -193,6 +197,18 @@ fun DrivingDataContent(
                     modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 6.dp))
             }
             MobileAlertsRow(mobileSiteAlerts, onMobileSiteAlerts)
+            SwitchRow(
+                title = "Chime for cameras",
+                sub = if (cameraChime) "A soft chime when a camera chip appears" else "Camera chips show without a sound",
+                on = cameraChime,
+                onChange = onCameraChime,
+            )
+            SwitchRow(
+                title = "Say cameras out loud",
+                sub = if (spokenCameraAlerts) "The voice says \u201cCamera ahead, 60\u201d" else "The voice stays quiet about cameras",
+                on = spokenCameraAlerts,
+                onChange = onSpokenCameraAlerts,
+            )
             HotspotWindowRow(snapshot, hotspotWindow, onHotspotWindow)
             ShowAllApprovedRow(showAllApproved, onShowAllApproved)
             for (status in snapshot.states) {
@@ -220,6 +236,23 @@ private fun MobileAlertsRow(on: Boolean, onChange: (Boolean) -> Unit) {
                 style = M.type.small.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
                 modifier = Modifier.padding(top = 2.dp),
             )
+        }
+        Toggle(on = on, onChange = onChange)
+    }
+}
+
+/** A plain setting: a bold title, a line saying what it does now, and a switch. */
+@Composable
+private fun SwitchRow(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = M.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = M.type.chip.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink))
+            Text(sub, style = M.type.small.copy(fontSize = 12.5.sp, lineHeight = 16.sp), modifier = Modifier.padding(top = 2.dp))
         }
         Toggle(on = on, onChange = onChange)
     }
