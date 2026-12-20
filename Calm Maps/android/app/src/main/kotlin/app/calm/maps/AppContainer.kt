@@ -6,6 +6,7 @@ import app.calm.maps.data.location.LocationSource
 import app.calm.maps.data.location.PlatformLocationSource
 import app.calm.maps.data.offline.routes.RouteFiles
 import app.calm.maps.data.offline.routes.RouteFilesPart
+import app.calm.maps.data.routing.DriveTimes
 import app.calm.maps.data.routing.OfflineFirstRouteProvider
 import app.calm.maps.data.routing.OfflineFirstSpeedLimits
 import app.calm.maps.data.routing.SpeedLimitProvider
@@ -59,6 +60,9 @@ class AppContainer(context: Context) {
         offline = routeFiles.routers::routes,
         online = ValhallaOnlineRouteProvider(),
     )
+
+    /** Typical drive times on Home's Home and Work chips, kept a while so Home doesn't ask on every visit. */
+    val driveTimes: DriveTimes = DriveTimes(routing, clock)
 
     /** Speed limits along a route, one `trace_attributes` call per route, on the phone where it can (ADR 0008 point 5). */
     val speedLimits: SpeedLimitProvider = OfflineFirstSpeedLimits(

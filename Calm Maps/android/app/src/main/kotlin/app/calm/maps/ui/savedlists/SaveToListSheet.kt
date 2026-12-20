@@ -31,6 +31,8 @@ fun SaveToListSheet(
     val scope = rememberCoroutineScope()
     val lists by repository.lists.collectAsState(initial = emptyList())
     val places by repository.places.collectAsState(initial = emptyList())
+    val home by repository.home.collectAsState(initial = null)
+    val work by repository.work.collectAsState(initial = null)
     val all = remember(lists, places) { withPlaces(lists, places) }
     val latest by rememberUpdatedState(state)
     val change by rememberUpdatedState(onState)
@@ -53,5 +55,7 @@ fun SaveToListSheet(
         },
         onDismiss = onDismiss,
         focusLabel = focusLabel,
+        homeLine = roleLine(home, place),
+        workLine = roleLine(work, place),
     )
 }

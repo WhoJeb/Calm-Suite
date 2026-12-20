@@ -112,7 +112,7 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
                 is Screen.RoutePreview -> RoutePreviewScreen(screen, viewModel)
                 is Screen.Navigation -> NavigationScreen(screen, viewModel)
                 Screen.Layers -> LayersScreen(viewModel)
-                Screen.SavedLists -> SavedListsScreen(viewModel)
+                is Screen.SavedLists -> SavedListsScreen(screen, viewModel)
                 Screen.Downloads -> DownloadsScreen(viewModel)
                 Screen.DriverMode -> DriverModeScreen(viewModel)
             }

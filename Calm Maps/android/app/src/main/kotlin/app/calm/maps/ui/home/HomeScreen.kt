@@ -28,7 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +43,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Place
+import app.calm.maps.core.trip.Stop
+import app.calm.maps.core.trip.Trip
+import app.calm.maps.data.places.PlaceRole
+import app.calm.maps.data.routing.DriveTimes
+import app.calm.maps.ui.components.UndoSnackbar
+import app.calm.maps.ui.components.rememberUndoState
+import kotlinx.coroutines.launch
 import app.calm.maps.data.index.HomeAddressState
 import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.ui.map.MapLayer
@@ -79,7 +91,7 @@ import app.calm.maps.ui.theme.MeridianDay
 import app.calm.maps.ui.theme.MeridianNight
 import app.calm.maps.ui.theme.MeridianPalette
 
-/** A one-tap chip's place and its typical drive time in minutes (null until routing exists). */
+/** A one-tap chip's place and its typical drive time in minutes (null with no fix, too close, or no route). */
 data class Shortcut(val place: Place?, val minutes: Int? = null)
 
 /**
@@ -88,8 +100,10 @@ data class Shortcut(val place: Place?, val minutes: Int? = null)
  * Fuel chips (then the saved lists) above the search bar at the bottom, where the thumb is.
  *
  * Home is the first screen, so it also puts the stored layer choices and saved lists' pins on the map; tapping a
- * saved pin opens its place card. Until Home and Work are set, their chips say "Set Home" and "Set Work" and open
- * search, where a place's Save sets them.
+ * saved pin opens its place card. Tapping Home or Work opens the route preview for a trip there; holding it opens the
+ * place card, and a one-time hint says so. Until Home and Work are set, their chips say "Set Home" and "Set Work" and
+ * open search in its pick mode. A list chip opens the Saved screen with that list open (ADR 0006 amendment
+ * 2026-12-20 (2)).
  */
 @Composable
 fun HomeScreen(navigator: Navigator) {
@@ -115,20 +129,42 @@ fun HomeScreen(navigator: Navigator) {
     val parking = remember { Parking.get(context) }
     val car by parking.repository.car.collectAsState(initial = null)
     val here by LocalAppContainer.current.location.latest.collectAsState()
+    // Home and Work's typical drive times (ADR 0007 amendment 2026-12-20 (2)): asked from a start that only moves once
+    // the phone has gone far, and kept a while, so a new fix or another visit to Home doesn't ask again.
+    val driveTimes = LocalAppContainer.current.driveTimes
+    var timeStart by remember { mutableStateOf<LatLng?>(null) }
+    LaunchedEffect(here) { timeStart = driveTimes.startFor(timeStart, here?.position) }
+    val homeMinutes = rememberDriveTime(driveTimes, home, timeStart)
+    val workMinutes = rememberDriveTime(driveTimes, work, timeStart)
+    val hintStore = remember { HoldHint.get(context) }
+    val holdHintPending by hintStore.pending.collectAsState()
+    // "Home is now 12 Smith St · Undo", after search's pick mode set it.
+    val undo = rememberUndoState()
+    val scope = rememberCoroutineScope()
+    val picked by PickedNotices.pending.collectAsState()
+    LaunchedEffect(picked) {
+        val notice = picked ?: return@LaunchedEffect
+        PickedNotices.take(notice)
+        undo.show(notice.text) { scope.launch { notice.undo() } }
+    }
 
     HomeContent(
         suburb = suburb,
         // TODO(weather): the temperature after the suburb ("· 22°") once a weather source exists.
         temperature = null,
-        // TODO(routing): typical drive times on the Home and Work chips (ADR 0004: typical, never live traffic).
-        home = Shortcut(home),
-        work = Shortcut(work),
+        home = Shortcut(home, homeMinutes),
+        work = Shortcut(work, workMinutes),
         lists = remember(lists, places) { withPlaces(lists, places) },
-        onPlace = { navigator.open(Screen.PlaceCard(it)) },
+        onGo = { hintStore.done(); navigator.open(Screen.RoutePreview(Trip(listOf(Stop(it))))) },
+        onPlace = { hintStore.done(); navigator.open(Screen.PlaceCard(it)) },
+        onSetShortcut = { navigator.open(Screen.Search(pickRole = it)) },
+        onList = { navigator.open(Screen.SavedLists(openList = it)) },
+        holdHint = holdHint(home != null, work != null)?.takeIf { holdHintPending },
+        onDismissHoldHint = hintStore::done,
         onQuery = { navigator.open(Screen.Search(it)) },
         onSearch = { navigator.open(Screen.Search()) },
         onVoice = { navigator.open(Screen.Search(voice = true)) },
-        onSavedLists = { navigator.open(Screen.SavedLists) },
+        onSavedLists = { navigator.open(Screen.SavedLists()) },
         onLayers = { navigator.open(Screen.Layers) },
         onLocate = locate,
         // Until a profile and settings screen exists (not in the mockups), the profile button opens offline maps.
@@ -149,6 +185,21 @@ fun HomeScreen(navigator: Navigator) {
     )
     // A tapped camera or RBT marker's card, over Home.
     DrivingAlertCardHost(map)
+    Box(Modifier.fillMaxSize()) { UndoSnackbar(undo, Modifier.align(Alignment.BottomCenter)) }
+}
+
+/** [place]'s typical drive time from [start], or null; the last answer stays while a new one is asked. */
+@Composable
+private fun rememberDriveTime(driveTimes: DriveTimes, place: Place?, start: LatLng?): Int? {
+    if (LocalInspectionMode.current) return null
+    val minutes by produceState<Int?>(null, place?.point, start) {
+        value = when {
+            place == null -> null
+            start == null -> value
+            else -> driveTimes.minutes(place, start)
+        }
+    }
+    return minutes
 }
 
 /** Everything Home draws over the map, positioned as in the 412×892 mockup and moved clear of the system bars. */
@@ -159,6 +210,9 @@ fun HomeContent(
     home: Shortcut,
     work: Shortcut,
     lists: List<ListWithPlaces>,
+    /** Home or Work tapped: directions there. */
+    onGo: (Place) -> Unit,
+    /** Home or Work held: its place card. */
     onPlace: (Place) -> Unit,
     onQuery: (String) -> Unit,
     onSearch: () -> Unit,
@@ -176,6 +230,13 @@ fun HomeContent(
     onNorthUp: () -> Unit = {},
     /** The search bar's mic: opens Search listening. */
     onVoice: () -> Unit = {},
+    /** "Set Home" or "Set Work": search, picking that place. */
+    onSetShortcut: (PlaceRole) -> Unit = {},
+    /** A list chip: the Saved screen with that list open. */
+    onList: (String) -> Unit = { onSavedLists() },
+    /** "Hold Home for its card", once; null hides it. */
+    holdHint: String? = null,
+    onDismissHoldHint: () -> Unit = {},
 ) {
     val c = M.colors
     // The mockup's floats sit 52dp from the top (12dp under its 40dp status bar) and the search bar 38dp from the
@@ -228,9 +289,13 @@ fun HomeContent(
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 72.dp + 36.dp + 4.dp),
         )
 
-        // One-tap chips, 14dp above the search bar; they run off the right edge and scroll.
+        // One-tap chips, 14dp above the search bar; they run off the right edge and scroll. Not in the mockup: the
+        // one-time hold hint on the left above them, clear of the credit line on the right.
+        if (holdHint != null) {
+            HoldHintPill(holdHint, onDismissHoldHint, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = bottom + 72.dp + 36.dp + 26.dp))
+        }
         QuickChips(
-            home, work, lists, onPlace, onQuery, onSavedLists, onSearch, parkedCar, onParkedCar,
+            home, work, lists, onGo, onPlace, onQuery, onList, onSetShortcut, parkedCar, onParkedCar,
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = bottom + 72.dp - CHIP_SHADOW_ROOM),
         )
         SearchBar(
@@ -248,10 +313,11 @@ private fun QuickChips(
     home: Shortcut,
     work: Shortcut,
     lists: List<ListWithPlaces>,
+    onGo: (Place) -> Unit,
     onPlace: (Place) -> Unit,
     onQuery: (String) -> Unit,
-    onSavedLists: () -> Unit,
-    onSetShortcut: () -> Unit,
+    onList: (String) -> Unit,
+    onSetShortcut: (PlaceRole) -> Unit,
     parkedCar: String?,
     onParkedCar: () -> Unit,
     modifier: Modifier,
@@ -270,22 +336,46 @@ private fun QuickChips(
                 sub = parkedCar.substringAfter(" ", "").ifEmpty { null }, onClick = onParkedCar,
             )
         }
+        // Tap to go, hold for the card; unset, they pick the place in search.
         PillChip(
             if (home.place != null) "Home" else "Set Home", icon = CalmIcons.Home, iconTint = c.accentIcon,
-            sub = home.minutes?.takeIf { home.place != null }?.let { "$it min" },
-            onClick = { home.place?.let(onPlace) ?: onSetShortcut() },
+            sub = chipTime(home.minutes)?.takeIf { home.place != null },
+            onClick = { home.place?.let(onGo) ?: onSetShortcut(PlaceRole.HOME) },
+            onLongClick = home.place?.let { p -> { onPlace(p) } },
+            onLongClickLabel = "Open Home's card",
         )
         PillChip(
             if (work.place != null) "Work" else "Set Work", icon = CalmIcons.Brief, iconTint = ListColours.Green,
-            sub = work.minutes?.takeIf { work.place != null }?.let { "$it min" },
-            onClick = { work.place?.let(onPlace) ?: onSetShortcut() },
+            sub = chipTime(work.minutes)?.takeIf { work.place != null },
+            onClick = { work.place?.let(onGo) ?: onSetShortcut(PlaceRole.WORK) },
+            onLongClick = work.place?.let { p -> { onPlace(p) } },
+            onLongClickLabel = "Open Work's card",
         )
         PillChip("Coffee", icon = CalmIcons.Cup, iconTint = c.ink2, onClick = { onQuery("Coffee") })
         PillChip("Fuel", icon = CalmIcons.Fuel, iconTint = c.ink2, onClick = { onQuery("Fuel") })
         for ((list, _) in lists) {
-            ListPillChip(list.name, list.colour.color, onClick = onSavedLists)
+            ListPillChip(list.name, list.colour.color, onClick = { onList(list.id) })
         }
         Spacer(Modifier.width(6.dp))
+    }
+}
+
+/**
+ * "Hold Home for its card": the drag hint's look (a `.pillchip` in reverse: ink fill, ground-coloured text) with a
+ * small cross. Tapping anywhere on it closes it for good.
+ */
+@Composable
+private fun HoldHintPill(text: String, onDismiss: () -> Unit, modifier: Modifier) {
+    val c = M.colors
+    val shape = RoundedCornerShape(17.dp)
+    Row(
+        modifier.height(34.dp).floatShadow(shape, c.shadow).background(c.ink, shape).clip(shape)
+            .clickable(onClickLabel = "Close tip", onClick = onDismiss).padding(start = 14.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(text, style = M.type.chip.copy(color = c.background), maxLines = 1)
+        Icon(CalmIcons.Close, null, tint = c.background, modifier = Modifier.size(13.dp))
     }
 }
 
@@ -338,7 +428,8 @@ private fun HomePreview(c: MeridianColors) {
                 suburb = "Newtown", temperature = "22°",
                 home = Shortcut(home, 12), work = Shortcut(work, 25),
                 lists = withPlaces(MockupSeed.lists, MockupSeed.places),
-                onPlace = {}, onQuery = {}, onSearch = {}, onSavedLists = {}, onLayers = {}, onLocate = {}, onProfile = {},
+                onGo = {}, onPlace = {}, onQuery = {}, onSearch = {}, onSavedLists = {}, onLayers = {}, onLocate = {}, onProfile = {},
+                holdHint = holdHint(home = true, work = true).takeIf { !c.dark },
                 parkedCar = "Car \u00B7 350 m".takeIf { c.dark },
             )
         }

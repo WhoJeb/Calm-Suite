@@ -92,4 +92,27 @@ class ListPickerTest {
         assertNull(savedPlaceAt(MapEvent.PinTap(PinGroups.SEARCH, saved.id.toString()), lists))
         assertNull(savedPlaceAt(MapEvent.Tap(saved.point), lists))
     }
+
+    @Test
+    fun `Home's row says which place it would replace`() {
+        val smithSt = Place(LatLng(-34.92, 138.6), address = app.calm.maps.core.place.Address(houseNumber = "12", street = "Smith St", locality = "Unley"),
+            source = PlaceSource.GNAF, id = UUID.randomUUID(), label = "Home")
+        assertEquals("One place, one tap from the map", roleLine(current = null, place = place))
+        assertEquals("Replaces 12 Smith St", roleLine(current = smithSt, place = place))
+        // The place that is Home already: nothing to replace.
+        assertEquals("One place, one tap from the map", roleLine(current = smithSt, place = smithSt.copy(note = "Side gate")))
+        // A named place goes by its name; a bare pin is "a pin".
+        assertEquals("Replaces Marlowe & Finch", roleLine(current = place.copy(id = UUID.randomUUID()), place = smithSt))
+        val pin = Place(LatLng(-34.9, 138.5), source = PlaceSource.USER, id = UUID.randomUUID(), label = "Work")
+        assertEquals("Replaces a pin", roleLine(current = pin, place = place))
+    }
+
+    @Test
+    fun `a place's plain name is its name, else its street address`() {
+        assertEquals("Marlowe & Finch", plainName(place))
+        val unit = Place(LatLng(-34.92, 138.6), address = app.calm.maps.core.place.Address(unit = "3", houseNumber = "12", street = "Smith St"), source = PlaceSource.GNAF, label = "Home")
+        assertEquals("3/12 Smith St", plainName(unit))
+        assertEquals("Unley", plainName(Place(LatLng(-34.9, 138.5), address = app.calm.maps.core.place.Address(locality = "Unley"), source = PlaceSource.USER)))
+        assertNull(plainName(Place(LatLng(-34.9, 138.5), source = PlaceSource.USER, label = "Home")))
+    }
 }

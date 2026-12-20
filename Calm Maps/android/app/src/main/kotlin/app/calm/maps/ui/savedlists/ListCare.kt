@@ -8,13 +8,25 @@ import app.calm.maps.core.place.Place
  * places the Saved screen lists as "Other saved places", and the words of Delete and Undo.
  */
 
+/**
+ * What a place is called when its label is a role's ("Home"): its own name, else its street address ("3/12 Smith St"),
+ * else its suburb; null for a bare pin. "Replaces 12 Smith St", "Home is now 12 Smith St".
+ */
+fun plainName(place: Place): String? = place.name ?: streetAddress(place) ?: place.address.locality
+
+/** "3/12 Smith St", or null with no street. */
+private fun streetAddress(place: Place): String? {
+    val a = place.address
+    return listOfNotNull(a.unit?.let { "$it/" }, a.houseNumber, a.street).joinToString(" ").replace("/ ", "/").ifBlank { null }
+}
+
 /** A saved place's name as the screens show it: the user's label, else its own name, else its street. */
 fun placeTitle(place: Place): String = place.label ?: place.name ?: place.address.street ?: "Pin"
 
 /** "12 Smith St, Newtown NSW 2042", or null for a pin with no address. */
 internal fun shareAddress(place: Place): String? {
     val a = place.address
-    val street = listOfNotNull(a.unit?.let { "$it/" }, a.houseNumber, a.street).joinToString(" ").replace("/ ", "/").ifBlank { null }
+    val street = streetAddress(place)
     val area = listOfNotNull(a.locality, a.state, a.postcode).joinToString(" ").ifBlank { null }
     return listOfNotNull(street, area).joinToString(", ").ifBlank { null }
 }

@@ -3,6 +3,7 @@ package app.calm.maps.ui
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.data.places.PlaceRole
 
 /**
  * Where the app is: one entry per screen, carrying what that screen shows. The shared map stays behind all of
@@ -15,9 +16,15 @@ sealed interface Screen {
     /**
      * Mockup 02. [query] is the text in the box when the screen opens (a pasted link, a chip's word). With
      * [pickStop], it was opened by the route preview's "+ Stop": the chosen result joins the trip being planned.
-     * With [voice], it was opened by Home's mic and starts listening straight away.
+     * With [voice], it was opened by Home's mic and starts listening straight away. With [pickRole], it was opened by
+     * Home's "Set Home" or "Set Work": the chosen result becomes Home or Work (ADR 0006 amendment 2026-12-20 (2)).
      */
-    data class Search(val query: String = "", val pickStop: Boolean = false, val voice: Boolean = false) : Screen
+    data class Search(
+        val query: String = "",
+        val pickStop: Boolean = false,
+        val voice: Boolean = false,
+        val pickRole: PlaceRole? = null,
+    ) : Screen
 
     /** Mockup 03. */
     data class PlaceCard(val place: Place) : Screen
@@ -37,8 +44,8 @@ sealed interface Screen {
     /** Mockup 07. */
     data object Layers : Screen
 
-    /** Mockup 08. */
-    data object SavedLists : Screen
+    /** Mockup 08. [openList] is the list to open with (a list chip on Home); null opens with every list closed. */
+    data class SavedLists(val openList: String? = null) : Screen
 
     /** Offline maps: city downloads (not in the mockups; built from their parts). From Layers and Home's profile button. */
     data object Downloads : Screen

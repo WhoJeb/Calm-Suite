@@ -59,6 +59,13 @@ import androidx.compose.ui.unit.sp
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.data.trips.TripPlanner
+import app.calm.maps.data.places.PlaceRole
+import app.calm.maps.ui.droppedpin.DroppedPinUi
+import app.calm.maps.ui.home.PickedNotice
+import app.calm.maps.ui.home.PickedNotices
+import app.calm.maps.ui.home.pickTitle
+import app.calm.maps.ui.home.pickedText
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -114,6 +121,10 @@ import kotlinx.coroutines.launch
  *
  * Opened by the route preview's "+ Stop" ([Screen.Search.pickStop]), it picks a stop instead: tapping a result adds it
  * to the trip being planned ([TripPlanner]) and goes back to the preview, and there is no "Drop a pin instead".
+ *
+ * Opened by Home's "Set Home" or "Set Work" ([Screen.Search.pickRole]), it picks that place (ADR 0006 amendment
+ * 2026-12-20 (2)): "Choose your Home" above the results, "Use where I am" when there is a fix, and tapping a result
+ * makes it Home and goes back to Home, which says so with Undo ([PickedNotices]). No pin, no teaching words.
  *
  * The mic in the box (or Home's, which opens this screen with [Screen.Search.voice]) searches by voice
  * ([VoiceSearch]): what was heard is cleaned up (`VoiceQuery`) and put in the box, so it is searched exactly like
@@ -187,7 +198,29 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
         if (granted) voice.start() else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
 
+    // Pick mode: the place becomes Home or Work; Home shows "Home is now 12 Smith St · Undo".
+    val pickRole = state.pickRole
+    suspend fun pickAs(role: PlaceRole, place: Place) {
+        val before = (if (role == PlaceRole.HOME) repository.home else repository.work).first()
+        val stored = repository.setHomeOrWork(place, role)
+        PickedNotices.post(
+            PickedNotice(pickedText(role, stored)) {
+                when {
+                    before == null -> repository.clearHomeOrWork(role)
+                    before.id != stored.id -> repository.setHomeOrWork(before, role)
+                }
+            },
+        )
+        navigator.back()
+    }
+    val latestFix by container.location.latest.collectAsState()
+    val here = remember(latestFix) { if (pickRole != null) location.lastKnown() else null }
+
     fun open(place: Place) {
+        if (pickRole != null && teaching == null) {
+            scope.launch { pickAs(pickRole, place) }
+            return
+        }
         (teaching as? TeachStep.PickPlace)?.let { step ->
             // Teaching a word for a particular place: it is stored (so the word has an id to stand for), then taught.
             scope.launch {
@@ -310,11 +343,12 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
         },
         onBack = { navigator.back() },
         onClear = { if (model.field.text.isEmpty()) navigator.back() else { model.clear(); focus.requestFocus() } },
-        onDropPin = if (state.pickStop) null else ({ navigator.replace(Screen.DroppedPin(model.origin)) }),
+        onDropPin = if (state.pickStop || pickRole != null) null else ({ navigator.replace(Screen.DroppedPin(model.origin)) }),
         onSearchKey = { keyboard?.hide() },
         placeholder = when {
             picking != null -> "Search for the place you meant"
             state.pickStop -> "Search for a stop"
+            pickRole != null -> "Search for an address or place"
             else -> "Search places or addresses"
         },
         sheet = sheet,
@@ -326,13 +360,25 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
                     model.field = TextFieldValue(step.term, TextRange(step.term.length))
                 })
             }
+        } ?: pickRole?.let { role ->
+            {
+                // "Use where I am": the spot itself, with the address standing there when there is one.
+                PickHeader(pickTitle(role), onHere = here?.let { point ->
+                    {
+                        scope.launch {
+                            val nearest = model.engine.nearestAddress(point, useOnline = true)
+                            pickAs(role, DroppedPinUi.placeFor(point, nearest))
+                        }
+                    }
+                })
+            }
         },
-        onTeach = if (teaching == null) ({ term ->
+        onTeach = if (teaching == null && pickRole == null) ({ term ->
             teaching = TeachStep.Choose(term)
             keyboard?.hide()
             focusManager.clearFocus()
         }) else null,
-        onYourWords = if (teaching == null) ({ yourWords = true; keyboard?.hide(); focusManager.clearFocus() }) else null,
+        onYourWords = if (teaching == null && pickRole == null) ({ yourWords = true; keyboard?.hide(); focusManager.clearFocus() }) else null,
         focusRequester = focus,
         onVisibleHeight = { map.setInsets(MapInsets(bottom = it.value)) },
         onVoice = ::startVoice,

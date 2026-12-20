@@ -131,7 +131,7 @@ private data class ListEdit(val listId: String, val draft: NewListDraft, val foc
  * removes it from the open list or deletes it. Every removal shows the Undo snackbar.
  */
 @Composable
-fun SavedListsScreen(navigator: Navigator) {
+fun SavedListsScreen(state: Screen.SavedLists, navigator: Navigator) {
     val map = LocalMapController.current
     val context = LocalContext.current
     val repository = LocalAppContainer.current.savedPlaces
@@ -139,7 +139,8 @@ fun SavedListsScreen(navigator: Navigator) {
     val scope = rememberCoroutineScope()
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
     var visible by remember { mutableStateOf(0.dp) }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    // A list chip on Home opens the screen with its list open.
+    var openId by rememberSaveable { mutableStateOf(state.openList) }
 
     val lists by repository.lists.collectAsState(initial = emptyList())
     val places by repository.places.collectAsState(initial = emptyList())
