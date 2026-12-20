@@ -7,7 +7,7 @@ import app.calm.maps.data.places.SaveChoice
 import app.calm.maps.data.places.SavedList
 import app.calm.maps.data.places.SavedPlacesRepository
 
-/** A list being made inside the picker (or from Saved lists' "New list"): its name, colour and icon. */
+/** A list being made inside the picker (or from Saved lists' "New list"), or edited: its name, colour and icon. */
 data class NewListDraft(
     val name: String = "",
     val colour: ListColour = ListColour.ROSE,
@@ -24,6 +24,9 @@ data class NewListDraft(
             colour = ListColour.entries.minBy { c -> existing.count { it.colour == c } },
             icon = PICKABLE_ICONS.minBy { i -> existing.count { it.icon == i } },
         )
+
+        /** [list] as it is now, to rename it or give it another colour and icon. */
+        fun of(list: SavedList): NewListDraft = NewListDraft(list.name, list.colour, list.icon)
 
         /** The icons a list can take (Home's house belongs to Home, so it isn't offered). */
         val PICKABLE_ICONS: List<ListIcon> = ListIcon.entries - ListIcon.HOME

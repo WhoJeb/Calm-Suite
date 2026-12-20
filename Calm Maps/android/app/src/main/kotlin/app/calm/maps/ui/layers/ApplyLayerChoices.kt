@@ -30,10 +30,11 @@ fun ApplyLayerChoices(map: MapController, settings: LayerSettings, places: Saved
     }
     ApplyRainRadar(map, choices.isOn(MapLayer.RAIN_RADAR))
     val withPlaces = remember(lists, all) { lists?.let { l -> all?.let { withPlaces(l, it) } } }
-    // Home and Work are roles, not lists: they (and places saved in no list) draw as the user's own pins.
+    // Home and Work are roles, not lists: they (and places saved in no list) draw as the user's own pins. Keyed on
+    // every saved place too, so a place in no list redraws or goes when it changes, not only when a list does.
     val home by places.home.collectAsState(initial = null)
     val work by places.work.collectAsState(initial = null)
-    LaunchedEffect(map, withPlaces, choices.savedPins, choices.pinStyle, home, work) {
+    LaunchedEffect(map, withPlaces, all, choices.savedPins, choices.pinStyle, home, work) {
         withPlaces?.let {
             map.showSavedLists(
                 it, choices.savedPins, places = all.orEmpty(), homeId = home?.id?.toString(), workId = work?.id?.toString(),

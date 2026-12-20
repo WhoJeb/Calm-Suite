@@ -53,6 +53,7 @@ object PlaceRows {
             addressKey = place.addressKey,
             createdAt = (place.createdAt ?: now).toEpochMilli(),
             updatedAt = now.toEpochMilli(),
+            kept = place.kept,
         )
     }
 
@@ -89,6 +90,7 @@ object PlaceRows {
         attributes = runCatching { json.decodeFromString(attributesSerializer, row.attributes) }.getOrDefault(emptyMap()),
         createdAt = Instant.ofEpochMilli(row.createdAt),
         updatedAt = Instant.ofEpochMilli(row.updatedAt),
+        kept = row.kept,
     )
 
     fun toEntity(list: SavedList, position: Int, now: Instant) = SavedListEntity(
@@ -159,7 +161,7 @@ object StoredPlaces {
 
     /**
      * The ids to prune: places past the [cap] most recently used that nothing keeps. A place is kept by a list, a
-     * label or note, being an address fix ([Place.isOwn]) or by holding a role ([keep]).
+     * label or note, being an address fix or kept ([Place.isOwn]), or by holding a role ([keep]).
      */
     fun toPrune(stored: List<Place>, keep: Set<UUID>, cap: Int = RECENTS_CAP): List<UUID> =
         stored.sortedWith(compareByDescending<Place> { it.lastUsed ?: java.time.Instant.MIN }.thenByDescending { it.updatedAt })

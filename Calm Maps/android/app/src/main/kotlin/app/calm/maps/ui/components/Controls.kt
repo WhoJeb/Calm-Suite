@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -159,13 +160,14 @@ fun PrimaryButton(
     }
 }
 
-/** `.btn-out`: an outlined 44dp button with a peach icon (Save, Share, Call, Web). */
+/** `.btn-out`: an outlined 44dp button with a peach icon (Save, Share, Call, Web). Faded, and not tappable, when not [enabled]. */
 @Composable
-fun OutlinedButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun OutlinedButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
     val c = M.colors
     val shape = RoundedCornerShape(22.dp)
     Row(
-        modifier.height(44.dp).border(1.dp, c.hairline, shape).clip(shape).clickable(onClick = onClick).padding(horizontal = 12.dp),
+        modifier.alpha(if (enabled) 1f else 0.4f).height(44.dp).border(1.dp, c.hairline, shape).clip(shape)
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
     ) {

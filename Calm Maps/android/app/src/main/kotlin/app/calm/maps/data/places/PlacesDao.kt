@@ -62,6 +62,13 @@ interface PlacesDao {
     @Query("DELETE FROM place_list WHERE placeId = :placeId")
     suspend fun clearMemberships(placeId: String)
 
+    @Query("DELETE FROM place_list WHERE placeId = :placeId AND listId = :listId")
+    suspend fun removeMembership(placeId: String, listId: String)
+
+    /** Deletes a list; its memberships go with it (the foreign key cascades), its places stay. */
+    @Query("DELETE FROM saved_list WHERE id = :id")
+    suspend fun deleteList(id: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMemberships(rows: List<PlaceListEntity>)
 
