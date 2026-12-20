@@ -37,8 +37,11 @@ sealed interface Screen {
      */
     data class RoutePreview(val trip: Trip) : Screen
 
-    /** Mockup 06. */
-    data class Navigation(val trip: Trip) : Screen
+    /**
+     * Mockup 06. [start] is a start the user chose on the route preview, for when this screen has to route the drive
+     * itself (Driver mode's "Your route to …"); null means from the phone's position.
+     */
+    data class Navigation(val trip: Trip, val start: LatLng? = null) : Screen
 
     /** Mockup 07. */
     data object Layers : Screen

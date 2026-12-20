@@ -128,7 +128,7 @@ private fun Picker(navigator: Navigator) {
     /** Pace notes on, then on to navigation, which starts the drive if it isn't going yet. */
     fun ride(option: RouteOption) {
         RoutePacing.set(true)
-        navigator.open(Screen.Navigation(option.trip))
+        navigator.open(Screen.Navigation(option.trip, start = option.start))
     }
     roadNoteFor?.let { option ->
         RoadPaceNoteDialog {

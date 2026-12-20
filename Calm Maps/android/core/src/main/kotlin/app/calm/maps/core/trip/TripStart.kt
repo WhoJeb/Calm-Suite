@@ -1,6 +1,7 @@
 package app.calm.maps.core.trip
 
 import app.calm.maps.core.geo.Geo
+import app.calm.maps.core.geo.LatLng
 
 /*
  * Where a planned trip starts before there's a fix (ADR 0007 amendment 2026-12-20 (2)). The route preview never
@@ -74,6 +75,34 @@ fun Trip.routedFrom(start: TripStart): RoutedPlan? = if (start.canRoute) routed(
 fun Trip.withStart(stop: Stop): Trip {
     val at = stops.indexOfFirst { it.isHere }
     return if (at < 0) add(stop, at = 0) else copy(stops = stops.toMutableList().apply { set(at, stop) })
+}
+
+/** The place the user chose to start from ("Choose a start"); null when the plan starts from "Your location". */
+val Trip.chosenStart: LatLng?
+    get() = if (stops.none { it.isHere }) stops.firstOrNull()?.position else null
+
+/**
+ * Where a drive starts when the navigation screen has to route it itself (reopened with no drive, or Driver mode's
+ * "Your route to …"): a chosen start first, else a fix; with neither it waits, saying why, and never uses the map's
+ * centre (ADR 0007 amendment 2026-12-20 (2)).
+ */
+sealed interface DriveStart {
+    data class From(val position: LatLng) : DriveStart
+
+    /** No start yet: [start] is [TripStart.WAITING] or [TripStart.LOCATION_OFF]. */
+    data class Wait(val start: TripStart) : DriveStart {
+        /** What the waiting card says. */
+        val message: String get() = start.hereLabel.orEmpty()
+    }
+
+    companion object {
+        fun of(chosen: LatLng?, fix: LatLng?, allowed: Boolean): DriveStart = when {
+            chosen != null -> From(chosen)
+            fix != null -> From(fix)
+            allowed -> Wait(TripStart.WAITING)
+            else -> Wait(TripStart.LOCATION_OFF)
+        }
+    }
 }
 
 /**

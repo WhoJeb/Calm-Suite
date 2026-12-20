@@ -126,4 +126,5 @@ The route preview used to start "Your location" at the map's centre until a fix 
 - **Location is off:** permission was refused. The row says "Location is off". The sheet offers **Allow** (the system prompt, or the app's settings page if Android won't show the prompt again) and **Choose a start**. The route preview no longer asks for location on its own when it opens.
 - **Choose a start** opens search, as "+ Stop" does. The chosen place takes the place of "Your location", and the trip is routed from it. It is offered while waiting, too.
 - A fix is "now" if it is under 2 minutes old. Older last known positions are never routed from.
+- **The navigation screen follows the same rule** when it has to route a drive itself (reopened with no drive, or Driver mode's "Your route to …"). It uses the plan's chosen start if there is one, else a fix. With neither it shows "Waiting for your location" (or "Location is off") and keeps waiting. It never uses the map's centre. `:core` `DriveStart` decides it, and is tested.
 - `:core` `TripStart` decides which start is used and what the row and sheet say, and is tested.

@@ -13,6 +13,7 @@ import app.calm.maps.BuildConfig
 import app.calm.maps.data.location.PlatformLocationSource
 import app.calm.maps.service.ActiveDrive
 import app.calm.maps.core.drivermode.ShownCall
+import app.calm.maps.core.trip.DriveStart
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.drivermode.RoutePacing
 import app.calm.maps.ui.drivermode.PaceCallPill
@@ -169,12 +170,27 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())
     }
 
-    // No drive for this trip (the app was closed and reopened): route from here and start one.
-    LaunchedEffect(state.trip) {
+    // No drive for this trip (reopened, or Driver mode's "Your route to …"): route from a chosen start or a fix and
+    // start one. With neither it waits, saying why ("Waiting for your location"), never from the map's centre.
+    LaunchedEffect(state.trip, state.start) {
         if (ActiveDrive.drive.value?.trip == state.trip) return@LaunchedEffect
+        var from: LatLng? = null
+        while (from == null) {
+            val allowed = container.location.hasPermission()
+            val fix = if (state.start == null && allowed) container.location.current()?.position else null
+            when (val start = DriveStart.of(state.start, fix, allowed)) {
+                is DriveStart.From -> from = start.position
+                is DriveStart.Wait -> {
+                    error = start.message
+                    // current() has already waited for a fix; with location off, look again in a moment.
+                    if (!allowed) delay(PERMISSION_POLL_MILLIS)
+                }
+            }
+        }
+        val origin = from ?: return@LaunchedEffect
+        error = null
         try {
-            val start = container.location.current()?.position ?: map.camera.value.target
-            val fresh = container.routing.routes(start, state.trip, LocalDateTime.now(container.clock), choices = false)
+            val fresh = container.routing.routes(origin, state.trip, LocalDateTime.now(container.clock), choices = false)
                 .firstOrNull() ?: throw RoutingException("No route found")
             ActiveDrive.start(context, state.trip, fresh)
         } catch (e: RoutingException) {
@@ -339,6 +355,9 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
 
 /** Search along the route re-measures after the car has gone this far. */
 private const val ALONG_REFRESH_METRES = 500.0
+
+/** With location off and no chosen start, how often to look whether it has been allowed. */
+private const val PERMISSION_POLL_MILLIS = 2_000L
 
 /** A typed search waits for typing to pause this long (chips search at once). */
 private const val ALONG_TYPING_PAUSE_MS = 400L

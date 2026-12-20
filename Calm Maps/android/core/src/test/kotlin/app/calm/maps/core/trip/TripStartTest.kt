@@ -111,6 +111,32 @@ class TripStartTest {
         assertEquals(StartFix.Step(use = false, done = true), StartFix.next(fix(accuracy = 10.0, north = 10.0), rough, 20_000))
     }
 
+    @Test
+    fun aPlanWithAChosenStartSaysWhereItStarts() {
+        assertEquals(work.position, plan.withStart(work).chosenStart)
+        assertNull(plan.chosenStart, "\"Your location\" isn't a chosen start")
+        assertNull(plan.reverse().chosenStart)
+    }
+
+    @Test
+    fun aDriveThatRoutesItselfStartsFromAChosenStartFirst() {
+        val fixAt = LatLng(-34.90, 138.62)
+        assertEquals(DriveStart.From(work.position), DriveStart.of(chosen = work.position, fix = fixAt, allowed = true))
+        assertEquals(DriveStart.From(work.position), DriveStart.of(chosen = work.position, fix = null, allowed = false))
+    }
+
+    @Test
+    fun aDriveThatRoutesItselfStartsFromAFixAndOtherwiseWaitsNeverTheMapCentre() {
+        val fixAt = LatLng(-34.90, 138.62)
+        assertEquals(DriveStart.From(fixAt), DriveStart.of(chosen = null, fix = fixAt, allowed = true))
+        val waiting = DriveStart.of(chosen = null, fix = null, allowed = true)
+        assertEquals(DriveStart.Wait(TripStart.WAITING), waiting)
+        assertEquals("Waiting for your location", (waiting as DriveStart.Wait).message)
+        val off = DriveStart.of(chosen = null, fix = null, allowed = false)
+        assertEquals(DriveStart.Wait(TripStart.LOCATION_OFF), off)
+        assertEquals("Location is off", (off as DriveStart.Wait).message)
+    }
+
     private val origin = LatLng(-34.92, 138.60)
 
     /** A fix [north] metres north of [origin]. */
