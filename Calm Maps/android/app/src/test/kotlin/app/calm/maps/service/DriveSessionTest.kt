@@ -1,5 +1,6 @@
 package app.calm.maps.service
 
+import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.geo.LatLng
 import app.calm.maps.core.geo.METRES_PER_DEGREE
 import app.calm.maps.core.guidance.GuidanceText
@@ -30,6 +31,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.cos
 
 class DriveSessionTest {
@@ -48,6 +50,7 @@ class DriveSessionTest {
         fixedLimits: RouteSpeedLimits? = null,
         demo: DemoDrive? = null,
         trip: Trip = this.trip,
+        alerts: Flow<List<Alert>>? = null,
     ) = DriveSession(
         trip = trip,
         route = route,
@@ -57,8 +60,10 @@ class DriveSessionTest {
         text = GuidanceText(),
         clock = clock,
         fixedLimits = fixedLimits,
-        alerts = { listOfNotNull(demo?.camera) },
+        alerts = alerts ?: flowOf(listOfNotNull(demo?.camera)),
         demo = demo != null,
+        // The test's own dispatcher, so the alerts are ready in the test's time.
+        work = EmptyCoroutineContext,
     )
 
     @Test
@@ -92,6 +97,28 @@ class DriveSessionTest {
         c2.cancel()
         assertTrue("the chip shows on several frames", frames.count { it.alert != null } > 1)
         assertEquals(listOf("demo-camera"), chimes)
+    }
+
+    @Test
+    fun `starting a drive doesn't look at the alerts, they are worked out once it runs`() = runTest {
+        // Starting used to find every alert on the route there and then, on the main thread: with SA's street sites
+        // on the phone that froze the app as Start was tapped (ANR, 2026-12-20).
+        val route = kingSt()
+        val demo = DemoDrive(route)
+        var looked = 0
+        val alerts = flow {
+            looked++
+            emit(listOfNotNull(demo.camera))
+        }
+        val s = session(route, demo.fixes(), fixedLimits = demo.limits, demo = demo, alerts = alerts)
+        assertEquals("nothing looked at while starting", 0, looked)
+        assertEquals("and no chip until they're worked out", null, s.frames.value.alert)
+        val frames = mutableListOf<NavFrame>()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) { s.frames.collect { frames += it } }
+        s.run()
+        collector.cancel()
+        assertEquals("looked at once for the one route", 1, looked)
+        assertTrue("then the chip shows", frames.any { it.alert?.alert?.id == "demo-camera" })
     }
 
     @Test

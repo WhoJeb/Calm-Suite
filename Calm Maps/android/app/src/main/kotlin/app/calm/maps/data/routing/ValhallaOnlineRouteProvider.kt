@@ -5,9 +5,11 @@ import app.calm.maps.core.trip.Avoid
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import kotlin.math.abs
 
@@ -60,7 +62,8 @@ class ValhallaOnlineRouteProvider(
     ): List<Route> {
         val body = ValhallaJson.request(start, trip, departure, alternates, avoid).toString()
         val answer = limiter.throttle { post(settings.valhallaBaseUrl.trimEnd('/') + "/route", body) }
-        return ValhallaJson.routes(answer, stopNames)
+        // A long route's answer is a lot of JSON and shape to read: not on the main thread (the route preview asks here).
+        return withContext(Dispatchers.Default) { ValhallaJson.routes(answer, stopNames) }
     }
 
     companion object {

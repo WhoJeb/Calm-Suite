@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -158,10 +159,13 @@ class CameraListRepository(
     private val refreshLock = Mutex()
     private val loadLock = Mutex()
 
-    /** Updates whenever a list is loaded or fetched, or a state is turned on or off. */
+    /**
+     * Updates whenever a list is loaded or fetched, or a state is turned on or off. Put together off the main thread:
+     * with SA's street sites and camera usage on the phone, a snapshot is thousands of alerts.
+     */
     val data: Flow<DrivingDataSnapshot> = combine(
         internal, settings.enabledStates, settings.hotspotWindow, settings.showAllApprovedSites,
-    ) { i, enabled, window, showAll -> build(i, enabled, window, showAll) }
+    ) { i, enabled, window, showAll -> build(i, enabled, window, showAll) }.flowOn(Dispatchers.Default)
 
     /** The snapshot as it is now. */
     fun current(): DrivingDataSnapshot =
