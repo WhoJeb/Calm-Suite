@@ -1,6 +1,7 @@
 package app.calm.maps.ui.placecard
 
 import android.content.Intent
+import app.calm.maps.ui.theme.CalmShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -209,7 +209,7 @@ private fun DoneContent(outcome: SendOutcome, onOpenUrl: (String) -> Unit, webFa
     }
     Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(42.dp).background(tint.copy(alpha = 0.18f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).background(tint.copy(alpha = 0.18f), CalmShape(13.dp)), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
             }
             Text(heading, style = headingText.copy(color = c.ink))
@@ -232,7 +232,7 @@ private data class Quad(val icon: ImageVector, val tint: Color, val heading: Str
 @Composable
 private fun DetailsField(value: String, onValue: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CalmShape(14.dp)
     Row(
         modifier.fillMaxWidth().heightIn(min = 92.dp).background(c.surface2, shape).border(1.dp, c.hairline, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),

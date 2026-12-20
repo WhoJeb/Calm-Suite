@@ -1,6 +1,7 @@
 package app.calm.maps.ui.layers
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -162,7 +162,7 @@ fun DrivingAlertCardHost(map: MapController) {
 @Composable
 private fun AlertCard(text: AlertCardText, rbt: Boolean, onClose: () -> Unit, onRemove: () -> Unit, modifier: Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(20.dp)
+    val shape = CalmShape(20.dp)
     Row(
         modifier.fillMaxWidth().floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape)
             .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
@@ -178,7 +178,7 @@ private fun AlertCard(text: AlertCardText, rbt: Boolean, onClose: () -> Unit, on
             Text(text.source, style = M.type.fine.copy(fontSize = 11.sp, lineHeight = 14.sp), modifier = Modifier.padding(top = 2.dp))
             if (text.updated.isNotEmpty()) Text(text.updated, style = M.type.fine.copy(fontSize = 11.sp, lineHeight = 14.sp))
             if (rbt) {
-                Tag("Remove", fill = c.surface2, ink = c.ink, modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onRemove))
+                Tag("Remove", fill = c.surface2, ink = c.ink, modifier = Modifier.padding(top = 6.dp).clip(CalmShape(10.dp)).clickable(onClick = onRemove))
             }
         }
         Box(

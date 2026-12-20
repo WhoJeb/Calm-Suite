@@ -1,6 +1,7 @@
 package app.calm.maps.ui.navigation
 
 import android.Manifest
+import app.calm.maps.ui.theme.CalmShape
 import android.content.pm.PackageManager
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
@@ -38,7 +39,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -215,10 +215,11 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         val f = frame ?: return@LaunchedEffect
         map.setUserLocation(UserLocation(f.position, f.bearing, driving = true))
     }
-    LaunchedEffect(frame?.position, following) {
+    val tilt = app.calm.maps.ui.theme.followTilt(FOLLOW_TILT)
+    LaunchedEffect(frame?.position, following, tilt) {
         val f = frame ?: return@LaunchedEffect
         if (following) {
-            map.moveCamera(CameraState(f.position, FOLLOW_ZOOM, f.bearing, FOLLOW_TILT), durationMillis = if (f.demo) DEMO_EASE_MS else FOLLOW_EASE_MS)
+            map.moveCamera(CameraState(f.position, FOLLOW_ZOOM, f.bearing, tilt), durationMillis = if (f.demo) DEMO_EASE_MS else FOLLOW_EASE_MS)
         }
     }
     LaunchedEffect(following, route) {
@@ -428,7 +429,7 @@ internal fun NavigationContent(
             }
         }
 
-        val navbarShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val navbarShape = CalmShape(topStart = 28.dp, topEnd = 28.dp)
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp), verticalAlignment = Alignment.Bottom) {
                 // Speed ring and alert chips (`.float` left 14, bottom 134).
@@ -521,7 +522,7 @@ private fun Stat(value: String, key: String, colour: Color, modifier: Modifier) 
 @Composable
 private fun FloatSquare(icon: ImageVector, description: String, onClick: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CalmShape(16.dp)
     Box(
         Modifier.size(50.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).clip(shape)
             .clickable(onClick = onClick),
@@ -546,7 +547,7 @@ private fun AlertChipPill(chip: AlertChip) {
 @Composable
 private fun AlertPill(icon: ImageVector, label: String, sub: String?) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     Row(
         Modifier.height(34.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -571,7 +572,7 @@ private fun AlertPill(icon: ImageVector, label: String, sub: String?) {
 @Composable
 private fun WaitingCard(message: String) {
     val c = M.colors
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+    val shape = CalmShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
     Box(Modifier.fillMaxWidth().background(c.accent, shape).padding(horizontal = 18.dp, vertical = 22.dp)) {
         Text(
             message,

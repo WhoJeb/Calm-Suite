@@ -1,6 +1,7 @@
 package app.calm.maps.ui.home
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -373,7 +373,7 @@ private fun QuickChips(
 @Composable
 private fun HoldHintPill(text: String, onDismiss: () -> Unit, modifier: Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     Row(
         modifier.height(34.dp).floatShadow(shape, c.shadow).background(c.ink, shape).clip(shape)
             .clickable(onClickLabel = "Close tip", onClick = onDismiss).padding(start = 14.dp, end = 10.dp),
@@ -389,7 +389,7 @@ private fun HoldHintPill(text: String, onDismiss: () -> Unit, modifier: Modifier
 @Composable
 private fun Tip(text: String, onClick: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CalmShape(18.dp)
     Row(
         modifier.fillMaxWidth().floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).clip(shape)
             .clickable(onClick = onClick).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -408,7 +408,7 @@ private fun Tip(text: String, onClick: () -> Unit, onDismiss: () -> Unit, modifi
 @Composable
 private fun ListPillChip(name: String, colour: Color, onClick: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CalmShape(18.dp)
     Row(
         Modifier.height(36.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).clip(shape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp),

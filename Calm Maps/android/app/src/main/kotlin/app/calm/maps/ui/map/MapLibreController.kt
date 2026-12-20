@@ -91,8 +91,10 @@ class MapLibreController(
 
     private val pins = linkedMapOf<String, List<MapPin>>()
     private var routes: List<RouteLine> = emptyList()
+    private var track: Track? = null
     private var baseMap = BaseMap.SIMPLE
-    private var dark = true
+    /** The look's plain map style (MeridianColors.mapStyle); set by the app's theme before the map shows. */
+    private var styleName = "nitro"
     private val visibleLayers = mutableSetOf<MapLayer>()
     private val layerAlerts = mutableMapOf<MapLayer, List<Alert>>()
     private var radar: RadarImages? = null
@@ -152,11 +154,12 @@ class MapLibreController(
         context = null
     }
 
-    /** Dark or light Meridian, from the app's theme. The satellite map is the same in both. */
-    internal fun setDark(dark: Boolean) {
-        if (dark == this.dark) return
-        this.dark = dark
-        if (baseMap == BaseMap.SIMPLE) loadStyle()
+    /** The look's map style, from the app's theme (Meridian dark or light, or a Nitro colourway). */
+    internal fun setStyleName(name: String) {
+        if (name == styleName) return
+        val satelliteBefore = MeridianStyle.assetFor(BaseMap.SATELLITE, styleName)
+        styleName = name
+        if (baseMap == BaseMap.SIMPLE || MeridianStyle.assetFor(BaseMap.SATELLITE, name) != satelliteBefore) loadStyle()
     }
 
     override fun moveTo(target: LatLng, zoom: Double?, animate: Boolean) {
@@ -222,6 +225,11 @@ class MapLibreController(
     override fun setRoutes(routes: List<RouteLine>) {
         this.routes = routes
         applyRoutes()
+    }
+
+    override fun setTrack(track: Track?) {
+        this.track = track
+        applyTrack()
     }
 
     override fun setBaseMap(baseMap: BaseMap) {
@@ -308,14 +316,21 @@ class MapLibreController(
         val local = chooseLocalMap()
         localMap = local
         val basemap = local?.let { MapSources.localBasemapUrl(it.path) } ?: MapSources.BASEMAP_URL
-        val loaded = MeridianStyle.load(ctx.assets, baseMap, dark, basemapUrl = basemap)
+        val loaded = MeridianStyle.load(ctx.assets, baseMap, styleName, basemapUrl = basemap)
         meridian = loaded
+        // The marker in the look's colours; the new style asks for its images again.
+        locationImages = LocationMarker(
+            density,
+            runCatching { android.graphics.Color.parseColor(loaded.color("teal")) }.getOrDefault(android.graphics.Color.rgb(0x9D, 0xDC, 0xDE)),
+            runCatching { android.graphics.Color.parseColor(loaded.color("bg")) }.getOrDefault(android.graphics.Color.rgb(0x0B, 0x14, 0x20)),
+        )
         m.setStyle(Style.Builder().fromJson(loaded.json)) { s ->
             style = s
             addUserLocationLayer(s)
             applyUserLocation()
             applyPins()
             applyRoutes()
+            applyTrack()
             MapLayer.entries.forEach(::applyAlerts)
             applyRadar()
             applyLayers()
@@ -366,6 +381,31 @@ class MapLibreController(
             Feature.fromGeometry(route.points.toLineString()).apply {
                 addStringProperty(PROP_ID, route.id)
                 addBooleanProperty(PROP_SELECTED, route.selected)
+            }
+        }
+        source.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    /** The racetrack's features (`calm-racing` in build_styles.py's racing_layers): track, edges, kerbs, line, apexes. */
+    private fun applyTrack() {
+        val source = style?.getSourceAs<GeoJsonSource>(RACING_SOURCE) ?: return
+        val t = track
+        if (t == null || t.centre.size < 2) {
+            source.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+            return
+        }
+        fun line(points: List<LatLng>, kind: String, phase: String? = null) =
+            Feature.fromGeometry(points.toLineString()).apply {
+                addStringProperty(PROP_KIND, kind)
+                phase?.let { addStringProperty(PROP_PHASE, it) }
+            }
+        val features = buildList {
+            add(line(t.centre, "track"))
+            t.line?.let { r ->
+                listOf(r.leftEdge, r.rightEdge).filter { it.size >= 2 }.forEach { add(line(it, "edge")) }
+                r.kerbs.filter { it.size >= 2 }.forEach { add(line(it, "kerb")) }
+                r.parts.filter { it.points.size >= 2 }.forEach { add(line(it.points, "line", it.phase.name)) }
+                r.apexes.forEach { a -> add(Feature.fromGeometry(a.toPoint()).apply { addStringProperty(PROP_KIND, "apex") }) }
             }
         }
         source.setGeoJson(FeatureCollection.fromFeatures(features))
@@ -557,6 +597,9 @@ class MapLibreController(
         private const val PIN_SOURCE = "calm-pins"
         private const val PIN_LAYER = "calm-pins"
         private const val ROUTE_SOURCE = "calm-routes"
+        private const val RACING_SOURCE = "calm-racing"
+        private const val PROP_KIND = "kind"
+        private const val PROP_PHASE = "phase"
         private const val LOCATION_SOURCE = "calm-location"
         private const val LOCATION_LAYER = "calm-location"
         private const val PROP_BEARING = "bearing"

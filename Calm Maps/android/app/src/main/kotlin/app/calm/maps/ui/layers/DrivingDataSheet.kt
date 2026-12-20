@@ -1,6 +1,7 @@
 package app.calm.maps.ui.layers
 
 import app.calm.maps.ui.theme.CalmIcons
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -263,7 +263,7 @@ private fun HomeStateRow(home: HomeState?, onChoose: (AuState?) -> Unit) {
                 Text(homeStateTitle(home), style = M.type.chip.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink))
                 Text(homeStateSource(home), style = M.type.small.copy(fontSize = 12.5.sp, lineHeight = 16.sp), modifier = Modifier.padding(top = 2.dp))
             }
-            val shape = RoundedCornerShape(15.dp)
+            val shape = CalmShape(15.dp)
             Box(
                 Modifier.height(30.dp).border(1.dp, c.hairline, shape).clip(shape).clickable { open = !open }.padding(horizontal = 11.dp),
                 contentAlignment = Alignment.Center,
@@ -402,7 +402,7 @@ private fun StateRow(
                     modifier = Modifier.padding(top = 2.dp))
             }
             if (readable && status.enabled) {
-                val shape = RoundedCornerShape(15.dp)
+                val shape = CalmShape(15.dp)
                 Box(
                     Modifier.height(30.dp).border(1.dp, c.hairline, shape).clip(shape)
                         .clickable(enabled = !status.updating) { onUpdateNow(status.state) }.padding(horizontal = 11.dp),

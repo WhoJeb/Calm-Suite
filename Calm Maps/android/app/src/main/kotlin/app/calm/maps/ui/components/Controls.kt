@@ -1,6 +1,7 @@
 package app.calm.maps.ui.components
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +57,7 @@ fun SquareButton(
 ) {
     val c = M.colors
     val size = if (fab) 60.dp else 52.dp
-    val shape = RoundedCornerShape(if (fab) 20.dp else 17.dp)
+    val shape = CalmShape(if (fab) 20.dp else 17.dp)
     Box(
         modifier.size(size).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape)
             .clip(shape).clickable(onClick = onClick),
@@ -97,7 +97,7 @@ fun PillChip(
     onLongClickLabel: String? = null,
 ) {
     val c = M.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CalmShape(18.dp)
     Row(
         modifier.height(36.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).clip(shape)
             .then(
@@ -130,7 +130,7 @@ fun Chip(
     onClick: (() -> Unit)? = null,
 ) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     val (fill, edge, ink) = when (style) {
         ChipStyle.OUTLINED -> Triple(Color.Transparent, c.hairline, c.ink)
         ChipStyle.SOFT -> Triple(c.surface2, c.hairline, c.ink)
@@ -158,7 +158,7 @@ fun PrimaryButton(
     content: @Composable RowScope.() -> Unit = {},
 ) {
     val c = M.colors
-    val shape = RoundedCornerShape(26.dp)
+    val shape = CalmShape(26.dp)
     Row(
         modifier.fillMaxWidth().height(52.dp).background(c.accent, shape).clip(shape).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +174,7 @@ fun PrimaryButton(
 @Composable
 fun OutlinedButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
     val c = M.colors
-    val shape = RoundedCornerShape(22.dp)
+    val shape = CalmShape(22.dp)
     Row(
         modifier.alpha(if (enabled) 1f else 0.4f).height(44.dp).border(1.dp, c.hairline, shape).clip(shape)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
@@ -190,7 +190,7 @@ fun OutlinedButton(label: String, onClick: () -> Unit, modifier: Modifier = Modi
 @Composable
 fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = M.colors
-    val track = RoundedCornerShape(14.dp)
+    val track = CalmShape(14.dp)
     Box(
         modifier.size(width = 46.dp, height = 28.dp).background(if (on) c.accent else c.hairline, track).clip(track)
             .clickable(enabled = enabled) { onChange(!on) },
@@ -205,7 +205,7 @@ fun Toggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifi
 /** `.tile`: a 42dp rounded square holding an icon (list rows, layer rows). */
 @Composable
 fun Tile(icon: ImageVector, modifier: Modifier = Modifier, fill: Color = M.colors.surface2, tint: Color = M.colors.ink) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = CalmShape(13.dp)
     Box(modifier.size(42.dp).background(fill, shape), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
     }
@@ -214,7 +214,7 @@ fun Tile(icon: ImageVector, modifier: Modifier = Modifier, fill: Color = M.color
 /** `.tag`: a small letter-spaced caps label ("Later", "Unverified"). */
 @Composable
 fun Tag(text: String, modifier: Modifier = Modifier, fill: Color = M.colors.surface2, ink: Color = M.colors.ink2) {
-    Box(modifier.height(20.dp).background(fill, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.height(20.dp).background(fill, CalmShape(10.dp)).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Text(
             text.uppercase(),
             style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, letterSpacing = 0.1.em, color = ink),

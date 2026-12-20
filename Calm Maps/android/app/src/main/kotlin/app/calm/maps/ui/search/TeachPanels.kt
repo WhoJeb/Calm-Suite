@@ -1,6 +1,7 @@
 package app.calm.maps.ui.search
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -177,7 +177,7 @@ private fun WordRow(alias: UserAlias, meaning: String, onEdit: () -> Unit, onDel
 private fun RenameRow(term: String, onDone: (String) -> Unit, onCancel: () -> Unit) {
     val c = M.colors
     var text by remember { mutableStateOf(term) }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CalmShape(14.dp)
     Row(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

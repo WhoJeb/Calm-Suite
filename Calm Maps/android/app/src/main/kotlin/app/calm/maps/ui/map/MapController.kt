@@ -53,6 +53,12 @@ interface MapController {
     /** Replaces the route lines on the map: the chosen route on top, alternates under it. Empty clears them. */
     fun setRoutes(routes: List<RouteLine>)
 
+    /**
+     * Driver mode's racetrack (ADR 0009 amendment (3)): the course drawn as a track, and over it the racing line in
+     * brake / corner / throttle colours with kerbs on the inside of corners. Null clears it. Under labels and pins.
+     */
+    fun setTrack(track: Track?)
+
     /** Which base map is drawn under everything (GLOSSARY "Base map"). */
     fun setBaseMap(baseMap: BaseMap)
 
@@ -190,6 +196,9 @@ object PinGroups {
     const val LISTS = "lists"
     fun list(listId: String) = "list:$listId"
 }
+
+/** A course as a track: its centreline (closed courses repeat the first point at the end) and its racing line. */
+data class Track(val centre: List<LatLng>, val line: app.calm.maps.core.drivermode.RacingLine?)
 
 /** A route's full road shape and whether it is the chosen one (alternates draw muted, under it). */
 data class RouteLine(val id: String, val points: List<LatLng>, val selected: Boolean)

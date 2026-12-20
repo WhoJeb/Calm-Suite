@@ -1,6 +1,7 @@
 package app.calm.maps.ui.layers
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -286,7 +286,7 @@ private fun ChoiceRow(title: String, sub: String, selected: Boolean, onClick: ()
 @Composable
 private fun Progress(fraction: Float) {
     val c = M.colors
-    val shape = RoundedCornerShape(3.dp)
+    val shape = CalmShape(3.dp)
     Box(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp).height(6.dp).background(c.surface2, shape)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(c.accent, shape))
     }

@@ -1,12 +1,12 @@
 package app.calm.maps.ui.home
 
 import androidx.compose.foundation.Canvas
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +34,7 @@ fun isRotated(bearing: Double): Boolean {
 @Composable
 fun CompassButton(bearing: Double, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     Box(
         modifier.size(52.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape)
             .clip(shape).clickable(onClick = onClick).semantics { contentDescription = "Turn the map north-up" },

@@ -1,6 +1,7 @@
 package app.calm.maps.ui.routepreview
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,7 +81,7 @@ internal fun ResumeTripCard(title: String, onResume: () -> Unit, onDismiss: () -
     val c = M.colors
     // Under Home's top row: its floats sit 52dp down (or 12dp under a taller status bar) and are 44dp tall.
     val top = max(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp, 52.dp) + 56.dp
-    val shape = RoundedCornerShape(22.dp)
+    val shape = CalmShape(22.dp)
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.align(Alignment.TopCenter).padding(start = 12.dp, end = 12.dp, top = top).fillMaxWidth()
@@ -104,7 +104,7 @@ internal fun ResumeTripCard(title: String, onResume: () -> Unit, onDismiss: () -
                 )
             }
             // `.btn-primary`, small.
-            val pill = RoundedCornerShape(19.dp)
+            val pill = CalmShape(19.dp)
             Box(
                 Modifier.height(38.dp).background(c.accent, pill).clip(pill).clickable(onClick = onResume).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,

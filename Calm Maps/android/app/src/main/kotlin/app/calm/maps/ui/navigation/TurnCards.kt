@@ -1,6 +1,7 @@
 package app.calm.maps.ui.navigation
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,17 +41,20 @@ import app.calm.maps.core.trip.ManeuverType
 import app.calm.maps.ui.theme.Inter
 import app.calm.maps.ui.theme.M
 
-/** The turn card's ink: the mockup's `#0B1420` on peach, in both palettes. */
-private val TurnInk = Color(0xFF0B1420)
+/** The turn card's ink: the mockup's `#0B1420` on peach, in both Meridian palettes; Nitro's dark ink on its orange. */
+private val TurnInk: Color @Composable get() = if (M.colors.nitro) M.colors.accentInk else Color(0xFF0B1420)
 
-/** `.turn-then`: dark navy with a peach outline, in both palettes (the mockup fixes these colours). */
-private val ThenGround = Color(0xFF16263A)
-private val ThenEdge = Color(0xFFFFB99F).copy(alpha = 0.55f)
-private val ThenPeach = Color(0xFFFFB99F)
-private val ThenInk = Color(0xFFF3F0EC)
+/**
+ * `.turn-then`: dark navy with a peach outline, in both Meridian palettes (the mockup fixes these colours); in Nitro,
+ * carbon with the colourway's outline.
+ */
+private val ThenGround: Color @Composable get() = if (M.colors.nitro) Color(0xFF0E1017) else Color(0xFF16263A)
+private val ThenEdge: Color @Composable get() = if (M.colors.nitro) M.colors.accent.copy(alpha = 0.85f) else Color(0xFFFFB99F).copy(alpha = 0.55f)
+private val ThenPeach: Color @Composable get() = if (M.colors.nitro) M.colors.accent else Color(0xFFFFB99F)
+private val ThenInk: Color @Composable get() = if (M.colors.nitro) M.colors.ink else Color(0xFFF3F0EC)
 private val ThenDistance = Color(0xFFC9CED6)
-private val AfterGround = Color(0xFF16263A).copy(alpha = 0.92f)
-private val AfterInk = Color(0xFF8B96A4)
+private val AfterGround: Color @Composable get() = if (M.colors.nitro) M.colors.surface.copy(alpha = 0.92f) else Color(0xFF16263A).copy(alpha = 0.92f)
+private val AfterInk: Color @Composable get() = if (M.colors.nitro) M.colors.ink2 else Color(0xFF8B96A4)
 
 /**
  * `.turn`: the solid peach Turn card with its lanes, the joined dark Then card under it, and the slim "and then" line,
@@ -76,7 +79,7 @@ fun TurnCards(cards: GuidanceCards, text: GuidanceText, modifier: Modifier = Mod
 @Composable
 private fun TurnCard(maneuver: Maneuver, distanceMetres: Double, text: GuidanceText, lanes: List<Lane>) {
     val c = M.colors
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+    val shape = CalmShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
     val words = cardWords(maneuver, text)
     Column(
         Modifier.fillMaxWidth()
@@ -117,6 +120,7 @@ private fun TurnCard(maneuver: Maneuver, distanceMetres: Double, text: GuidanceT
 /** `.lanes`: a tinted band across the card's foot, one 48dp cell per lane with dashed dividers; unusable lanes at 28%. */
 @Composable
 private fun Lanes(lanes: List<Lane>, modifier: Modifier) {
+    val ink = TurnInk
     // margin: 14px -18px 0 — the band runs to the card's edges.
     Row(
         modifier.bleed(18.dp).background(TurnInk.copy(alpha = 0.10f))
@@ -130,7 +134,7 @@ private fun Lanes(lanes: List<Lane>, modifier: Modifier) {
                     if (!last) {
                         val x = size.width - 1.dp.toPx()
                         drawLine(
-                            TurnInk.copy(alpha = 0.22f), Offset(x, 0f), Offset(x, size.height),
+                            ink.copy(alpha = 0.22f), Offset(x, 0f), Offset(x, size.height),
                             strokeWidth = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH.toPx(), DASH.toPx())),
                         )
                     }
@@ -152,7 +156,7 @@ private fun Lanes(lanes: List<Lane>, modifier: Modifier) {
 /** `.turn-then`: the peach arrow tile, "THEN, RIGHT AFTER" over "Left onto Church St", the gap on the right. */
 @Composable
 private fun ThenCard(maneuver: Maneuver, gapMetres: Double, text: GuidanceText, modifier: Modifier) {
-    val shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+    val shape = CalmShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
     Row(
         modifier.fillMaxWidth()
             .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
@@ -161,7 +165,7 @@ private fun ThenCard(maneuver: Maneuver, gapMetres: Double, text: GuidanceText, 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(36.dp).background(ThenPeach, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).background(ThenPeach, CalmShape(11.dp)), contentAlignment = Alignment.Center) {
             Icon(NavigationIcons.arrow(maneuver, 2.8f), null, tint = TurnInk, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -187,7 +191,7 @@ private fun ThenCard(maneuver: Maneuver, gapMetres: Double, text: GuidanceText, 
 /** `.turn-after`: "and then right onto Simmons St · 250 m", only for a quick run of turns. */
 @Composable
 private fun AfterLine(maneuver: Maneuver, gapMetres: Double, text: GuidanceText, modifier: Modifier) {
-    val shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+    val shape = CalmShape(bottomStart = 16.dp, bottomEnd = 16.dp)
     Row(
         modifier.fillMaxWidth().background(AfterGround, shape).padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,

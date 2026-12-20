@@ -1,6 +1,7 @@
 package app.calm.maps.ui.layers
 
 import app.calm.maps.ui.theme.CalmIcons
+import app.calm.maps.ui.theme.CalmShape
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -145,6 +145,8 @@ fun LayersScreen(navigator: Navigator) {
     val map = LocalMapController.current
     val context = LocalContext.current
     val settings = remember { LayerSettings.get(context) }
+    val themeSettings = remember { app.calm.maps.data.settings.ThemeSettings.get(context) }
+    val theme by themeSettings.choices.collectAsState()
     val repository = remember { SavedPlacesRepository.get() }
     val scope = rememberCoroutineScope()
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
@@ -273,6 +275,11 @@ fun LayersScreen(navigator: Navigator) {
                     },
                     onSeek = { index -> radar.playback.value = RadarPlayback(index = index.takeIf { it < frameCount - 1 }) },
                     onRadarCredit = { context.launchUrl(RainViewer.SITE_URL) },
+                    theme = theme,
+                    onLook = themeSettings::setLook,
+                    onColourway = themeSettings::setColourway,
+                    onGlow = themeSettings::setGlow,
+                    onChaseCam = themeSettings::setChaseCam,
                 )
             }
         }
@@ -304,6 +311,11 @@ fun LayersSheetContent(
     onPlayPause: () -> Unit = {},
     onSeek: (Int) -> Unit = {},
     onRadarCredit: () -> Unit = {},
+    theme: app.calm.maps.data.settings.ThemeChoices? = null,
+    onLook: (app.calm.maps.data.settings.AppLook) -> Unit = {},
+    onColourway: (app.calm.maps.data.settings.Colourway) -> Unit = {},
+    onGlow: (Boolean) -> Unit = {},
+    onChaseCam: (Boolean) -> Unit = {},
 ) {
     val c = M.colors
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -327,7 +339,10 @@ fun LayersSheetContent(
                 }
             }
 
-            SectionLabel("Base map", top = 8.dp)
+            // Not in mockup 07: the app's look (ADR 0011).
+            theme?.let { LookSection(it, onLook, onColourway, onGlow, onChaseCam) }
+
+            SectionLabel("Base map", top = 12.dp)
             Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BaseMapThumb("Simple", choices.baseMap == BaseMap.SIMPLE, { onBaseMap(BaseMap.SIMPLE) }) { SimpleMapArt(c) }
                 BaseMapThumb("Satellite", choices.baseMap == BaseMap.SATELLITE, { onBaseMap(BaseMap.SATELLITE) }) { SatelliteArt() }
@@ -428,7 +443,7 @@ private fun SectionLabel(text: String, top: Dp) {
 @Composable
 private fun RowScope.BaseMapThumb(name: String, selected: Boolean, onClick: () -> Unit, art: @Composable () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CalmShape(18.dp)
     Column(Modifier.weight(1f).clickable(onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().height(66.dp)
@@ -516,7 +531,7 @@ private fun RadarPlaybackStrip(strip: RadarStrip, onPlayPause: () -> Unit, onSee
     Row(
         Modifier.padding(start = 22.dp + 56.dp, end = 22.dp, bottom = 4.dp).fillMaxWidth()
             .alpha(if (active) 1f else DISABLED_ALPHA)
-            .background(c.surface2, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+            .background(c.surface2, CalmShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -586,7 +601,7 @@ private fun ListChips(lists: List<ListWithPlaces>, onListShown: (String, Boolean
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         for ((list, _) in lists) {
-            val shape = RoundedCornerShape(17.dp)
+            val shape = CalmShape(17.dp)
             val hidden = !list.shownOnMap
             Row(
                 Modifier.height(30.dp).alpha(if (hidden) 0.45f else 1f)
@@ -627,7 +642,7 @@ private fun PinStyleChoice(style: app.calm.maps.ui.map.MultiListStyle, onStyle: 
         Text("In several lists", style = M.type.chip.copy(fontSize = 12.5.sp, color = c.ink2), modifier = Modifier.weight(1f))
         for (option in app.calm.maps.ui.map.MultiListStyle.entries) {
             val on = option == style
-            val shape = RoundedCornerShape(15.dp)
+            val shape = CalmShape(15.dp)
             Row(
                 Modifier.height(28.dp).clip(shape)
                     .then(if (on) Modifier.background(c.accent, shape) else Modifier.border(1.dp, c.hairline, shape))

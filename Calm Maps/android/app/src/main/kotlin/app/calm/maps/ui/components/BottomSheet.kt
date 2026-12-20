@@ -1,6 +1,7 @@
 package app.calm.maps.ui.components
 
 import androidx.compose.animation.core.Animatable
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -110,7 +110,7 @@ fun CalmBottomSheet(
             snapshotFlow { offset.value }.collect { report(with(density) { (fullPx - it).toDp() }) }
         }
 
-        val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+        val shape = CalmShape(topStart = 30.dp, topEnd = 30.dp)
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -147,7 +147,7 @@ fun CalmBottomSheet(
 /** `.handle`: 40×5dp, hairline colour, 10dp below the sheet's top edge. */
 @Composable
 fun SheetHandle(modifier: Modifier = Modifier) {
-    Box(modifier.padding(top = 10.dp).size(width = 40.dp, height = 5.dp).background(M.colors.hairline, RoundedCornerShape(3.dp)))
+    Box(modifier.padding(top = 10.dp).size(width = 40.dp, height = 5.dp).background(M.colors.hairline, CalmShape(3.dp)))
 }
 
 /** `.hr`: a full-width hairline. */

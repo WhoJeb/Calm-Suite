@@ -125,6 +125,10 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`�
 - **Calm voice:** a natural British English voice made on the phone (Piper through sherpa-onnx), a one-time 67 MB download from Layers → Driving → Voice. Three voices: Cori, Alba, a Northern English man. The phone's voice stays as the other choice and the fallback. See ADR 0010.
 - **Voice levels** instead of mute: All, Important, Off, on the voice button and in the Voice screen.
 
+## Built 2026-12-20: Nitro look and the racetrack
+- **Nitro**, a street-racing look, is now the default. It has a black map, a neon route, angled corners and condensed italic type, in three colourways: Nitro (orange + cyan), Underglow (pink + violet) and Volt (lime + cyan). Meridian is one tap away in Layers → Look. Nitro also has "Glow and speed lines" and "Chase-cam while driving" (the map tilts to 60°). See ADR 0011.
+- **Racetrack in Driver mode:** a course shows as a 10 m track with white edges, kerbs on the inside of corners, apex dots and a racing line coloured brake / corner / throttle. It is worked out on the phone (minimum curvature, then a road-car speed guide). Closed courses only: never on road routes with pace notes. See ADR 0009 amendment (3).
+
 ## Known gaps
 - **School zones aren't used by the speed ring yet,** though term dates are built in.
 - **Peak-hour slowdowns use Victoria's holidays** in every state.
@@ -132,8 +136,9 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`�
 - **Driver mode:**
   - It can't delete a saved course or reverse a circuit.
   - It can't read circuits from a downloaded city.
-  - The call timing (4 s ahead) and corner grades need trying on a track.
+  - The call timing (4 s ahead) and corner grades need trying on a track. So does the racing line: it assumes a 10 m wide track and a road car's grip, and OSM's centrelines on kart and motocross tracks can be rough.
   - On the road, the 10 m smoothing and the junction angles are untried in a car. So is how the turn prompts and pace calls share the voice.
+- **Nitro:** the mockups' speed streaks and striped turn card aren't drawn yet. The type is the phone's Roboto Condensed rather than the mockups' Saira.
 - **SA fixed cameras** are only as current as OpenStreetMap. The free Overpass service is sometimes busy, and then the last copy stays.
 - **Road hazards:** waiting on a free API key, which only the user can register for. Left out for now.
 - **Fuel prices:** VIC Servo Saver and NSW FuelCheck both need keys.

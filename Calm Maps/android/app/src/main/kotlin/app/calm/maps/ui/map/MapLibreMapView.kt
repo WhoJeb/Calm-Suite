@@ -36,8 +36,8 @@ fun rememberMapLibreController(initialCamera: CameraState): MapLibreController {
 fun MapLibreMapView(controller: MapLibreController, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val dark = LocalMeridian.current.dark
-    SideEffect { controller.setDark(dark) }
+    val styleName = LocalMeridian.current.mapStyle
+    SideEffect { controller.setStyleName(styleName) }
     // Downloaded cities draw from their own map files (ADR 0005 decision 4).
     LaunchedEffect(controller) {
         CityDownloads.get(context).readyMaps.collect(controller::setOfflineMaps)

@@ -1,6 +1,7 @@
 package app.calm.maps.ui.savedlists
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -145,7 +145,7 @@ private fun PickRow(icon: ImageVector, fill: Color, tint: Color, name: String, l
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(42.dp).background(fill, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(42.dp).background(fill, CalmShape(13.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -178,7 +178,7 @@ private fun NewListRow(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(42.dp).border(1.dp, c.accentIcon, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(42.dp).border(1.dp, c.accentIcon, CalmShape(13.dp)), contentAlignment = Alignment.Center) {
             Icon(CalmIcons.Plus, null, tint = c.accentIcon, modifier = Modifier.size(22.dp))
         }
         Text("New list", style = rowTitle.copy(color = c.accentIcon))
@@ -204,12 +204,12 @@ fun NewListForm(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (focusName) focus.requestFocus() }
     Column(
-        Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().background(c.surface2, RoundedCornerShape(18.dp))
+        Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().background(c.surface2, CalmShape(18.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(42.dp).background(draft.colour.color, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).background(draft.colour.color, CalmShape(13.dp)), contentAlignment = Alignment.Center) {
                 Icon(draft.icon.vector, null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
             Field(draft.name, { onDraft(draft.copy(name = it)) }, "List name", null, Modifier.weight(1f).focusRequester(focus), fill = c.surface)
@@ -226,7 +226,7 @@ fun NewListForm(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (icon in NewListDraft.PICKABLE_ICONS) {
                 val on = icon == draft.icon
-                val shape = RoundedCornerShape(11.dp)
+                val shape = CalmShape(11.dp)
                 Box(
                     Modifier.size(38.dp).background(if (on) draft.colour.color else c.surface, shape)
                         .border(1.dp, if (on) draft.colour.color else c.hairline, shape).clip(shape).clickable { onDraft(draft.copy(icon = icon)) },
@@ -258,7 +258,7 @@ private fun Field(
     fill: Color = M.colors.surface2,
 ) {
     val c = M.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CalmShape(14.dp)
     Row(
         modifier.fillMaxWidth().heightIn(min = 46.dp).background(fill, shape).border(1.dp, c.hairline, shape).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,

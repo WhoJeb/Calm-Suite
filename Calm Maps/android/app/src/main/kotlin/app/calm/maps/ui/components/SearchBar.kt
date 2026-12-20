@@ -1,6 +1,7 @@
 package app.calm.maps.ui.components
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +35,7 @@ fun SearchBar(
     onVoice: () -> Unit = {},
 ) {
     val c = M.colors
-    val shape = RoundedCornerShape(29.dp)
+    val shape = CalmShape(29.dp)
     Row(
         modifier.fillMaxWidth().height(58.dp)
             .floatShadow(shape, c.shadow)

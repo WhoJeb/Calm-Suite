@@ -1,6 +1,7 @@
 package app.calm.maps.ui.downloads
 
 import androidx.activity.compose.BackHandler
+import app.calm.maps.ui.theme.CalmShape
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -423,7 +423,7 @@ fun DownloadsSheetContent(
                 SearchField(query, onQuery)
                 for (r in results) {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onPick(r) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().clip(CalmShape(16.dp)).clickable { onPick(r) }.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -614,7 +614,7 @@ fun CreditsSheetContent(visibleHeight: Dp, onBack: () -> Unit) {
 @Composable
 private fun PendingCard(p: PendingDownload, freeBytes: Long, onConfirm: () -> Unit, onCancel: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(22.dp)
+    val shape = CalmShape(22.dp)
     Column(
         Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp).fillMaxWidth()
             .background(c.surface2, shape).border(1.dp, c.hairline, shape).padding(16.dp),
@@ -735,7 +735,7 @@ private fun CityRow(
 @Composable
 private fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(2.dp)
+    val shape = CalmShape(2.dp)
     Box(modifier.fillMaxWidth().height(4.dp).background(c.hairline, shape)) {
         Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(c.accent, shape))
     }
@@ -745,7 +745,7 @@ private fun ProgressBar(fraction: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = CalmShape(24.dp)
     Row(
         Modifier.fillMaxWidth().height(48.dp)
             .background(c.surface, shape).border(1.dp, c.hairline, shape).padding(horizontal = 16.dp),
@@ -829,7 +829,7 @@ private val rowSub = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.
 /** The layers sheet's height (mockup 07): the two Map sheets open at the same place. */
 private const val HALF_FRACTION = (892f - 236f) / 892f
 private val HANDLE_HEIGHT = 15.dp
-private val CARD_SHAPE = RoundedCornerShape(22.dp)
+private val CARD_SHAPE: androidx.compose.ui.graphics.Shape @Composable get() = CalmShape(22.dp)
 
 /** A last fix this recent is good enough to say which city the phone is in. */
 private const val SUGGEST_FIX_AGE_MILLIS = 6 * 60 * 60_000L

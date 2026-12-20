@@ -1,6 +1,7 @@
 package app.calm.maps.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -102,7 +102,7 @@ fun UndoSnackbar(state: UndoState, modifier: Modifier = Modifier) {
 @Composable
 private fun UndoBar(text: String, onUndo: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CalmShape(16.dp)
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 12.dp, vertical = 12.dp)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 52.dp).floatShadow(shape, c.shadow).background(c.surface, shape)
@@ -112,7 +112,7 @@ private fun UndoBar(text: String, onUndo: () -> Unit) {
         ) {
             Text(text, style = M.type.chip.copy(color = c.ink), modifier = Modifier.weight(1f).padding(vertical = 14.dp), maxLines = 2)
             Box(
-                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onUndo).padding(horizontal = 14.dp),
+                Modifier.heightIn(min = 44.dp).clip(CalmShape(12.dp)).clickable(onClick = onUndo).padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Undo", style = M.type.chip.copy(color = c.accentIcon, fontWeight = FontWeight.ExtraBold))

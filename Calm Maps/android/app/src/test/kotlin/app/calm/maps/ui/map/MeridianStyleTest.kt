@@ -16,8 +16,12 @@ import java.io.File
 /** Checks the built style assets against what the app expects of them (run build_styles.py after editing it). */
 class MeridianStyleTest {
     private val assets = File("src/main/assets")
-    private val styles = listOf(BaseMap.SIMPLE to true, BaseMap.SIMPLE to false, BaseMap.SATELLITE to true)
-        .associate { (base, dark) -> MeridianStyle.assetFor(base, dark) to File(assets, MeridianStyle.assetFor(base, dark)).readText() }
+    private val styles = (
+        listOf(BaseMap.SIMPLE to true, BaseMap.SIMPLE to false, BaseMap.SATELLITE to true)
+            .map { (base, dark) -> MeridianStyle.assetFor(base, dark) } +
+            // Nitro (ADR 0011): every colourway, and its satellite.
+            NITRO_STYLES.map { MeridianStyle.assetFor(BaseMap.SIMPLE, it) } + MeridianStyle.assetFor(BaseMap.SATELLITE, "nitro")
+        ).associateWith { File(assets, it).readText() }
 
     private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
     private fun layers(style: JsonObject) = style.getValue("layers").jsonArray.map { it.jsonObject }
@@ -49,6 +53,31 @@ class MeridianStyleTest {
             val colors = MeridianStyle.parse(text, "", "").colors
             for (key in listOf("bg", "surface", "ink", "ink2", "peach", "poi", "poiic")) assertTrue("$name: $key", key in colors)
         }
+    }
+
+    @Test
+    fun `every style can draw Driver mode's racetrack`() {
+        for ((name, text) in styles) {
+            val style = json(text)
+            val layerIds = layers(style).map { it.getValue("id").jsonPrimitive.content }
+            assertTrue(name, "calm-racing" in style.getValue("sources").jsonObject.keys)
+            for (id in listOf("calm-racing-track", "calm-racing-edge", "calm-racing-kerb", "calm-racing-line", "calm-racing-apex")) {
+                assertTrue("$name: $id", id in layerIds)
+            }
+            // Under the labels, like the routes.
+            assertTrue(name, layerIds.indexOf("calm-racing-line") < layerIds.indexOf("label-road-major"))
+        }
+    }
+
+    @Test
+    fun `Nitro's colourways are one style in different colours, and Nitro keeps satellite separate`() {
+        val base = layers(json(styles.getValue("styles/nitro.json")))
+        for (way in NITRO_STYLES) {
+            val other = layers(json(styles.getValue("styles/$way.json")))
+            assertEquals(way, base.map { it["id"] }, other.map { it["id"] })
+        }
+        assertEquals("styles/nitro-satellite.json", MeridianStyle.assetFor(BaseMap.SATELLITE, "nitro-volt"))
+        assertEquals("styles/meridian-satellite.json", MeridianStyle.assetFor(BaseMap.SATELLITE, "meridian-light"))
     }
 
     @Test
@@ -131,3 +160,5 @@ class MeridianStyleTest {
         else -> emptyList()
     }
 }
+
+private val NITRO_STYLES = listOf("nitro", "nitro-underglow", "nitro-volt")

@@ -1,6 +1,7 @@
 package app.calm.maps.ui.drivermode
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -75,7 +75,7 @@ fun rememberPaceSwitch(onSwitchedOn: () -> Unit = {}): PaceSwitch {
 @Composable
 fun PaceNotesButton(on: Boolean, onClick: () -> Unit, size: Dp = 50.dp, corner: Dp = 16.dp, floating: Boolean = true, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(corner)
+    val shape = CalmShape(corner)
     Box(
         modifier.size(size).then(if (floating) Modifier.floatShadow(shape, c.shadow) else Modifier).background(if (on) c.accent else c.surface, shape)
             .border(1.dp, if (on) c.accent else c.hairline, shape).clip(shape).clickable(onClick = onClick),
@@ -89,7 +89,7 @@ fun PaceNotesButton(on: Boolean, onClick: () -> Unit, size: Dp = 50.dp, corner: 
 @Composable
 fun PaceCallPill(next: List<ShownCall>, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(19.dp)
+    val shape = CalmShape(19.dp)
     Row(
         modifier.height(38.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape)
             .padding(start = 12.dp, end = 14.dp),

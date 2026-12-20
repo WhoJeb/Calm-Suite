@@ -168,3 +168,23 @@ The picker said "Allow location to find tracks near you." whenever no fix came w
 - **No permission:** the note says "Allow location to find tracks near you." with an **Allow** button, the same system prompt as elsewhere.
 - **Allowed but no fix yet:** the note says "Finding where you are…". The picker keeps trying until a fix comes, then looks for tracks.
 - Saved courses and "Record a sighting lap" work as before in both cases.
+
+## Amendment 2026-12-20 (3): racing line
+
+The user asked for a racing-game style racing line over Driver mode's courses, so the map looks like a racetrack.
+
+- **Closed courses only.** The line is drawn on Driver mode courses: OpenStreetMap circuits and sighting laps. It is never drawn on a road route with pace notes, because the line crosses the road's centre line by design.
+- **A 10 m track.** OpenStreetMap gives no track width, and a sighting lap records one line, so the track is assumed 5 m either side of the course. The line keeps 1.2 m inside each edge, for the car's half width.
+- **What's drawn:** the line, the two track edges, and red and white kerbs on the inside edge 15 m either side of each corner's apex. A corner here is a stretch of line tighter than 150 m radius, turning at least 15°.
+- **The colours** say what to do: red is brake, orange is corner (a lift, or balancing the throttle at the grip limit), cyan is throttle. They are a guide for an ordinary road car (7 m/s² of grip, 6 braking, 2.5 accelerating, top speed 55 m/s), not a speed to drive at.
+- **Worked out on the phone** (pure `:core`, `RacingLines`):
+  - The course is resampled every 4 m and its centreline smoothed (σ 3 m; 5 m for a sighting lap).
+  - The line is the one that bends least within the track. Each point moves sideways to where it bends its neighbours least, coarse to fine, so the line runs wide, clips the apex and runs wide again. A point-to-point course starts and ends in the middle.
+  - Speeds come from the line's curvature, then a backward pass for braking and a forward pass for acceleration. A circuit is worked over three laps, so the speed carries over the start line.
+  - Phases shorter than 8 m join their neighbour, so the colours don't flicker.
+  - A 6 km circuit takes about 10 ms on a laptop.
+
+**Consequences.**
+- **Real tracks vary in width,** and some corners are wider or narrower than 10 m. The line is right in shape, not to the metre.
+- **Recorded laps are noisier.** Smoothing takes off most GPS jitter, but a lap driven off-line shifts the track with it.
+- **A corner tighter than the half width** (a mapped kink, or a cone turn) makes the inside edge fold over itself on the map.

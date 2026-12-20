@@ -1,6 +1,7 @@
 package app.calm.maps.ui.search
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -641,7 +641,7 @@ private fun SearchBox(
     modifier: Modifier = Modifier,
 ) {
     val c = M.colors
-    val shape = RoundedCornerShape(29.dp)
+    val shape = CalmShape(29.dp)
     Row(
         modifier.fillMaxWidth().height(58.dp).background(c.background, shape).border(1.dp, c.accent, shape)
             .padding(start = 20.dp, end = 8.dp),

@@ -1,6 +1,7 @@
 package app.calm.maps.ui.routepreview
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -145,7 +145,7 @@ private val LEG_ROW_HEIGHT = 48.dp
 @Composable
 private fun StopsCard(stops: List<StopRow>, actions: RoutePreviewActions) {
     val c = M.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = CalmShape(24.dp)
     Row(
         Modifier.fillMaxWidth().floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape)
             .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 8.dp),
@@ -187,7 +187,7 @@ private fun StopList(stops: List<StopRow>, actions: RoutePreviewActions, modifie
                 Modifier.fillMaxWidth().height(rowHeight)
                     .zIndex(if (isDragged) 1f else 0f)
                     .graphicsLayer { translationY = if (isDragged) dragY else 0f }
-                    .then(if (isDragged) Modifier.background(c.surface2, RoundedCornerShape(10.dp)) else Modifier)
+                    .then(if (isDragged) Modifier.background(c.surface2, CalmShape(10.dp)) else Modifier)
                     .pointerInput(i, stops.size) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { dragging = i; dragY = 0f },
@@ -252,7 +252,7 @@ private fun StopMarker(stop: StopRow, last: Boolean) {
 @Composable
 private fun ModeChip(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     val ink = if (on) c.accentInk else c.ink
     Row(
         Modifier.height(34.dp).floatShadow(shape, c.shadow).background(if (on) c.accent else c.surface, shape)
@@ -359,7 +359,7 @@ private fun RouteSheet(
 
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // `.btn-out` at 54dp: Later, or the departure time once one is set.
-            val outline = RoundedCornerShape(27.dp)
+            val outline = CalmShape(27.dp)
             Row(
                 Modifier.height(54.dp).border(1.dp, c.hairline, outline).clip(outline).clickable(onClick = actions.onLater)
                     .padding(horizontal = 18.dp),
@@ -376,7 +376,7 @@ private fun RouteSheet(
             // Pace notes, round like Later (mockup 13).
             if (paceNotes != null) PaceNotesButton(paceNotes, actions.onPaceNotes, size = 54.dp, corner = 27.dp, floating = false)
             // `.btn-primary` at 54dp, 17sp.
-            val pill = RoundedCornerShape(27.dp)
+            val pill = CalmShape(27.dp)
             val ready = choices.isNotEmpty()
             Row(
                 Modifier.weight(1f).height(54.dp).alpha(if (ready) 1f else 0.5f).background(c.accent, pill).clip(pill)
@@ -422,7 +422,7 @@ private fun SaveTripRow(save: SaveState, onSave: () -> Unit) {
 internal fun SaveTripDialog(name: String, onName: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
     val c = M.colors
     val buttonText = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CalmShape(16.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
@@ -455,7 +455,7 @@ internal fun SaveTripDialog(name: String, onName: (String) -> Unit, onSave: () -
 @Composable
 private fun AvoidChip(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(15.dp)
+    val shape = CalmShape(15.dp)
     val ink = if (on) c.accentInk else c.ink
     Row(
         Modifier.height(30.dp).background(if (on) c.accent else Color.Transparent, shape).border(1.dp, if (on) c.accent else c.hairline, shape)
@@ -472,7 +472,7 @@ private fun AvoidChip(icon: ImageVector, label: String, on: Boolean, onClick: ()
 @Composable
 private fun SelectedRow(choice: RouteChoice, time: DateTimeFormatter, muted: TextStyle, modifier: Modifier, onClick: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CalmShape(18.dp)
     Row(
         modifier.fillMaxWidth().background(c.accent.copy(alpha = 0.07f), shape).border(1.5.dp, c.accent, shape).clip(shape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 11.dp),

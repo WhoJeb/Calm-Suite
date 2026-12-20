@@ -1,6 +1,7 @@
 package app.calm.maps.ui.components
 
 import androidx.activity.compose.BackHandler
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +52,7 @@ fun EndConfirm(
         keep()
     }
     val c = M.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = CalmShape(24.dp)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth()
@@ -67,7 +67,7 @@ fun EndConfirm(
             }
             PrimaryButton(keepLabel, onClick = onKeep, modifier = Modifier.padding(top = 14.dp))
             Box(
-                Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp).clip(CalmShape(22.dp))
                     .clickable(role = Role.Button, onClick = onEnd),
                 contentAlignment = Alignment.Center,
             ) {

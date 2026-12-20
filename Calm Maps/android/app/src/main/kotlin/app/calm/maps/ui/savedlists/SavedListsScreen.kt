@@ -1,6 +1,7 @@
 package app.calm.maps.ui.savedlists
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -421,7 +421,7 @@ private fun TripRow(trip: SavedTrip, onClick: () -> Unit, onDelete: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(Modifier.size(42.dp).background(c.accent, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).background(c.accent, CalmShape(13.dp)), contentAlignment = Alignment.Center) {
                 Icon(CalmIcons.Directions, null, tint = c.accentInk, modifier = Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -451,7 +451,7 @@ internal fun tripLine(trip: Trip): String {
 @Composable
 private fun NewListChip(onClick: () -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     Row(
         Modifier.height(36.dp).border(1.dp, c.accentIcon, shape).clip(shape).clickable(onClick = onClick).padding(horizontal = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -471,7 +471,7 @@ private fun RoleRow(place: Place, icon: ImageVector, fill: Color, tint: Color, r
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.size(42.dp).background(fill, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(42.dp).background(fill, CalmShape(13.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -512,9 +512,9 @@ private fun OpenList(
 ) {
     val c = M.colors
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().background(c.surface2, RoundedCornerShape(18.dp))) {
+    Column(Modifier.padding(horizontal = 10.dp).fillMaxWidth().background(c.surface2, CalmShape(18.dp))) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).clickable(onClick = onToggle)
+            Modifier.fillMaxWidth().clip(CalmShape(topStart = 18.dp, topEnd = 18.dp)).clickable(onClick = onToggle)
                 .padding(horizontal = 10.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -569,7 +569,7 @@ private fun OpenList(
 /** `.tile` filled with the list's colour, its icon in white. */
 @Composable
 private fun ListTile(item: ListWithPlaces) {
-    val shape = RoundedCornerShape(13.dp)
+    val shape = CalmShape(13.dp)
     Box(Modifier.size(42.dp).background(item.list.colour.color, shape), contentAlignment = Alignment.Center) {
         Icon(item.list.icon.vector, null, tint = Color.White, modifier = Modifier.size(22.dp))
     }
@@ -637,7 +637,7 @@ private fun PlaceRow(
                 Text(placeLine(place), style = smallLine.copy(color = c.ink2), modifier = Modifier.padding(top = 1.dp), maxLines = 1)
                 place.note?.let { note ->
                     Row(
-                        Modifier.padding(top = 6.dp).background(c.surface2, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                        Modifier.padding(top = 6.dp).background(c.surface2, CalmShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         Icon(CalmIcons.Note, null, tint = c.ink2, modifier = Modifier.padding(top = 1.dp).size(15.dp))

@@ -1,6 +1,7 @@
 package app.calm.maps.ui.search
 
 import androidx.compose.animation.core.LinearEasing
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,7 +90,7 @@ private fun Line(text: String, accent: Boolean = false) {
 @Composable
 private fun ProgressBar(fraction: Float) {
     val c = M.colors
-    val shape = RoundedCornerShape(3.dp)
+    val shape = CalmShape(3.dp)
     Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth().height(6.dp).clip(shape).background(c.surface2)) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp).background(c.accent, shape))
     }

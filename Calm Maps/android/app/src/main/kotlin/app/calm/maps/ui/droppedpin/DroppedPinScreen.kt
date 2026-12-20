@@ -1,6 +1,7 @@
 package app.calm.maps.ui.droppedpin
 
 import android.content.ClipData
+import app.calm.maps.ui.theme.CalmShape
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -297,7 +297,7 @@ private fun DroppedPinCard(
 @Composable
 private fun CoordinateChip(text: String, onCopy: () -> Unit, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     Row(
         modifier.height(30.dp).background(c.surface2, shape).border(1.dp, c.hairline, shape).clip(shape).clickable(onClick = onCopy)
             .padding(horizontal = 13.dp),
@@ -323,7 +323,7 @@ private fun CoordinateChip(text: String, onCopy: () -> Unit, modifier: Modifier 
 @Composable
 private fun DragHint(modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(18.dp)
+    val shape = CalmShape(18.dp)
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Row(
             Modifier.height(34.dp).floatShadow(shape, c.shadow).background(c.ink, shape).padding(horizontal = 14.dp),

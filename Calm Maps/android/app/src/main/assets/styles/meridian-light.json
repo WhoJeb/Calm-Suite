@@ -12,6 +12,8 @@
    "peach": "#F29B7A",
    "teal": "#2F8F93",
    "terra": "#CF6A50",
+   "line": "#F29B7A",
+   "danger": "#D93A3F",
    "poi": "#FFFFFF",
    "poiic": "#5E584D"
   },
@@ -30,6 +32,13 @@
    "attribution": "<a href=\"https://protomaps.com\">Protomaps</a> © <a href=\"https://openstreetmap.org/copyright\">OpenStreetMap</a>"
   },
   "calm-routes": {
+   "type": "geojson",
+   "data": {
+    "type": "FeatureCollection",
+    "features": []
+   }
+  },
+  "calm-racing": {
    "type": "geojson",
    "data": {
     "type": "FeatureCollection",
@@ -3387,6 +3396,382 @@
      18,
      13
     ]
+   }
+  },
+  {
+   "id": "calm-racing-track-casing",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "track"
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#000000",
+    "line-opacity": 0.55,
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      2
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.21528439995901963,
+     22,
+     881.8049022321444
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-track",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "track"
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#FFFFFF",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      2
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     0.16560338458386126,
+     22,
+     678.3114632554957
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-edge",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "edge"
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#8E8574",
+    "line-opacity": 0.75,
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     12,
+     0.6,
+     16,
+     1.4,
+     19,
+     3
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-kerb-base",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "kerb"
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#F4F5F8",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      2
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.5,
+     11,
+     1.5,
+     12,
+     1.5,
+     13,
+     1.5,
+     14,
+     1.5,
+     15,
+     1.5,
+     16,
+     1.59,
+     17,
+     3.18,
+     18,
+     6.36,
+     19,
+     12.72,
+     20,
+     25.44,
+     21,
+     50.87,
+     22,
+     101.75
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-kerb",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "kerb"
+   ],
+   "layout": {
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#D93A3F",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      2
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.5,
+     11,
+     1.5,
+     12,
+     1.5,
+     13,
+     1.5,
+     14,
+     1.5,
+     15,
+     1.5,
+     16,
+     1.59,
+     17,
+     3.18,
+     18,
+     6.36,
+     19,
+     12.72,
+     20,
+     25.44,
+     21,
+     50.87,
+     22,
+     101.75
+    ],
+    "line-dasharray": [
+     1.2,
+     1.2
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-line-casing",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "line"
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#EFE9DF",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      2
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     4,
+     11,
+     4,
+     12,
+     4,
+     13,
+     4,
+     14,
+     4,
+     15,
+     4,
+     16,
+     4.54,
+     17,
+     7.09,
+     18,
+     12.17,
+     19,
+     22.35,
+     20,
+     42.7,
+     21,
+     83.4,
+     22,
+     164.79
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-line",
+   "type": "line",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "line"
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": [
+     "match",
+     [
+      "get",
+      "phase"
+     ],
+     "BRAKE",
+     "#D93A3F",
+     "CORNER",
+     "#F29B7A",
+     "#F29B7A"
+    ],
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      2
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     2,
+     11,
+     2,
+     12,
+     2,
+     13,
+     2,
+     14,
+     2,
+     15,
+     2,
+     16,
+     2.54,
+     17,
+     5.09,
+     18,
+     10.17,
+     19,
+     20.35,
+     20,
+     40.7,
+     21,
+     81.4,
+     22,
+     162.79
+    ]
+   }
+  },
+  {
+   "id": "calm-racing-apex",
+   "type": "circle",
+   "source": "calm-racing",
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "apex"
+   ],
+   "paint": {
+    "circle-color": "#F29B7A",
+    "circle-radius": [
+     "interpolate",
+     [
+      "exponential",
+      1.5
+     ],
+     [
+      "zoom"
+     ],
+     13,
+     2,
+     16,
+     4.5,
+     19,
+     8
+    ],
+    "circle-stroke-color": "#EFE9DF",
+    "circle-stroke-width": 1.5
    }
   },
   {

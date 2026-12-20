@@ -1,6 +1,7 @@
 package app.calm.maps.ui.drivermode
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -187,14 +187,14 @@ internal fun ConfirmContent(
         CalmBottomSheet(sheet, halfFraction = CONFIRM_HALF_FRACTION) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 SheetHeader("Driver mode \u00B7 closed courses only", title, DriverModeIcons.Back, "Back", onBack, detail)
-                val shape = RoundedCornerShape(18.dp)
+                val shape = CalmShape(18.dp)
                 Row(
                     Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp).fillMaxWidth()
                         .background(c.surface2, shape).border(1.dp, c.hairline, shape).clip(shape)
                         .clickable { onTick(!ticked) }.padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    val box = RoundedCornerShape(8.dp)
+                    val box = CalmShape(8.dp)
                     Box(
                         Modifier.size(26.dp).background(if (ticked) c.accent else Color.Transparent, box)
                             .border(2.dp, if (ticked) c.accent else c.ink2, box),
@@ -273,7 +273,7 @@ internal fun DriverCallsContent(
                 Box(Modifier.weight(1f).padding(end = 12.dp)) {
                     if (chip != null) SmallPill(DriverModeIcons.Flag, chip, "\u00B7 $courseName", Modifier)
                 }
-                val shape = RoundedCornerShape(16.dp)
+                val shape = CalmShape(16.dp)
                 Box(
                     Modifier.size(50.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape)
                         .clip(shape).clickable(onClick = onMute),
@@ -306,7 +306,7 @@ internal fun RecordingContent(travelledMetres: Double, waitingForGps: Boolean, o
     val c = M.colors
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp)) {
-            val shape = RoundedCornerShape(26.dp)
+            val shape = CalmShape(26.dp)
             Column(
                 Modifier.fillMaxWidth().shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
                     .background(c.surface, shape).border(1.dp, c.hairline, shape).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -324,7 +324,7 @@ internal fun RecordingContent(travelledMetres: Double, waitingForGps: Boolean, o
             BottomBar(onEnd, "Stop without saving") {
                 Stat(DriverModeText.distance(travelledMetres), "Recorded", c.teal, Modifier.weight(1f))
                 Box(
-                    Modifier.height(48.dp).background(c.accent, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+                    Modifier.height(48.dp).background(c.accent, CalmShape(24.dp)).clip(CalmShape(24.dp))
                         .clickable(onClick = onFinish).padding(horizontal = 22.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -338,7 +338,7 @@ internal fun RecordingContent(travelledMetres: Double, waitingForGps: Boolean, o
 /** `.call-main`: the distance on the left; the first corner big, the chained ones under it. */
 @Composable
 private fun CallCard(call: ShownCall) {
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+    val shape = CalmShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
     val (lead, chain) = DriverModeText.callParts(call.text)
     Row(
         Modifier.fillMaxWidth()
@@ -379,7 +379,7 @@ private fun CallCard(call: ShownCall) {
 /** `.turn-then` for the call after: "THEN" over the call, its distance on the right. */
 @Composable
 private fun ThenCall(call: ShownCall, modifier: Modifier) {
-    val shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+    val shape = CalmShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
     Row(
         modifier.fillMaxWidth()
             .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f))
@@ -402,7 +402,7 @@ private fun ThenCall(call: ShownCall, modifier: Modifier) {
 /** The peach card's place when there's no call to show. */
 @Composable
 private fun MessageCard(message: String) {
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+    val shape = CalmShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
     Box(Modifier.fillMaxWidth().background(M.colors.accent, shape).padding(horizontal = 18.dp, vertical = 22.dp)) {
         Text(message, style = TextStyle(fontFamily = Inter.display, fontWeight = FontWeight.Black, fontSize = 24.sp, letterSpacing = (-0.02).em, color = CallInk))
     }
@@ -412,7 +412,7 @@ private fun MessageCard(message: String) {
 @Composable
 private fun BottomBar(onEnd: () -> Unit, endLabel: String, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     val c = M.colors
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val shape = CalmShape(topStart = 28.dp, topEnd = 28.dp)
     Row(
         Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.hairline, shape)
             .navigationBarsPadding().height(100.dp).padding(horizontal = 16.dp),
@@ -446,7 +446,7 @@ private fun Stat(value: String, key: String, colour: Color, modifier: Modifier) 
 @Composable
 private fun SmallPill(icon: ImageVector, label: String, sub: String?, modifier: Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(17.dp)
+    val shape = CalmShape(17.dp)
     Row(
         modifier.height(34.dp).floatShadow(shape, c.shadow).background(c.surface, shape).border(1.dp, c.hairline, shape).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -496,7 +496,7 @@ private fun CourseRow(icon: ImageVector, tileFill: Color, tileTint: Color, title
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Tile(icon, if (dashed) Modifier.border(1.5.dp, c.hairline, RoundedCornerShape(13.dp)) else Modifier, fill = tileFill, tint = tileTint)
+        Tile(icon, if (dashed) Modifier.border(1.5.dp, c.hairline, CalmShape(13.dp)) else Modifier, fill = tileFill, tint = tileTint)
         Column(Modifier.weight(1f)) {
             Text(title, style = rowTitle(c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 12.5.sp, lineHeight = 16.sp, color = c.ink2), modifier = Modifier.padding(top = 2.dp))

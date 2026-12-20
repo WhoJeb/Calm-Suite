@@ -1,6 +1,7 @@
 package app.calm.maps.ui.navigation
 
 import android.graphics.BlurMaskFilter
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +43,7 @@ import app.calm.maps.core.driving.SpeedRing
 import app.calm.maps.core.driving.SpeedRingState
 import app.calm.maps.ui.components.floatShadow
 import app.calm.maps.ui.theme.Inter
+import app.calm.maps.ui.theme.M
 
 /**
  * The speed ring's colours, exactly as `speedRings()` in the mockups draws them. Fixed in both palettes: it's a road
@@ -72,6 +73,12 @@ private object Ring {
  */
 @Composable
 fun SpeedRingBadge(ring: SpeedRing, modifier: Modifier = Modifier, size: Dp = 76.dp) {
+    // Nitro draws the ring in its own colours (carbon, the colourway's line, redline); the sign face stays a sign.
+    val nitro = M.colors.nitro
+    val ringGround = if (nitro) M.colors.background else Ring.Ground
+    val ringTrack = if (nitro) M.colors.hairline else Ring.Track
+    val ringFill = if (nitro) M.colors.teal else Ring.Fill
+    val ringRed = if (nitro) M.colors.danger else Ring.Red
     val fill by animateFloatAsState(ring.fill.toFloat().coerceIn(0f, 1f), tween(400), label = "ring fill")
     val over = ring.over
     val density = LocalDensity.current
@@ -93,17 +100,17 @@ fun SpeedRingBadge(ring: SpeedRing, modifier: Modifier = Modifier, size: Dp = 76
                 frame.maskFilter = BlurMaskFilter(11.3f * u, BlurMaskFilter.Blur.NORMAL)
                 canvas.drawCircle(centre.copy(y = centre.y + 6f * u), 37f * u, paint)
                 if (over) {
-                    frame.color = Ring.Red.copy(alpha = 0.45f).toArgb()
+                    frame.color = ringRed.copy(alpha = 0.45f).toArgb()
                     frame.maskFilter = BlurMaskFilter(7.8f * u, BlurMaskFilter.Blur.NORMAL)
                     canvas.drawCircle(centre, 37f * u, paint)
                 }
             }
-            drawCircle(Ring.Ground, radius = 37f * u, center = centre)
-            drawCircle(Ring.Track, radius = 32f * u, center = centre, style = Stroke(width = 6f * u))
+            drawCircle(ringGround, radius = 37f * u, center = centre)
+            drawCircle(ringTrack, radius = 32f * u, center = centre, style = Stroke(width = 6f * u))
             if (fill > 0f) {
                 val r = 32f * u
                 drawArc(
-                    color = if (over) Ring.Red else Ring.Fill,
+                    color = if (over) ringRed else ringFill,
                     startAngle = -90f,
                     sweepAngle = 360f * fill,
                     useCenter = false,
@@ -113,7 +120,7 @@ fun SpeedRingBadge(ring: SpeedRing, modifier: Modifier = Modifier, size: Dp = 76
                 )
             }
             drawCircle(if (over) Ring.FaceOver else Ring.Face, radius = 25f * u, center = centre)
-            drawCircle(if (over) Ring.Red else Ring.Rim, radius = 25f * u, center = centre, style = Stroke(width = 3.5f * u))
+            drawCircle(if (over) ringRed else Ring.Rim, radius = 25f * u, center = centre, style = Stroke(width = 3.5f * u))
         }
 
         val numberColour = if (over) Ring.NumberOver else Ring.Number
@@ -143,7 +150,7 @@ fun SpeedRingBadge(ring: SpeedRing, modifier: Modifier = Modifier, size: Dp = 76
 /** The speed under the ring: "52 KM/H" on a small navy pill (fixed colours, as in the mockup). */
 @Composable
 fun SpeedPill(speedKmh: Int, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(11.dp)
+    val shape = CalmShape(11.dp)
     Box(
         modifier.floatShadow(shape, Color(0x73000000)).background(Color(0xFF172435), shape).border(1.dp, Color(0xFF293A4B), shape)
             .padding(horizontal = 9.dp, vertical = 3.dp),

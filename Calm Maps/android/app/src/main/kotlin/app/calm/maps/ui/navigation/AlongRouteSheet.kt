@@ -1,6 +1,7 @@
 package app.calm.maps.ui.navigation
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -111,7 +111,7 @@ internal fun AlongRouteSheet(
 ) {
     val c = M.colors
     val keyboard = LocalSoftwareKeyboardController.current
-    val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val shape = CalmShape(topStart = 30.dp, topEnd = 30.dp)
     Column(
         modifier.fillMaxWidth()
             .shadow(28.dp, shape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.4f))
@@ -161,7 +161,7 @@ internal fun AlongRouteSheet(
 @Composable
 private fun AlongRouteBox(text: String, onText: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(26.dp)
+    val shape = CalmShape(26.dp)
     Row(
         modifier.fillMaxWidth().height(52.dp).background(c.background, shape).border(1.dp, c.accent, shape).padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

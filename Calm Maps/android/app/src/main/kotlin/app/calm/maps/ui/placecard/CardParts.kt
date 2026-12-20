@@ -1,6 +1,7 @@
 package app.calm.maps.ui.placecard
 
 import androidx.compose.foundation.background
+import app.calm.maps.ui.theme.CalmShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,7 +65,7 @@ internal fun SheetCloseButton(onClick: () -> Unit, modifier: Modifier = Modifier
 @Composable
 internal fun OutlinedAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp) {
     val c = M.colors
-    val shape = RoundedCornerShape(height / 2)
+    val shape = CalmShape(height / 2)
     Row(
         modifier.height(height).border(1.dp, c.hairline, shape).clip(shape).clickable(onClick = onClick).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -83,7 +83,7 @@ internal fun OutlinedAction(label: String, icon: ImageVector, onClick: () -> Uni
 @Composable
 internal fun SmallPrimaryAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = CalmShape(24.dp)
     Row(
         modifier.height(48.dp).background(c.accent, shape).clip(shape).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,

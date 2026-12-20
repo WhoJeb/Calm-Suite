@@ -4,7 +4,8 @@ Builds the Meridian map styles (ADR 0004 decision 2) from ONE template, so dark,
 
     python3 tools/map-style/build_styles.py          # from "Calm Maps/android"
 
-Writes app/src/main/assets/styles/meridian-dark.json, meridian-light.json and meridian-satellite.json.
+Writes app/src/main/assets/styles/meridian-dark.json, meridian-light.json and meridian-satellite.json, and Nitro's
+(ADR 0011): nitro.json, nitro-underglow.json, nitro-volt.json and nitro-satellite.json.
 Edit the palettes or `template()` here, never the JSON files.
 
 The styles read the Protomaps basemap tile schema (layers earth, water, landuse, roads, buildings, places, pois;
@@ -50,10 +51,33 @@ LIGHT = {
     "building": "#E1D9C9", "boundary": "#B9AD97",
 }
 # Meridian UI colours the app draws its own map images with (pins, markers, POI discs); see MapIcons.kt.
+# "line" is the chosen route's colour and "danger" the racing line's braking colour.
 UI_DARK = {"bg": "#0B1420", "surface": "#172435", "ink": "#F3F0EC", "ink2": "#8B96A4", "peach": "#FFB99F",
-           "teal": "#9DDCDE", "terra": "#CF6A50"}
+           "teal": "#9DDCDE", "terra": "#CF6A50", "line": "#FFB99F", "danger": "#E5484D"}
 UI_LIGHT = {"bg": "#EFE9DF", "surface": "#F7F3EB", "ink": "#1A1A1A", "ink2": "#5E584D", "peach": "#F29B7A",
-            "teal": "#2F8F93", "terra": "#CF6A50"}
+            "teal": "#2F8F93", "terra": "#CF6A50", "line": "#F29B7A", "danger": "#D93A3F"}
+
+# --- Nitro (ADR 0011): the street-racing look, nitro/nitro-theme mockups ----------------------------------------
+# An asphalt-black map; freeways get a faint glow and a dashed orange centre line; street names in spaced capitals.
+NITRO = {
+    "street": "#151821", "block": "#0A0C11", "main": "#232733", "mainc": "#05060A", "sec": "#1C1F29",
+    "park": "#0B1712", "parkpath": "#122A1D", "water": "#07131E", "rail": "#1C2029", "raildash": "#343949",
+    "lbl": "#6A7284", "halo": "#0A0C11", "sub": "#4E5566", "parklbl": "#3B7A57", "waterlbl": "#2D7A95",
+    "poi": "#1A1D27", "poiic": "#868C9C", "building": "#0E1016", "boundary": "#343949",
+    "hwline": "#FF6B1A", "caps": True,
+}
+UI_NITRO = {"bg": "#06070B", "surface": "#10121A", "ink": "#F4F5F8", "ink2": "#868C9C", "peach": "#FF6B1A",
+            "teal": "#2BE6FF", "terra": "#FF4D2E", "line": "#2BE6FF", "danger": "#FF2B45", "glow": True}
+NITRO_COLOURWAYS = {
+    "nitro": (NITRO, UI_NITRO),
+    "nitro-underglow": ({**NITRO, "block": "#0B0A12", "street": "#18141F", "main": "#262133", "sec": "#1E1A29",
+                         "park": "#0F0E19", "water": "#0C0920", "halo": "#0B0A12", "hwline": "#FF2E93", "lbl": "#6E6580"},
+                        {**UI_NITRO, "bg": "#07060C", "surface": "#110F1A", "peach": "#FF2E93", "teal": "#A66BFF",
+                         "line": "#A66BFF"}),
+    "nitro-volt": ({**NITRO, "block": "#090C0A", "street": "#141A16", "main": "#212924", "sec": "#1A201C",
+                    "park": "#0C170F", "water": "#06131A", "halo": "#090C0A", "hwline": "#C6FF1A", "lbl": "#647064"},
+                   {**UI_NITRO, "bg": "#060806", "surface": "#0F130F", "peach": "#C6FF1A"}),
+}
 
 # Labels over photos: ink on a dark halo, whatever the phone's theme.
 SATELLITE = {"lbl": "#F3F0EC", "halo": "#0B1420", "sub": "#F3F0EC", "waterlbl": "#9DDCDE", "parklbl": "#B9E3C6"}
@@ -170,12 +194,9 @@ RAIN_RADAR_BELOW = LAYER_IDS["MOBILE_CAMERA_HOTSPOTS"]
 HIDDEN = {"visibility": "none"}
 
 
-def ui_colors(c):
-    return UI_LIGHT if c is LIGHT else UI_DARK
-
-
 def overlay_sources():
     sources = {"calm-routes": {"type": "geojson", "data": EMPTY},
+               "calm-racing": {"type": "geojson", "data": EMPTY},
                "calm-pins": {"type": "geojson", "data": EMPTY}}
     for lid in LAYER_IDS.values():
         sources[lid] = {"type": "geojson", "data": EMPTY, "lineMetrics": True}
@@ -189,9 +210,77 @@ def rgba(hex_color, alpha):
 
 
 
+# A width in metres on the ground as a zoom curve (512 px tiles, at about 38° of latitude: a guide, not a survey).
+def metres(m):
+    per_px = lambda z: 78271.5 * 0.79 / (2 ** z)
+    return ["interpolate", ["exponential", 2], ["zoom"], 10, m / per_px(10), 22, m / per_px(22)]
+
+
+TRACK_WIDTH_METRES = 10  # RacingLines.TRACK_HALF_WIDTH_METRES x 2
+CAR_WIDTH_METRES = 2.4  # RacingLines.CAR_HALF_WIDTH_METRES x 2
+
+
+def metres_at_least(m, px):
+    """Like metres(m), but never thinner than [px], so it still shows zoomed out. A stop per zoom keeps it true."""
+    per_px = lambda z: 78271.5 * 0.79 / (2 ** z)
+    stops = []
+    for z in range(10, 23):
+        stops += [z, round(max(px, m / per_px(z)), 2)]
+    return ["interpolate", ["exponential", 2], ["zoom"], *stops]
+
+
+def racing_layers(u):
+    """
+    Driver mode's racetrack (ADR 0009 amendment (3)): the course as a 10 m track with white edges, red-and-white kerbs
+    on the inside of corners, and the racing line coloured brake / corner / throttle, glowing in Nitro. Features in
+    `calm-racing` carry `kind` (track, edge, kerb, line, apex) and, on the line, `phase` (BRAKE, CORNER, THROTTLE).
+    """
+    def is_kind(k):
+        return ["==", ["get", "kind"], k]
+    phase_colour = ["match", ["get", "phase"], "BRAKE", u["danger"], "CORNER", u["peach"], u["line"]]
+    # One car wide on the ground, so the line visibly swings across the 10 m track; a hairline zoomed out.
+    line_width = metres_at_least(CAR_WIDTH_METRES, 2)
+    layers = [
+        {"id": "calm-racing-track-casing", "type": "line", "source": "calm-racing", "filter": is_kind("track"),
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": "#000000", "line-opacity": 0.55, "line-width": widen(metres(TRACK_WIDTH_METRES + 3), 0)}},
+        {"id": "calm-racing-track", "type": "line", "source": "calm-racing", "filter": is_kind("track"),
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": "#1D2029" if u.get("glow") else ("#2B3E54" if u is UI_DARK else "#FFFFFF"),
+                   "line-width": metres(TRACK_WIDTH_METRES)}},
+        {"id": "calm-racing-edge", "type": "line", "source": "calm-racing", "filter": is_kind("edge"),
+         "layout": {"line-join": "round"},
+         "paint": {"line-color": "#E9ECF2" if u is not UI_LIGHT else "#8E8574", "line-opacity": 0.75,
+                   "line-width": zoom(12, 0.6, 16, 1.4, 19, 3)}},
+        {"id": "calm-racing-kerb-base", "type": "line", "source": "calm-racing", "filter": is_kind("kerb"),
+         "layout": {"line-join": "round"},
+         "paint": {"line-color": "#F4F5F8", "line-width": metres_at_least(1.5, 1.5)}},
+        {"id": "calm-racing-kerb", "type": "line", "source": "calm-racing", "filter": is_kind("kerb"),
+         "layout": {"line-join": "round"},
+         "paint": {"line-color": u["danger"], "line-width": metres_at_least(1.5, 1.5), "line-dasharray": [1.2, 1.2]}},
+    ]
+    if u.get("glow"):
+        layers.append({"id": "calm-racing-line-glow", "type": "line", "source": "calm-racing", "filter": is_kind("line"),
+                       "layout": {"line-cap": "round", "line-join": "round"},
+                       "paint": {"line-color": phase_colour, "line-opacity": 0.35, "line-blur": zoom(12, 3, 16, 7, 19, 12),
+                                 "line-width": widen(line_width, 6)}})
+    layers += [
+        {"id": "calm-racing-line-casing", "type": "line", "source": "calm-racing", "filter": is_kind("line"),
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": u["bg"], "line-width": widen(line_width, 2)}},
+        {"id": "calm-racing-line", "type": "line", "source": "calm-racing", "filter": is_kind("line"),
+         "layout": {"line-cap": "round", "line-join": "round"},
+         "paint": {"line-color": phase_colour, "line-width": line_width}},
+        {"id": "calm-racing-apex", "type": "circle", "source": "calm-racing", "filter": is_kind("apex"),
+         "paint": {"circle-color": u["peach"], "circle-radius": zoom(13, 2, 16, 4.5, 19, 8),
+                   "circle-stroke-color": u["bg"], "circle-stroke-width": 1.5}},
+    ]
+    return layers
+
+
 def overlays_under_labels(u):
     """Road shading and route lines: on the roads, under street names (mockups 05 and 07)."""
-    dark = u is UI_DARK
+    dark = u is not UI_LIGHT
     hot, cam, haz = LAYER_IDS["MOBILE_CAMERA_HOTSPOTS"], LAYER_IDS["SPEED_CAMERAS"], LAYER_IDS["ROAD_HAZARDS"]
     # Mockup 07's hotspot shading: 30 px soft peach along the road, deepening to terracotta where it's busiest.
     # Each mobile site has a `shade` (HotspotShade): where cameras were used (SA), LIGHT, MEDIUM or STRONG by how many
@@ -229,13 +318,22 @@ def overlays_under_labels(u):
         {"id": "calm-route-alt", "type": "line", "source": "calm-routes", "filter": ["!", ["get", "selected"]],
          "layout": {"line-cap": "round", "line-join": "round"},
          "paint": {"line-color": "#5C6D82" if dark else "#A79C88", "line-width": zoom(10, 3, 14, 5.5, 16, 7, 18, 10)}},
+        *([{"id": "calm-route-glow", "type": "line", "source": "calm-routes", "filter": ["get", "selected"],
+             "layout": {"line-cap": "round", "line-join": "round"},
+             "paint": {"line-color": u["line"], "line-opacity": 0.35, "line-blur": zoom(10, 4, 16, 9, 18, 14),
+                       "line-width": zoom(10, 12, 14, 20, 16, 26, 18, 36)}}] if u.get("glow") else []),
         {"id": "calm-route-casing", "type": "line", "source": "calm-routes", "filter": ["get", "selected"],
          "layout": {"line-cap": "round", "line-join": "round"},
          "paint": {"line-color": u["bg"] if dark else "#B5664A", "line-width": zoom(10, 6, 14, 10.5, 16, 13, 18, 18)}},
         {"id": "calm-route", "type": "line", "source": "calm-routes", "filter": ["get", "selected"],
          "layout": {"line-cap": "round", "line-join": "round"},
-         "paint": {"line-color": u["peach"], "line-width": zoom(10, 4, 14, 7, 16, 9, 18, 13)}},
-    ]
+         "paint": {"line-color": u["line"], "line-width": zoom(10, 4, 14, 7, 16, 9, 18, 13)}},
+        # Nitro's white core down the middle of the neon line.
+        *([{"id": "calm-route-core", "type": "line", "source": "calm-routes", "filter": ["get", "selected"],
+            "layout": {"line-cap": "round", "line-join": "round"},
+            "paint": {"line-color": "#FFFFFF", "line-opacity": 0.55, "line-width": zoom(10, 1, 14, 1.6, 16, 2, 18, 3)}}]
+          if u.get("glow") else []),
+    ] + racing_layers(u)
 
 
 def overlays_on_top(u):
@@ -272,12 +370,13 @@ def overlays_on_top(u):
 
 # --- The template ----------------------------------------------------------------------------------------------
 
-def template(c, satellite=False):
+def template(c, u, name, theme, satellite=False):
+    """One style: map palette [c], UI colours [u], its [name] and `calm:theme` [theme]."""
     layers = []
     add = layers.append
 
     if satellite:
-        add({"id": "background", "type": "background", "paint": {"background-color": "#0B1420"}})
+        add({"id": "background", "type": "background", "paint": {"background-color": u["bg"]}})
         add({"id": "satellite", "type": "raster", "source": "satellite", "paint": {"raster-fade-duration": 150}})
     else:
         # The land is the mockup's "block" and the sea its water; streets are drawn on top in "street".
@@ -326,6 +425,13 @@ def template(c, satellite=False):
         add({"id": "rail-dash", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": 14, "filter": rail,
              "paint": {"line-color": c["raildash"], "line-width": zoom(14, 0.6, 16, 1.3, 18, 2.2),
                        "line-dasharray": [6, 7.5]}})
+        if c.get("hwline"):
+            # Nitro: a soft glow under freeways, in the colourway's action colour.
+            add({"id": "road-highway-glow", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": 8,
+                 "filter": ["all", ["!", ["has", "is_tunnel"]], kind("highway"), ["!", ["has", "is_link"]]],
+                 "layout": {"line-cap": "round", "line-join": "round"},
+                 "paint": {"line-color": c["hwline"], "line-opacity": 0.16, "line-blur": zoom(10, 3, 16, 10),
+                           "line-width": zoom(8, 4, 12, 9, 16, 30, 18, 60)}})
         # Roads: every casing, then every fill (.m-mainc under .m-sec / .m-main), then bridges on top.
         for suffix, flt_extra in (("", NOT_TUNNEL_OR_BRIDGE), ("-bridge", ["has", "is_bridge"])):
             for rid, flt, col, width, casing, minz in classes:
@@ -341,6 +447,11 @@ def template(c, satellite=False):
                      "minzoom": max(minz, 12) if suffix else minz, "filter": ["all", flt_extra, flt],
                      "layout": {"line-cap": "butt" if suffix else "round", "line-join": "round"},
                      "paint": {"line-color": c[col], "line-width": width}})
+        if c.get("hwline"):
+            add({"id": "road-highway-centre", "type": "line", "source": SRC, "source-layer": "roads", "minzoom": 12,
+                 "filter": ["all", ["!", ["has", "is_tunnel"]], kind("highway"), ["!", ["has", "is_link"]]],
+                 "paint": {"line-color": c["hwline"], "line-opacity": 0.7, "line-width": zoom(12, 0.6, 16, 1.4, 18, 2.4),
+                           "line-dasharray": [5, 4]}})
         add({"id": "boundary-state", "type": "line", "source": SRC, "source-layer": "boundaries",
              "filter": ["all", [">", ["get", "kind_detail"], 2], ["<=", ["get", "kind_detail"], 4]],
              "paint": {"line-color": c["boundary"], "line-width": zoom(3, 0.6, 10, 1.2), "line-dasharray": [3, 2]}})
@@ -348,12 +459,14 @@ def template(c, satellite=False):
              "filter": ["<=", ["get", "kind_detail"], 2],
              "paint": {"line-color": c["boundary"], "line-width": zoom(2, 0.8, 10, 1.6)}})
 
-    under = overlays_under_labels(ui_colors(c))
+    under = overlays_under_labels(u)
     assert under[0]["id"] == RAIN_RADAR_BELOW, "the rain radar goes under the first of the app's under-label layers"
     layers += under
 
     # --- Labels (.m-lbl, .m-sub, .m-parklbl, .m-waterlbl, .m-poi) ---
     lbl_paint = {"text-color": c["lbl"], "text-halo-color": c["halo"], "text-halo-width": 1.5}
+    # Nitro writes street names in spaced capitals (.m-lbl in the Nitro mockups).
+    caps = {"text-transform": "uppercase", "text-letter-spacing": 0.12, "text-font": BOLD} if c.get("caps") else {}
     # Water: italic, spaced capitals, no halo (the halo is the water's own colour).
     water_halo = c["halo"] if satellite else c["water"]
     add({"id": "label-waterway", "type": "symbol", "source": SRC, "source-layer": "water", "minzoom": 13,
@@ -384,14 +497,14 @@ def template(c, satellite=False):
          "layout": {"symbol-placement": "line", "text-field": road_name(), "text-font": SEMIBOLD,
                     "text-size": zoom(15, 10.5, 16, 11.5, 18, 13), "text-letter-spacing": 0.02,
                     "symbol-spacing": 320, "text-max-angle": 30, "text-padding": 4,
-                    "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99]},
+                    "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99], **caps},
          "paint": lbl_paint})
     add({"id": "label-road-major", "type": "symbol", "source": SRC, "source-layer": "roads", "minzoom": 12,
          "filter": kind("highway", "major_road", "medium_road"),
          "layout": {"symbol-placement": "line", "text-field": road_name(), "text-font": SEMIBOLD,
                     "text-size": zoom(12, 10.5, 16, 11.5, 18, 13), "text-letter-spacing": 0.02,
                     "symbol-spacing": 360, "text-max-angle": 30, "text-padding": 4,
-                    "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99]},
+                    "symbol-sort-key": ["coalesce", ["get", "min_zoom"], 99], **caps},
          "paint": lbl_paint})
     if not satellite:
         # Points of interest: a small disc with a line icon (.m-poi, .m-poiic); names only for stations, or
@@ -449,7 +562,7 @@ def template(c, satellite=False):
                     "text-size": zoom(2, 10, 6, 14), "text-letter-spacing": 0.32, "text-max-width": 8},
          "paint": sub})
 
-    layers += overlays_on_top(ui_colors(c))
+    layers += overlays_on_top(u)
 
     sources = {SRC: {"type": "vector", "url": BASEMAP_URL, "attribution": BASEMAP_ATTRIBUTION}}
     sources.update(overlay_sources())
@@ -459,13 +572,13 @@ def template(c, satellite=False):
                           "attribution": SATELLITE_ATTRIBUTION},
             **sources,
         }
-    name = "Meridian satellite" if satellite else ("Meridian dark" if c is DARK else "Meridian light")
-    colors = {**ui_colors(c), "poi": c["poi"], "poiic": c["poiic"]}
+    colors = {k: v for k, v in u.items() if isinstance(v, str)}
+    colors.update({"poi": c["poi"], "poiic": c["poiic"]})
     return {
         "version": 8,
         "name": name,
         "metadata": {"calm:generated-by": "tools/map-style/build_styles.py; edit that, not this file",
-                     "calm:theme": "satellite" if satellite else ("dark" if c is DARK else "light"),
+                     "calm:theme": theme,
                      "calm:colors": colors,
                      "calm:rain-radar-below": RAIN_RADAR_BELOW},
         "center": [144.9631, -37.8136],
@@ -478,9 +591,13 @@ def template(c, satellite=False):
 
 def main():
     sat = {**DARK, **SATELLITE}
-    for file, style in (("meridian-dark.json", template(DARK)),
-                        ("meridian-light.json", template(LIGHT)),
-                        ("meridian-satellite.json", template(sat, satellite=True))):
+    styles = [("meridian-dark.json", template(DARK, UI_DARK, "Meridian dark", "dark")),
+              ("meridian-light.json", template(LIGHT, UI_LIGHT, "Meridian light", "light")),
+              ("meridian-satellite.json", template(sat, UI_DARK, "Meridian satellite", "satellite", satellite=True))]
+    for file, (c, u) in NITRO_COLOURWAYS.items():
+        styles.append((file + ".json", template(c, u, file.replace("-", " ").title(), "nitro")))
+    styles.append(("nitro-satellite.json", template({**DARK, **SATELLITE}, UI_NITRO, "Nitro satellite", "satellite", satellite=True)))
+    for file, style in styles:
         path = os.path.join(OUT, file)
         with open(path, "w") as fh:
             json.dump(style, fh, indent=1, ensure_ascii=False)

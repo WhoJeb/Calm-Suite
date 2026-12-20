@@ -1,6 +1,7 @@
 package app.calm.maps.ui.placecard
 
 import android.Manifest
+import app.calm.maps.ui.theme.CalmShape
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.content.ActivityNotFoundException
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -236,7 +236,7 @@ private fun CarCardContent(
                 photo, "Photo of where the car is parked",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).fillMaxWidth().height(140.dp)
-                    .clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenPhoto),
+                    .clip(CalmShape(14.dp)).clickable(onClick = onOpenPhoto),
             )
         }
         Hairline(Modifier.padding(top = 16.dp))
@@ -264,7 +264,7 @@ private fun CarCardContent(
 @Composable
 private fun NoteField(value: String, onValue: (String) -> Unit, modifier: Modifier) {
     val c = M.colors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CalmShape(14.dp)
     val style = text(14.5f, FontWeight.Normal, c.ink)
     Row(
         modifier.fillMaxWidth().heightIn(min = 46.dp).background(c.surface2, shape).border(1.dp, c.hairline, shape)
@@ -293,7 +293,7 @@ private fun NoteField(value: String, onValue: (String) -> Unit, modifier: Modifi
 private fun CarPicker(devices: List<Pair<String, String>>, onPick: (Pair<String, String>) -> Unit, onDismiss: () -> Unit) {
     val c = M.colors
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(22.dp)).padding(vertical = 14.dp)) {
+        Column(Modifier.fillMaxWidth().background(c.surface, CalmShape(22.dp)).padding(vertical = 14.dp)) {
             Text("Which is your car?", style = M.type.title.copy(fontSize = 20.sp), modifier = Modifier.padding(horizontal = 22.dp))
             Text(
                 "When the phone leaves it, Calm Maps saves where you parked.",

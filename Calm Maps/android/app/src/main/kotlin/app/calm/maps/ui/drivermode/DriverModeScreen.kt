@@ -44,6 +44,8 @@ import app.calm.maps.ui.map.CameraState
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
 import app.calm.maps.ui.map.RouteLine
+import app.calm.maps.ui.map.Track
+import app.calm.maps.core.drivermode.RacingLines
 import app.calm.maps.ui.map.UserLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -97,6 +99,7 @@ fun DriverModeScreen(navigator: Navigator) {
     DisposableEffect(Unit) {
         onDispose {
             map.setRoutes(emptyList())
+            map.setTrack(null)
             map.setInsets(MapInsets.NONE)
         }
     }
@@ -170,12 +173,15 @@ private fun Picker(navigator: Navigator) {
     LaunchedEffect(start) {
         ticked = false
         val course = (start as? DriverStart.Drive)?.course
+        map.setRoutes(emptyList())
         if (course == null) {
-            map.setRoutes(emptyList())
+            map.setTrack(null)
+            map.setInsets(MapInsets.NONE)
         } else {
-            val line = if (course.closed) course.points + course.points.first() else course.points
-            map.setRoutes(listOf(RouteLine("drivermode", line, selected = true)))
+            // Framed above the start sheet, so the whole track and its racing line show.
+            map.setInsets(MapInsets(top = START_TOP_INSET_DP, bottom = START_SHEET_INSET_DP))
             map.fitBounds(course.points)
+            showTrack(map, course)
         }
     }
 
@@ -259,15 +265,15 @@ private fun Driving(run: DriverMode.Run.Driving, navigator: Navigator) {
         }
     }
     LaunchedEffect(run.course) {
-        val course = run.course
-        val line = if (course.closed) course.points + course.points.first() else course.points
-        map.setRoutes(listOf(RouteLine("drivermode", line, selected = true)))
+        map.setRoutes(emptyList())
         map.setInsets(MapInsets(top = CALLS_INSET_DP, bottom = BAR_INSET_DP))
+        showTrack(map, run.course)
     }
-    LaunchedEffect(fix) {
+    val tilt = app.calm.maps.ui.theme.followTilt(0.0)
+    LaunchedEffect(fix, tilt) {
         val f = fix ?: return@LaunchedEffect
         map.setUserLocation(UserLocation(f.position, f.bearingDegrees, driving = true))
-        map.moveCamera(CameraState(f.position, FOLLOW_ZOOM, f.bearingDegrees ?: 0.0, 0.0), durationMillis = FOLLOW_EASE_MS)
+        map.moveCamera(CameraState(f.position, FOLLOW_ZOOM, f.bearingDegrees ?: 0.0, tilt), durationMillis = FOLLOW_EASE_MS)
     }
     fun end() {
         DriverMode.stop(context)
@@ -302,6 +308,7 @@ private fun Recording() {
     val map = LocalMapController.current
     val lap by DriverMode.lap.collectAsStateWithLifecycle()
     val fix by DriverMode.fix.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { map.setTrack(null) }
     LaunchedEffect(lap.points.size) {
         map.setRoutes(if (lap.points.size >= 2) listOf(RouteLine("drivermode", lap.points, selected = true)) else emptyList())
         map.setInsets(MapInsets(top = RECORDING_INSET_DP, bottom = BAR_INSET_DP))
@@ -334,6 +341,18 @@ private fun Recording() {
     }
 }
 
+/**
+ * [course] on the map as a racetrack with its racing line (ADR 0009 amendment (3)): the track straight away, the line
+ * once it's worked out (off the main thread; a long circuit takes a moment). A course too odd to work a line out for
+ * still shows as a track.
+ */
+private suspend fun showTrack(map: app.calm.maps.ui.map.MapController, course: Course) {
+    val centre = if (course.closed) course.points + course.points.first() else course.points
+    map.setTrack(Track(centre, null))
+    val line = withContext(Dispatchers.Default) { runCatching { RacingLines.of(course) }.getOrNull() }
+    map.setTrack(Track(centre, line))
+}
+
 private const val CLOCK_TICK_MS = 100L
 
 /** How often the picker looks whether location has been allowed. */
@@ -342,5 +361,8 @@ private const val PERMISSION_POLL_MS = 2_000L
 private const val FOLLOW_ZOOM = 16.5
 private const val FOLLOW_EASE_MS = 900
 private const val CALLS_INSET_DP = 230f
+private const val START_TOP_INSET_DP = 60f
+/** The start sheet (ConfirmContent) covers about this much of the screen's foot. */
+private const val START_SHEET_INSET_DP = 520f
 private const val RECORDING_INSET_DP = 180f
 private const val BAR_INSET_DP = 118f

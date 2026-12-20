@@ -19,7 +19,13 @@ import kotlin.math.ceil
  *
  * Sizes are dp; bitmaps are drawn at the screen's density.
  */
-internal class LocationMarker(private val density: Float) {
+internal class LocationMarker(
+    private val density: Float,
+    /** The look's "you are here" colour (the style's `teal`: Meridian teal, Nitro's neon). */
+    private val tealColour: Int = TEAL,
+    /** The arrow's outline: the look's background. */
+    private val outline: Int = BG,
+) {
     fun draw(id: String): Bitmap? = when (id) {
         DOT -> dot(cone = false)
         DOT_HEADING -> dot(cone = true)
@@ -46,7 +52,7 @@ internal class LocationMarker(private val density: Float) {
                 c.drawPath(path, paint)
             }
             c.drawCircle(cx, cy, (11f + 1.75f) * k * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK })
-            c.drawCircle(cx, cy, (11f - 1.75f) * k * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEAL })
+            c.drawCircle(cx, cy, (11f - 1.75f) * k * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tealColour })
         }
     }
 
@@ -70,7 +76,7 @@ internal class LocationMarker(private val density: Float) {
                 style = Paint.Style.STROKE
                 strokeWidth = 4f * k * d
                 strokeJoin = Paint.Join.ROUND
-                color = BG
+                color = outline
             })
             c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = TEAL })
         }
@@ -87,7 +93,7 @@ internal class LocationMarker(private val density: Float) {
         shader = RadialGradient(cx, cy, r, teal(0.32f), teal(0f), Shader.TileMode.CLAMP)
     }
 
-    private fun teal(alpha: Float) = AndroidColor.argb((alpha * 255).toInt(), 0x9D, 0xDC, 0xDE)
+    private fun teal(alpha: Float) = AndroidColor.argb((alpha * 255).toInt(), AndroidColor.red(tealColour), AndroidColor.green(tealColour), AndroidColor.blue(tealColour))
 
     companion object {
         const val DOT = "calm-me-dot"

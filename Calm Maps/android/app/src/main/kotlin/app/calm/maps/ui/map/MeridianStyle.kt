@@ -23,10 +23,17 @@ internal class MeridianStyle(
 
     companion object {
         /** The style file for a base map and theme: dark is the main look, light the second (GLOSSARY "Base map"). */
-        fun assetFor(baseMap: BaseMap, dark: Boolean): String = when {
+        fun assetFor(baseMap: BaseMap, dark: Boolean): String = assetFor(baseMap, if (dark) "meridian-dark" else "meridian-light")
+
+        /**
+         * The style file for a base map in the look whose plain map is [styleName] (MeridianColors.mapStyle):
+         * `meridian-dark`, `meridian-light`, or one of Nitro's (`nitro`, `nitro-underglow`, `nitro-volt`, ADR 0011).
+         * Satellite has one style per look family.
+         */
+        fun assetFor(baseMap: BaseMap, styleName: String): String = when {
+            baseMap == BaseMap.SATELLITE && styleName.startsWith("nitro") -> "styles/nitro-satellite.json"
             baseMap == BaseMap.SATELLITE -> "styles/meridian-satellite.json"
-            dark -> "styles/meridian-dark.json"
-            else -> "styles/meridian-light.json"
+            else -> "styles/$styleName.json"
         }
 
         fun load(
@@ -35,8 +42,16 @@ internal class MeridianStyle(
             dark: Boolean,
             basemapUrl: String = MapSources.BASEMAP_URL,
             satelliteTiles: String = MapSources.SATELLITE_TILES,
+        ): MeridianStyle = load(assets, baseMap, if (dark) "meridian-dark" else "meridian-light", basemapUrl, satelliteTiles)
+
+        fun load(
+            assets: AssetManager,
+            baseMap: BaseMap,
+            styleName: String,
+            basemapUrl: String = MapSources.BASEMAP_URL,
+            satelliteTiles: String = MapSources.SATELLITE_TILES,
         ): MeridianStyle {
-            val text = assets.open(assetFor(baseMap, dark)).bufferedReader().use { it.readText() }
+            val text = assets.open(assetFor(baseMap, styleName)).bufferedReader().use { it.readText() }
             return parse(text, basemapUrl, satelliteTiles)
         }
 

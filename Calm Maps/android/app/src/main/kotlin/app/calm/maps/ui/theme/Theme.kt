@@ -24,6 +24,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.calm.maps.R
+import app.calm.maps.data.settings.AppLook
+import app.calm.maps.data.settings.Colourway
+import app.calm.maps.data.settings.ThemeChoices
+import app.calm.maps.data.settings.ThemeSettings
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Meridian, the look of every Calm app, with Calm Maps' tokens from `Calm Maps/design/mockups.html`
@@ -51,6 +66,14 @@ data class MeridianColors(
     val teal: Color,
     /** Colour of the floating controls' drop shadow. */
     val shadow: Color,
+    /** Nitro, the street-racing look (ADR 0011): angled corners, condensed italic numbers, an asphalt map. */
+    val nitro: Boolean = false,
+    /** The map style file (assets/styles/<name>.json) for the plain base map in this palette. */
+    val mapStyle: String = if (dark) "meridian-dark" else "meridian-light",
+    /** Over the limit, a camera ahead: Nitro's redline. */
+    val danger: Color = Color(0xFFE5484D),
+    /** Glow on lines and the turn card's stripes (Nitro's "Glow and speed lines" switch). */
+    val glow: Boolean = false,
 )
 
 val MeridianNight = MeridianColors(
@@ -68,6 +91,34 @@ val MeridianDay = MeridianColors(
     accent = Color(0xFFF29B7A), accentInk = Color(0xFF1A1A1A), accentIcon = Color(0xFFD0754F),
     teal = Color(0xFF2F8F93), shadow = Color(0x293C2D14),
 )
+
+private val NitroBase = MeridianColors(
+    dark = true,
+    background = Color(0xFF06070B), surface = Color(0xFF10121A), surface2 = Color(0xFF181B25),
+    hairline = Color(0xFF262A37), ink = Color(0xFFF4F5F8), ink2 = Color(0xFF868C9C),
+    accent = Color(0xFFFF6B1A), accentInk = Color(0xFF0B0B10), accentIcon = Color(0xFFFF7A2E),
+    teal = Color(0xFF2BE6FF), shadow = Color(0x8C000000),
+    nitro = true, mapStyle = "nitro", danger = Color(0xFFFF2B45), glow = true,
+)
+
+/** Nitro in its three colourways (mockup "08 · Settings · Look"). */
+val NitroColours: Map<Colourway, MeridianColors> = mapOf(
+    Colourway.NITRO to NitroBase,
+    Colourway.UNDERGLOW to NitroBase.copy(
+        background = Color(0xFF07060C), surface = Color(0xFF110F1A), surface2 = Color(0xFF1A1726), hairline = Color(0xFF2A2538),
+        accent = Color(0xFFFF2E93), accentIcon = Color(0xFFFF4FA6), teal = Color(0xFFA66BFF), mapStyle = "nitro-underglow",
+    ),
+    Colourway.VOLT to NitroBase.copy(
+        background = Color(0xFF060806), surface = Color(0xFF0F130F), surface2 = Color(0xFF171C17), hairline = Color(0xFF252C25),
+        accent = Color(0xFFC6FF1A), accentIcon = Color(0xFFC6FF1A), mapStyle = "nitro-volt",
+    ),
+)
+
+/** The palette for the chosen look: Meridian follows the phone's dark/light setting; Nitro is always dark. */
+fun paletteFor(choices: ThemeChoices, systemDark: Boolean): MeridianColors = when (choices.look) {
+    AppLook.MERIDIAN -> if (systemDark) MeridianNight else MeridianDay
+    AppLook.NITRO -> NitroColours.getValue(choices.colourway).copy(glow = choices.glow)
+}
 
 /** Saved-list colours (the Meridian swatches the mockups use for lists and pins). */
 object ListColours {
@@ -87,9 +138,62 @@ object Inter {
     )
     /** Text sizes (optical size 14). */
     val text = FontFamily(f(400, 14f), f(500, 14f), f(600, 14f), f(700, 14f), f(800, 14f), f(900, 14f))
-    /** Big titles (optical size 32: tighter, crisper at display sizes). */
-    val display = FontFamily(f(700, 32f), f(800, 32f), f(900, 32f))
+    /** Meridian's big titles (optical size 32: tighter, crisper at display sizes). */
+    val meridianDisplay = FontFamily(f(700, 32f), f(800, 32f), f(900, 32f))
+    /**
+     * Big titles and numbers: Inter in Meridian; in Nitro, the phone's condensed italic (Roboto Condensed), the
+     * racing numerals of the mockups. Nothing to bundle: every Android phone has it.
+     */
+    val display: FontFamily
+        @Composable @ReadOnlyComposable get() = if (LocalMeridian.current.nitro) NitroFont.display else meridianDisplay
 }
+
+/** Nitro's type: the system's condensed face (Roboto Condensed). */
+object NitroFont {
+    private fun upright(w: FontWeight) = Font(DeviceFontFamilyName("sans-serif-condensed"), w, FontStyle.Normal)
+    /**
+     * Big titles and numbers: condensed bold italic whatever weight or style is asked for. The face is handed over
+     * already made, so Compose draws it as it is; asking the family for an italic face by name came out upright.
+     */
+    val display: FontFamily = FontFamily(
+        androidx.compose.ui.text.font.Typeface(
+            android.graphics.Typeface.create(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL), 700, true),
+        ),
+    )
+    /** Letter-spaced capitals (eyebrows, chips, buttons' small print): upright condensed. */
+    val caps = FontFamily(upright(FontWeight.Medium), upright(FontWeight.SemiBold), upright(FontWeight.Bold), upright(FontWeight.ExtraBold))
+}
+
+/**
+ * The look's corner: round in Meridian; in Nitro, angled at the top-left and bottom-right (mockups' chamfer).
+ * Use in place of RoundedCornerShape for surfaces, chips and buttons; dots and rings stay round.
+ */
+@Composable @ReadOnlyComposable
+fun CalmShape(size: Dp): Shape =
+    if (LocalMeridian.current.nitro) CutCornerShape(topStart = size * CUT, bottomEnd = size * CUT) else RoundedCornerShape(size)
+
+@Composable @ReadOnlyComposable
+fun CalmShape(percent: Int): Shape =
+    if (LocalMeridian.current.nitro) CutCornerShape(topStartPercent = (percent * CUT).toInt(), bottomEndPercent = (percent * CUT).toInt())
+    else RoundedCornerShape(percent)
+
+@Composable @ReadOnlyComposable
+fun CalmShape(topStart: Dp = 0.dp, topEnd: Dp = 0.dp, bottomEnd: Dp = 0.dp, bottomStart: Dp = 0.dp): Shape =
+    if (LocalMeridian.current.nitro) CutCornerShape(topStart * CUT, topEnd * CUT, bottomEnd * CUT, bottomStart * CUT)
+    else RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)
+
+/**
+ * The camera's tilt while following the car: Nitro's chase-cam leans right back (MapLibre's 60° limit) when it's on;
+ * otherwise [usual].
+ */
+@Composable @ReadOnlyComposable
+fun followTilt(usual: Double): Double =
+    if (LocalMeridian.current.nitro && LocalThemeChoices.current.chaseCam) CHASE_TILT else usual
+
+private const val CHASE_TILT = 60.0
+
+/** How deep Nitro's cut is, against the radius it replaces. */
+private const val CUT = 0.7f
 
 /** The mockups' type scale. */
 @Immutable
@@ -109,8 +213,8 @@ data class MeridianType(
     val fine: TextStyle,
 )
 
-fun meridianType(c: MeridianColors) = MeridianType(
-    title = TextStyle(fontFamily = Inter.display, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 31.sp,
+fun meridianType(c: MeridianColors): MeridianType = if (c.nitro) nitroType(c) else MeridianType(
+    title = TextStyle(fontFamily = Inter.meridianDisplay, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 31.sp,
         letterSpacing = (-0.025).em, color = c.ink),
     body = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp, color = c.ink),
     search = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 20.sp, color = c.ink2),
@@ -123,7 +227,25 @@ fun meridianType(c: MeridianColors) = MeridianType(
     fine = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 13.sp, color = c.ink2),
 )
 
+/** Nitro's type scale: condensed italic capitals for titles and buttons, upright condensed caps for labels, Inter for reading. */
+private fun nitroType(c: MeridianColors) = MeridianType(
+    title = TextStyle(fontFamily = NitroFont.display, fontWeight = FontWeight.Black, fontSize = 32.sp, lineHeight = 34.sp,
+        letterSpacing = 0.005.em, color = c.ink),
+    body = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp, color = c.ink),
+    search = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 20.sp, color = c.ink2),
+    chip = TextStyle(fontFamily = NitroFont.caps, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, lineHeight = 18.sp,
+        letterSpacing = 0.06.em, color = c.ink),
+    small = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp, color = c.ink2),
+    eyebrow = TextStyle(fontFamily = NitroFont.caps, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, lineHeight = 15.sp,
+        letterSpacing = 0.2.em, color = c.ink2),
+    button = TextStyle(fontFamily = NitroFont.display, fontWeight = FontWeight.Black, fontSize = 19.sp, lineHeight = 22.sp,
+        letterSpacing = 0.06.em, color = c.accentInk),
+    fine = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Medium, fontSize = 10.sp, lineHeight = 13.sp, color = c.ink2),
+)
+
 val LocalMeridian = staticCompositionLocalOf { MeridianNight }
+/** The look switches, for screens that act on them (the chase camera). */
+val LocalThemeChoices = staticCompositionLocalOf { ThemeChoices() }
 val LocalMeridianType = staticCompositionLocalOf { meridianType(MeridianNight) }
 
 object M {
@@ -131,10 +253,13 @@ object M {
     val type: MeridianType @Composable get() = LocalMeridianType.current
 }
 
-/** Follows the phone's dark/light setting unless told otherwise. */
+/** The chosen look ([ThemeSettings]): Nitro, or Meridian following the phone's dark/light setting. */
 @Composable
-fun CalmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val c = if (dark) MeridianNight else MeridianDay
+fun CalmTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val choices by remember { ThemeSettings.get(context) }.choices.collectAsState()
+    val c = paletteFor(choices, isSystemInDarkTheme())
+    val dark = c.dark
     val activity = LocalContext.current as? Activity
     SideEffect {
         // Edge to edge; status and navigation bar icons follow the app's appearance.
@@ -144,7 +269,7 @@ fun CalmTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> 
         )
         activity?.window?.decorView?.setBackgroundColor(c.background.toArgb())
     }
-    MeridianPalette(c, content)
+    CompositionLocalProvider(LocalThemeChoices provides choices) { MeridianPalette(c, content) }
 }
 
 /** Provides one palette (and the Material base mapped onto it, for pickers and sheets). */
