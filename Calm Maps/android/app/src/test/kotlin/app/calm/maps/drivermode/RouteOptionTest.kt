@@ -35,6 +35,14 @@ class RouteOptionTest {
     }
 
     @Test
+    fun `a planned drive from a chosen start carries that start, and one from your location doesn't`() {
+        val chosen = RouteOption.of(drive = null, planned = ActiveTrip(Trip(listOf(servo, mums)), driving = false))!!
+        assertEquals(listOf(mums), chosen.trip.stops)
+        assertEquals(servo.position, chosen.start)
+        assertNull(RouteOption.of(drive = null, planned = ActiveTrip(Trip(listOf(here, mums)), driving = false))!!.start)
+    }
+
+    @Test
     fun `walks, rides and plans with nowhere to go aren't offered`() {
         assertNull(RouteOption.of(drive = Trip(listOf(mums), mode = TravelMode.WALKING), planned = null))
         assertNull(RouteOption.of(drive = null, planned = ActiveTrip(Trip(listOf(here, mums), mode = TravelMode.CYCLING), driving = false)))

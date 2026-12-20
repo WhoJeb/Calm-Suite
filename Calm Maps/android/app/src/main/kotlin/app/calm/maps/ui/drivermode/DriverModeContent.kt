@@ -52,6 +52,8 @@ import app.calm.maps.drivermode.DriverModeText
 import app.calm.maps.drivermode.RouteOption
 import app.calm.maps.ui.components.CalmBottomSheet
 import app.calm.maps.ui.components.Chip
+import app.calm.maps.ui.components.OutlinedButton
+import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.components.ChipStyle
 import app.calm.maps.ui.components.PillChip
 import app.calm.maps.ui.components.PrimaryButton
@@ -79,6 +81,8 @@ internal fun PickerContent(
     onClose: () -> Unit,
     yourRoute: RouteOption? = null,
     onYourRoute: (RouteOption) -> Unit = {},
+    /** Location isn't allowed: the system prompt (or the app's settings). */
+    onAllowLocation: () -> Unit = {},
 ) {
     val c = M.colors
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF, SheetHeight.FULL))
@@ -115,6 +119,13 @@ internal fun PickerContent(
 
                 SectionLabel("Tracks near you")
                 when (nearby) {
+                    NearbyTracks.NoPermission -> {
+                        Note(DriverModeText.ALLOW_LOCATION)
+                        OutlinedButton(
+                            "Allow", onAllowLocation, Modifier.padding(start = 22.dp, top = 6.dp, bottom = 4.dp), icon = CalmIcons.Locate,
+                        )
+                    }
+                    NearbyTracks.FindingYou -> Note(DriverModeText.FINDING_YOU)
                     NearbyTracks.Looking -> Note("Looking for tracks in OpenStreetMap\u2026")
                     is NearbyTracks.Unavailable -> Note(nearby.message)
                     is NearbyTracks.Found -> if (nearby.tracks.isEmpty()) Note("No mapped tracks within 50 km. Record a sighting lap instead.")

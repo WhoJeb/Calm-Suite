@@ -65,6 +65,8 @@ import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.data.routing.RouteChoice
 import app.calm.maps.data.routing.formatMinutes
 import app.calm.maps.ui.components.CalmBottomSheet
+import app.calm.maps.ui.components.OutlinedButton
+import app.calm.maps.ui.theme.CalmIcons
 import app.calm.maps.ui.components.SheetState
 import app.calm.maps.ui.components.Tag
 import app.calm.maps.ui.components.TopScrim
@@ -102,6 +104,8 @@ internal fun RoutePreviewContent(
     offline: Boolean = false,
     /** Pace notes on or off, for a drive; null hides the switch. */
     paceNotes: Boolean? = null,
+    /** Why there's no route yet (no fix, location off), with Allow and "Choose a start"; null once it can be routed. */
+    startNote: StartNote? = null,
     onSheetHeight: (Dp) -> Unit = {},
     onTopHeight: (Dp) -> Unit = {},
 ) {
@@ -126,7 +130,7 @@ internal fun RoutePreviewContent(
         }
 
         CalmBottomSheet(sheet, halfFraction = ROUTE_SHEET_FRACTION, onVisibleHeight = onSheetHeight) {
-            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, offline, paceNotes, actions)
+            RouteSheet(mode, avoid, choices, selected, departAt, loading, error, is24h, save, offline, paceNotes, startNote, actions)
         }
     }
 }
@@ -264,6 +268,21 @@ private fun ModeChip(icon: ImageVector, label: String, on: Boolean, onClick: () 
 
 // ---------------------------------------------------------------- sheet
 
+/** Not in the mockup: no route yet, and why. A line of text, then Allow and "Choose a start" where they apply. */
+@Composable
+private fun StartNoteRows(note: StartNote, actions: RoutePreviewActions) {
+    val c = M.colors
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 6.dp)) {
+        Text(note.text, style = TextStyle(fontFamily = Inter.text, fontWeight = FontWeight.Normal, fontSize = 13.5.sp, lineHeight = 18.sp, color = c.ink))
+        if (note.allow || note.choose) {
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (note.allow) OutlinedButton("Allow", actions.onAllowLocation, icon = CalmIcons.Locate)
+                if (note.choose) OutlinedButton("Choose a start", actions.onChooseStart, icon = CalmIcons.Search)
+            }
+        }
+    }
+}
+
 @Composable
 private fun RouteSheet(
     mode: TravelMode,
@@ -277,6 +296,7 @@ private fun RouteSheet(
     save: SaveState?,
     offline: Boolean,
     paceNotes: Boolean?,
+    startNote: StartNote?,
     actions: RoutePreviewActions,
 ) {
     val c = M.colors
@@ -290,6 +310,7 @@ private fun RouteSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val label = when {
+                startNote != null -> startNote.label
                 loading && choices.isEmpty() -> "Finding routes"
                 choices.size == 1 -> "1 route"
                 else -> "${choices.size} routes"
@@ -314,6 +335,7 @@ private fun RouteSheet(
             }
         }
 
+        if (startNote != null) StartNoteRows(startNote, actions)
         if (error != null && choices.isEmpty() && !loading) {
             Text(
                 buildAnnotatedString {

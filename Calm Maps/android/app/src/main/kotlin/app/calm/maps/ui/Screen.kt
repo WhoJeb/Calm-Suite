@@ -16,6 +16,7 @@ sealed interface Screen {
     /**
      * Mockup 02. [query] is the text in the box when the screen opens (a pasted link, a chip's word). With
      * [pickStop], it was opened by the route preview's "+ Stop": the chosen result joins the trip being planned.
+     * With [pickStart], by the route preview's "Choose a start": the chosen result takes the place of "Your location".
      * With [voice], it was opened by Home's mic and starts listening straight away. With [pickRole], it was opened by
      * Home's "Set Home" or "Set Work": the chosen result becomes Home or Work (ADR 0006 amendment 2026-12-20 (2)).
      */
@@ -24,6 +25,7 @@ sealed interface Screen {
         val pickStop: Boolean = false,
         val voice: Boolean = false,
         val pickRole: PlaceRole? = null,
+        val pickStart: Boolean = false,
     ) : Screen
 
     /** Mockup 03. */
@@ -38,8 +40,11 @@ sealed interface Screen {
      */
     data class RoutePreview(val trip: Trip) : Screen
 
-    /** Mockup 06. */
-    data class Navigation(val trip: Trip) : Screen
+    /**
+     * Mockup 06. [start] is a start the user chose on the route preview, for when this screen has to route the drive
+     * itself (Driver mode's "Your route to …"); null means from the phone's position.
+     */
+    data class Navigation(val trip: Trip, val start: LatLng? = null) : Screen
 
     /** Mockup 07. */
     data object Layers : Screen

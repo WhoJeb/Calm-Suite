@@ -160,3 +160,11 @@ Back used to end a run on a course, and during a sighting lap it threw the lap a
 - **On a course**, Back asks "End the drive?", as navigation does (ADR 0007 amendment 2026-12-20). "Keep driving" is the default and the big button.
 - **During a sighting lap**, Back asks "Stop the lap?". "Keep recording" is the default. "Stop" throws the lap away, as End does.
 - The calls, the voice and the recording carry on while the question shows. Back again, or no answer in 10 seconds, keeps going. End and Finish on the screen work as before.
+
+## Amendment 2026-12-20 (2): tracks near you, without a fix
+
+The picker said "Allow location to find tracks near you." whenever no fix came within 8 s, even with location allowed, and it never tried again.
+
+- **No permission:** the note says "Allow location to find tracks near you." with an **Allow** button, the same system prompt as elsewhere.
+- **Allowed but no fix yet:** the note says "Finding where you are…". The picker keeps trying until a fix comes, then looks for tracks.
+- Saved courses and "Record a sighting lap" work as before in both cases.

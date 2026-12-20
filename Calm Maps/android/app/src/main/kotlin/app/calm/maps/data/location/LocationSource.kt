@@ -41,6 +41,12 @@ interface LocationSource {
     /** The phone's own last known fix, if it's under [maxAgeMillis] old: instant, for a first guess. */
     fun lastKnown(maxAgeMillis: Long = 2 * 60_000L): GpsFix?
 
+    /**
+     * The newest fix the phone has, at any age, with its wall-clock time; null with no permission or none. Only for
+     * where the map first opens (ADR 0006 amendment 2026-12-20): never "you" for distances, never a route's start.
+     */
+    fun lastSeen(): GpsFix?
+
     /** A recent fix at once, else the first live one within [timeoutMillis]; null with no permission or no fix. */
     suspend fun current(timeoutMillis: Long = 8_000L): GpsFix? {
         lastKnown(maxAgeMillis = 30_000L)?.let { return it }
@@ -103,6 +109,17 @@ class PlatformLocationSource(context: Context, scope: CoroutineScope = ProcessSc
             ?.toFix()
         if (fix != null && (latestFix.value?.timeMillis ?: 0L) < fix.timeMillis) latestFix.value = fix
         return fix ?: latestFix.value?.takeIf { now - it.timeMillis <= maxAgeMillis }
+    }
+
+    @SuppressLint("MissingPermission")
+    override fun lastSeen(): GpsFix? {
+        if (!hasPermission()) return null
+        val platform = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER)
+            .filter { manager.hasProvider(it) }
+            .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }
+            ?.toFix()
+        return listOfNotNull(platform, latestFix.value).maxByOrNull { it.timeMillis }
     }
 
     private fun granted(permission: String) =

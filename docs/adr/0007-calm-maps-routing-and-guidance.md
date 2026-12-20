@@ -124,3 +124,15 @@ Mockup 01 shows "Home 12 min". The chips now show a typical drive time (decision
 - **One route request per chip,** from the last location fix, through the app's router: on the phone when the trip is inside a route area, else online through the one-per-second limiter. No route choices are asked for.
 - **Kept, not asked again on every visit.** An answer (or a failure) is kept for 10 minutes, or until you have moved more than 500 m from where it was asked. `:core` `DriveTimeCache` decides this, and it is tested.
 - **No time when it would mislead or cost for nothing:** with no fix, within 300 m of the place, or when the route fails. The chip then just says "Home".
+
+## Amendment 2026-12-20 (3): where a trip starts before there is a fix
+
+The route preview used to start "Your location" at the map's centre until a fix came. From a place card the map has just moved to the place, so the trip ran from the destination to itself. With location refused it stayed that way, and the row said "Map centre (no GPS fix yet)".
+
+- **The route preview never starts from the map's centre.** While the plan has a "Your location" stop and there is no fix, no route is asked for and Start stays off.
+- **Waiting:** location is allowed but there is no fix yet. The row says "Waiting for your location". The trip is routed as soon as a fix comes. A fix within 100 m is used at once. After 10 s of waiting any fix is used, and a sharper one that lands 30 m or more away replaces it once.
+- **Location is off:** permission was refused. The row says "Location is off". The sheet offers **Allow** (the system prompt, or the app's settings page if Android won't show the prompt again) and **Choose a start**. The route preview no longer asks for location on its own when it opens.
+- **Choose a start** opens search, as "+ Stop" does. The chosen place takes the place of "Your location", and the trip is routed from it. It is offered while waiting, too.
+- A fix is "now" if it is under 2 minutes old. Older last known positions are never routed from.
+- **The navigation screen follows the same rule** when it has to route a drive itself (reopened with no drive, or Driver mode's "Your route to …"). It uses the plan's chosen start if there is one, else a fix. With neither it shows "Waiting for your location" (or "Location is off") and keeps waiting. It never uses the map's centre. `:core` `DriveStart` decides it, and is tested.
+- `:core` `TripStart` decides which start is used and what the row and sheet say, and is tested.

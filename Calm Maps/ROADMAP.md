@@ -134,7 +134,6 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
 - **Road hazards:** waiting on a free API key, which only the user can register for. Left out for now.
 - **Fuel prices:** VIC Servo Saver and NSW FuelCheck both need keys.
 - **Hook turns:** there's no official list, and only 6 of about 49 are known.
-- **The map opens on Newtown, Sydney** until location is allowed.
 - **Joined route areas:** neighbouring downloads aren't yet joined into one route area, so a trip between two cities goes online.
 - **Not yet tried on a real drive:** live navigation, voice, parking, and Bluetooth.
 

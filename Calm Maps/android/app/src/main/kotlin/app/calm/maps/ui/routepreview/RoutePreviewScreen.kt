@@ -1,14 +1,20 @@
 package app.calm.maps.ui.routepreview
 
 import android.text.format.DateFormat
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import app.calm.maps.BuildConfig
-import app.calm.maps.data.location.PlatformLocationSource
+import app.calm.maps.core.trip.GpsFix
+import app.calm.maps.core.trip.StartFix
+import app.calm.maps.core.trip.TripStart
+import app.calm.maps.core.trip.Whereabouts
+import app.calm.maps.core.trip.routedFrom
+import app.calm.maps.ui.components.rememberAllowLocation
+import android.os.SystemClock
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.takeWhile
 import app.calm.maps.service.ActiveDrive
 import app.calm.maps.ui.drivermode.rememberPaceSwitch
 import app.calm.maps.ui.map.UserLocation
-import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +34,6 @@ import app.calm.maps.core.trip.RoutedPlan
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
-import app.calm.maps.core.trip.routed
 import app.calm.maps.core.trip.stopLegLines
 import app.calm.maps.core.trip.suggestedName
 import app.calm.maps.core.trip.withHereAt
@@ -68,8 +73,10 @@ import kotlin.math.pow
  * and every change is kept on the phone for "Resume trip?". A trip of several stops has one route (no alternatives,
  * ADR 0007), shows the distance and time of each leg under its stop, and can be saved with a name.
  *
- * "Your location" is the phone's position (asked for on the way in). Until there is a fix it is the map's centre,
- * labelled so; the first good fix replaces it and the routes are asked for again. Routes come from the phone's own
+ * "Your location" is the phone's position, never the map's centre ([TripStart], ADR 0007 amendment 2026-12-20 (3)).
+ * Until there is a fix the row says "Waiting for your location" and nothing is routed; the first fix routes the trip.
+ * With location refused the row says "Location is off" and the sheet offers Allow and "Choose a start" (search, as
+ * "+ Stop" does, whose pick takes the place of "Your location"). Routes come from the phone's own
  * Valhalla when the trip is inside a downloaded city (the sheet notes "offline route"), else from online Valhalla;
  * with no signal or a router error, the sheet says so calmly and a tap tries again. Start begins the drive
  * ([ActiveDrive]); in debug builds, a long-press on Start begins the demo drive instead.
@@ -91,31 +98,55 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     val scope = rememberCoroutineScope()
     val pace = rememberPaceSwitch()
 
-    // The start: the phone's last known position, else the map's centre until a fix comes.
-    val known = remember { container.location.lastKnown()?.position }
-    var hereIsFix by remember { mutableStateOf(known != null) }
+    // The start: a fix under 2 minutes old, else nothing yet. Never the map's centre (it may be the destination).
+    val lastFix = remember { container.location.lastKnown() }
+    var startFix by remember { mutableStateOf<GpsFix?>(lastFix) }
     var hasPermission by remember { mutableStateOf(container.location.hasPermission()) }
-    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        hasPermission = container.location.hasPermission()
+    // Not asked on the way in: location was asked for on first launch. Allow asks again, or opens the app's settings.
+    val allowLocation = rememberAllowLocation { hasPermission = container.location.hasPermission() }
+    // Allowed some other way (the settings page, the shade): noticed within a couple of seconds.
+    LaunchedEffect(hasPermission) {
+        while (!hasPermission) {
+            delay(PERMISSION_POLL_MILLIS)
+            hasPermission = container.location.hasPermission()
+        }
     }
-    LaunchedEffect(Unit) { if (!hasPermission) askLocation.launch(PlatformLocationSource.PERMISSIONS) }
 
     // The whole plan, start included. Coming back from picking a stop, the planner still has this screen's plan.
-    val opened = remember(state) { planner.open(state) { initialPlan(state.trip, known ?: map.camera.value.target) } }
+    // Until there's a fix, "Your location" stands at the map's centre only as a placeholder: it is never routed from.
+    val opened = remember(state) {
+        planner.open(state) { initialPlan(state.trip, lastFix?.position ?: map.camera.value.target) }
+    }
+    LaunchedEffect(Unit) {
+        // Coming back from search, the plan may still hold a placeholder or an older fix.
+        val fix = lastFix ?: return@LaunchedEffect
+        val stored = planner.active.value?.trip?.stops?.firstOrNull { it.isHere }?.position ?: return@LaunchedEffect
+        if (Geo.distanceMetres(stored, fix.position) >= StartFix.MOVED_METRES) planner.edit { it.withHereAt(fix.position) }
+    }
     val active by planner.active.collectAsState()
     val plan = active?.takeUnless { it.driving }?.trip ?: opened
     val here = plan.stops.firstOrNull { it.isHere }?.position
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
-        val fix = container.location.fixes.first { (it.accuracyMetres ?: 0.0) <= GOOD_FIX_METRES }
-        val current = planner.active.value?.trip?.stops?.firstOrNull { it.isHere }?.position
-        if (hereIsFix && current != null && Geo.distanceMetres(fix.position, current) < MOVED_METRES) return@LaunchedEffect
-        planner.edit { it.withHereAt(fix.position) }
-        hereIsFix = true
+        val began = SystemClock.elapsedRealtime()
+        container.location.fixes.takeWhile { fix ->
+            val step = StartFix.next(fix, startFix, waitedMillis = SystemClock.elapsedRealtime() - began)
+            if (step.use) {
+                planner.edit { it.withHereAt(fix.position) }
+                startFix = fix
+            }
+            !step.done
+        }.collect()
     }
-    LaunchedEffect(here, hereIsFix) { map.setUserLocation(if (hereIsFix && here != null) UserLocation(here) else null) }
+    val whereabouts = when {
+        startFix != null -> Whereabouts.KNOWN
+        hasPermission -> Whereabouts.WAITING
+        else -> Whereabouts.LOCATION_OFF
+    }
+    val start = TripStart.of(plan, whereabouts)
+    LaunchedEffect(here, start) { map.setUserLocation(if (start == TripStart.HERE && here != null) UserLocation(here) else null) }
     var retries by remember { mutableIntStateOf(0) }
-    val routed = plan.routed()
+    val routed = plan.routedFrom(start)
     val departAt = plan.departure
 
     var routes by remember { mutableStateOf<List<Route>>(emptyList()) }
@@ -166,14 +197,15 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         val lines = routes.mapIndexed { i, r -> RouteLine("route-$i", r.geometry, i == selected) }
         map.setRoutes(lines.sortedBy { it.selected })
     }
-    LaunchedEffect(routes, plan.stops) {
+    LaunchedEffect(routes, plan.stops, start) {
         map.setPins(
             PinGroups.STOPS,
             plan.stops.mapIndexedNotNull { i, stop ->
                 if (stop.isHere) null else MapPin("stop-$i", stop.position, c.accent, stop.name)
             },
         )
-        map.fitBounds(routes.flatMap { it.geometry }.ifEmpty { plan.stops.map { it.position } })
+        // A placeholder "Your location" isn't shown or fitted: it's only where the map happened to be.
+        map.fitBounds(routes.flatMap { it.geometry }.ifEmpty { plan.stops.filter { !it.isHere || start == TripStart.HERE }.map { it.position } })
     }
     // Tapping near a route line picks it, as tapping its row does.
     LaunchedEffect(routes) {
@@ -198,7 +230,7 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
     val sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF))
     RoutePreviewContent(
         stops = plan.stops.mapIndexed { i, stop ->
-            if (stop.isHere) StopRow(if (hereIsFix) "Your location" else "Map centre (no GPS fix yet)", here = true, legLine = legLines[i])
+            if (stop.isHere) StopRow(start.hereLabel ?: "Your location", here = true, legLine = legLines[i])
             else StopRow(stopLabel(stop), legLine = legLines[i])
         },
         mode = plan.mode,
@@ -214,7 +246,10 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         save = if (multiStop) SaveState(savedAs) else null,
         offline = routes.getOrNull(selected)?.let(provider::isOffline) == true,
         paceNotes = if (plan.mode == TravelMode.DRIVING) pace.on else null,
+        startNote = start.note?.let { StartNote(start.sheetLabel.orEmpty(), it, allow = start.offerAllow, choose = start.offerChoose) },
         actions = RoutePreviewActions(
+            onAllowLocation = allowLocation,
+            onChooseStart = { navigator.open(Screen.Search(pickStart = true)) },
             onPaceNotes = pace.toggle,
             onBack = { navigator.back() },
             onReverse = { planner.edit { it.reverse() } },
@@ -291,11 +326,8 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
 internal fun initialPlan(trip: Trip, here: LatLng): Trip =
     if (trip.stops.any { it.isHere }) trip.withHereAt(here) else trip.add(Stop.here(here), at = 0)
 
-/** A fix this sharp is good enough to route from. */
-private const val GOOD_FIX_METRES = 100.0
-
-/** A fix this close to the start already used doesn't re-route. */
-private const val MOVED_METRES = 30.0
+/** How often to look whether location has been allowed elsewhere. */
+private const val PERMISSION_POLL_MILLIS = 2_000L
 
 /** "Marlowe & Finch, 12 Smith St": the stop's name and street, whichever it has; else its coordinates. */
 internal fun stopLabel(stop: Stop): String {
@@ -318,6 +350,12 @@ private fun nearestRoute(routes: List<Route>, point: LatLng, zoom: Double): Int?
 
 /** One row of the stops list; [legLine] ("2.1 km · 6 min") is the leg that reaches it, on trips of several stops. */
 internal data class StopRow(val name: String, val here: Boolean = false, val legLine: String? = null)
+
+/**
+ * In the sheet while the trip can't be routed yet ([TripStart.WAITING], [TripStart.LOCATION_OFF]): its [label] in
+ * place of "N routes", a line of [text], and the Allow and "Choose a start" buttons.
+ */
+internal data class StartNote(val label: String, val text: String, val allow: Boolean = false, val choose: Boolean = false)
 
 /** "Save trip" under the route, on trips of several stops; [savedAs] once saved. */
 internal data class SaveState(val savedAs: String? = null)
@@ -342,4 +380,8 @@ internal data class RoutePreviewActions(
     val onRetry: () -> Unit = {},
     /** Pace notes on the drive, on or off (ADR 0009 amendment). */
     val onPaceNotes: () -> Unit = {},
+    /** Location is off: ask for it (or open the app's settings). */
+    val onAllowLocation: () -> Unit = {},
+    /** No fix or location off: pick a start in search instead of "Your location". */
+    val onChooseStart: () -> Unit = {},
 )
