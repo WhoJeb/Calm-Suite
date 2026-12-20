@@ -118,6 +118,48 @@ class SavedPlacesRepositoryTest {
     }
 
     @Test
+    fun `picking Home keeps the place's lists, name and note, and the old Home keeps everything but the role`() = runTest {
+        val favs = repository.addList("Favourites", ListColour.ROSE, ListIcon.HEART)
+        val oldHome = repository.save(house, SaveChoice(lists = setOf(favs.id), home = true))
+        val cafeSaved = repository.save(cafe, SaveChoice(label = "Mum's", note = "Side gate", lists = setOf(favs.id)))
+
+        val picked = repository.setHomeOrWork(cafe, PlaceRole.HOME)
+        assertEquals(cafeSaved.id, picked.id)
+        val home = repository.home.first()!!
+        assertEquals(cafeSaved.id, home.id)
+        assertEquals("Mum's", home.label)
+        assertEquals("Side gate", home.note)
+        assertEquals(setOf(favs.id), home.lists)
+        // The old Home is still in Favourites, no longer called "Home".
+        val old = repository.place(oldHome.id!!).first()!!
+        assertNull(old.label)
+        assertEquals(setOf(favs.id), old.lists)
+        assertNull(repository.work.first())
+    }
+
+    @Test
+    fun `picking Work stores a new place, named Work, and leaves Home alone`() = runTest {
+        val home = repository.save(house, SaveChoice(home = true))
+        val work = repository.setHomeOrWork(cafe, PlaceRole.WORK)
+        assertEquals(work.id, repository.work.first()?.id)
+        assertEquals("Work", repository.work.first()?.label)
+        assertEquals(home.id, repository.home.first()?.id)
+    }
+
+    @Test
+    fun `undoing a pick gives Home back, or clears it when there was none`() = runTest {
+        val first = repository.setHomeOrWork(house, PlaceRole.HOME)
+        repository.setHomeOrWork(cafe, PlaceRole.HOME)
+        repository.setHomeOrWork(first, PlaceRole.HOME)
+        assertEquals(first.id, repository.home.first()?.id)
+        assertEquals("Home", repository.home.first()?.label)
+
+        repository.clearHomeOrWork(PlaceRole.HOME)
+        assertNull(repository.home.first())
+        assertNull(repository.place(first.id!!).first()?.label)
+    }
+
+    @Test
     fun `deleting a place takes it out of lists, roles and recents`() = runTest {
         val list = repository.addList("A", ListColour.BLUE, ListIcon.FLAG)
         val saved = repository.save(cafe, SaveChoice(lists = setOf(list.id), work = true))

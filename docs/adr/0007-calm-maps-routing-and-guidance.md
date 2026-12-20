@@ -116,3 +116,11 @@ A review from the driver's seat found four gaps in how a drive behaves. They are
 - **Back doesn't end the drive.** Back on the navigation screen asks "End the drive?". "Keep driving" is the default and the big button; "End" is the small one under it. The drive, the voice and the notification keep running while it shows. Back again, or no answer in 10 seconds, means Keep driving. The End button on the screen still ends the drive at once.
 - **Car-only parts show only when driving** (decision 9). On a walk or a ride there is no speed ring and no camera chip, and nothing chimes (ADR 0008 amendment 2026-12-20 (3)). The drive decides this from the trip's travel mode, in `DriveSession`.
 - **No parking spot at Home.** "Remember where I parked" never saves a spot within 150 m of the Home saved place. This covers both the end-of-drive rule and the Bluetooth rule. Otherwise every drive home showed "Car · 10 m" on Home. `ParkingRules` decides it, and it is tested.
+
+## Amendment 2026-12-20 (2): drive times on Home and Work
+
+Mockup 01 shows "Home 12 min". The chips now show a typical drive time (decision 4: the router's road speeds, never live traffic).
+
+- **One route request per chip,** from the last location fix, through the app's router: on the phone when the trip is inside a route area, else online through the one-per-second limiter. No route choices are asked for.
+- **Kept, not asked again on every visit.** An answer (or a failure) is kept for 10 minutes, or until you have moved more than 500 m from where it was asked. `:core` `DriveTimeCache` decides this, and it is tested.
+- **No time when it would mislead or cost for nothing:** with no fix, within 300 m of the place, or when the route fails. The chip then just says "Home".

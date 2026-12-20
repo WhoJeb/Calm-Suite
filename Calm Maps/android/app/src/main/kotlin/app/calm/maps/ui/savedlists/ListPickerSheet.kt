@@ -81,6 +81,9 @@ fun ListPickerSheet(
     onDone: () -> Unit,
     onDismiss: () -> Unit,
     focusLabel: Boolean = false,
+    /** Under Home and Work: "Replaces 12 Smith St" when another place has it ([roleLine]). */
+    homeLine: String = ROLE_LINE,
+    workLine: String = ROLE_LINE,
 ) {
     val c = M.colors
     val sheet = rememberSheetState(SheetHeight.FULL, setOf(SheetHeight.HALF, SheetHeight.FULL))
@@ -108,10 +111,10 @@ fun ListPickerSheet(
                         Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), singleLine = false)
 
                     Text("LISTS", style = M.type.eyebrow.copy(letterSpacing = 0.14.em), modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp))
-                    PickRow(CalmIcons.Home, c.accent.copy(alpha = 0.16f), c.accentIcon, "Home", "One place, one tap from the map", state.home) {
+                    PickRow(CalmIcons.Home, c.accent.copy(alpha = 0.16f), c.accentIcon, "Home", homeLine, state.home) {
                         onState(state.toggleHome())
                     }
-                    PickRow(CalmIcons.Brief, ListColours.Green.copy(alpha = 0.18f), ListColours.Green, "Work", "One place, one tap from the map", state.work) {
+                    PickRow(CalmIcons.Brief, ListColours.Green.copy(alpha = 0.18f), ListColours.Green, "Work", workLine, state.work) {
                         onState(state.toggleWork())
                     }
                     for (item in lists) {

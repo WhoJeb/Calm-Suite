@@ -138,6 +138,16 @@ interface SavedPlacesRepository {
      */
     suspend fun delete(id: UUID): Removal
 
+    /**
+     * Makes [place] Home or Work (search's pick mode, ADR 0006 amendment 2026-12-20 (2)), storing it if it isn't yet;
+     * its lists, label and note stay as they are. The place that had [role] loses only the role. Counts as a use.
+     * Returns the stored place.
+     */
+    suspend fun setHomeOrWork(place: Place, role: PlaceRole): Place
+
+    /** No place is [role] any more (Undo of a pick when there was none before). The place keeps everything else. */
+    suspend fun clearHomeOrWork(role: PlaceRole)
+
     /** Adds or replaces a taught word. */
     suspend fun addAlias(alias: UserAlias)
 
@@ -334,6 +344,24 @@ class StoredSavedPlacesRepository(
             dao.deletePlaceAliases(listOf(key))
         }
         removal
+    }
+
+    override suspend fun setHomeOrWork(place: Place, role: PlaceRole): Place = writes.withLock {
+        var result: Place? = null
+        transact {
+            val used = use(place)
+            setRole(role, used.id!!, on = true)
+            prune()
+            result = allStored().first { it.id == used.id }
+        }
+        result!!
+    }
+
+    override suspend fun clearHomeOrWork(role: PlaceRole) = writes.withLock {
+        transact {
+            val current = roleMap(dao.roles())[role] ?: return@transact
+            setRole(role, UUID.fromString(current), on = false)
+        }
     }
 
     override suspend fun addAlias(alias: UserAlias) = dao.upsertAlias(PlaceRows.toEntity(alias))

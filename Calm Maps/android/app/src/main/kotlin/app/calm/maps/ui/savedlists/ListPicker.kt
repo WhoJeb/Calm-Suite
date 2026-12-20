@@ -6,6 +6,7 @@ import app.calm.maps.data.places.ListIcon
 import app.calm.maps.data.places.SaveChoice
 import app.calm.maps.data.places.SavedList
 import app.calm.maps.data.places.SavedPlacesRepository
+import app.calm.maps.data.places.StoredPlaces
 
 /** A list being made inside the picker (or from Saved lists' "New list"), or edited: its name, colour and icon. */
 data class NewListDraft(
@@ -92,6 +93,17 @@ data class ListPickerState(
         }
     }
 }
+
+/**
+ * The subtitle under Home (or Work) in the picker for [place]: which place it would take the role from, when another
+ * place holds it ([current]); else the row's usual line (ADR 0006 amendment 2026-12-20 (2)).
+ */
+fun roleLine(current: Place?, place: Place): String {
+    if (current == null || StoredPlaces.match(listOf(current), place) != null) return ROLE_LINE
+    return "Replaces " + (plainName(current) ?: "a pin")
+}
+
+internal const val ROLE_LINE = "One place, one tap from the map"
 
 /** "Save" or "Saved" on a card's Save button. */
 fun isSaved(place: Place, isHome: Boolean, isWork: Boolean): Boolean = place.isOwn || isHome || isWork

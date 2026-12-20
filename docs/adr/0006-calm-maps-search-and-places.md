@@ -206,3 +206,12 @@ A driver's review found that lists could be made but not looked after, and that 
 ## Amendment 2026-12-20: the home state is worked out
 
 "The home state" in this ADR is no longer Victoria by assumption. It is worked out from the user's choice, Home's saved place, where the phone is, or the downloaded cities (ADR 0005 amendment 2026-12-20 (3)). Search reads every `addresses/<state>/gnaf.sqlite` on the phone, so a file for an earlier home state keeps working until the user deletes it.
+
+## Amendment 2026-12-20 (2): Home and Work in one tap
+
+The same review found that going home took three taps and setting Home took about five. What changes:
+
+- **Tapping Home or Work goes.** The chip opens the route preview for a trip to that place, from your location (the route preview's usual start). Holding the chip opens the place card. A small hint above the chips says "Hold Home or Work for its card" until a chip is tapped or held, or the hint is closed. It shows once.
+- **Setting Home or Work is a pick.** "Set Home" opens search in a pick mode, like "+ Stop": the header says "Choose your Home", and tapping a result makes it Home and goes back to Home. A snackbar says "Home is now 12 Smith St", with Undo, which gives Home back to the place that had it (or no place). When there is a location fix, "Use where I am" sits at the top: the spot where you are, with the address standing there if one is within 30 m. The place keeps its lists, label and note; the old Home loses only the role. There is no "Drop a pin instead" in pick mode. A pin's own Save still offers Home and Work.
+- **A list chip on Home opens its list.** The Saved screen opens with that list expanded and its pins framed.
+- **Replacing Home or Work says so.** In the list picker, when another place is Home, the Home row's subtitle names it: "Replaces 12 Smith St". The same for Work. A place is named by its name, else its street address.
