@@ -107,6 +107,11 @@ class MapLibreController(
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private val main = Handler(Looper.getMainLooper())
 
+    /** One background thread that makes the Driving layers' map features ([applyAlerts]). */
+    private val featureWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "calm-map-features").apply { isDaemon = true }
+    }
+
     /** Called once the MapView's map is ready. */
     internal fun attach(view: MapView, map: MapLibreMap) {
         this.map = map
@@ -405,11 +410,39 @@ class MapLibreController(
         source.setGeoJson(feature)
     }
 
+    /**
+     * Fills a Driving layer's source. With SA's street sites on the phone a layer is thousands of lines, so the features
+     * are made on [featureWorker], not the main thread, and kept: a style reload (switching to a downloaded city as a
+     * route preview fits its route, going off line mid-drive) puts the same ones back without making them again. RBT
+     * markers are made afresh each time, as their fade follows the clock.
+     */
     private fun applyAlerts(layer: MapLayer) {
         if (layer == MapLayer.RAIN_RADAR) return
-        val source = style?.getSourceAs<GeoJsonSource>(layerId(layer)) ?: return
-        val now = Instant.now()
-        val features = layerAlerts[layer].orEmpty().filter { it.validity.isValidAt(now) }.mapNotNull { alert ->
+        val alerts = layerAlerts[layer].orEmpty()
+        val kept = madeFeatures[layer]?.takeIf { it.alerts === alerts && System.currentTimeMillis() - it.madeAtMs < FEATURES_KEEP_MS }
+        if (kept != null && layer != MapLayer.RBT_MARKERS) {
+            style?.getSourceAs<GeoJsonSource>(layerId(layer))?.setGeoJson(kept.features)
+            return
+        }
+        featureWorker.execute {
+            val features = alertFeatures(layer, alerts, Instant.now())
+            main.post {
+                // A newer list came while these were being made: its own turn will draw it.
+                if (layerAlerts[layer].orEmpty() !== alerts) return@post
+                madeFeatures[layer] = MadeFeatures(alerts, features, System.currentTimeMillis())
+                style?.getSourceAs<GeoJsonSource>(layerId(layer))?.setGeoJson(features)
+            }
+        }
+    }
+
+    /** A Driving layer's features, made once for its list. */
+    private class MadeFeatures(val alerts: List<Alert>, val features: FeatureCollection, val madeAtMs: Long)
+
+    private val madeFeatures = mutableMapOf<MapLayer, MadeFeatures>()
+
+    /** The map features for a Driving layer's alerts valid at [now]. Pure: runs on [featureWorker]. */
+    private fun alertFeatures(layer: MapLayer, alerts: List<Alert>, now: Instant): FeatureCollection {
+        val features = alerts.filter { it.validity.isValidAt(now) }.mapNotNull { alert ->
             val geometry = when (val shape = alert.shape) {
                 is AlertShape.Point -> shape.at.toPoint()
                 is AlertShape.RoadSection -> shape.points.takeIf { it.size >= 2 }?.toLineString()
@@ -424,7 +457,7 @@ class MapLibreController(
                 if (alert.type in MOBILE_CAMERA_TYPES) addStringProperty(PROP_SHADE, (alert.hotspot?.shade ?: HotspotShade.APPROVED_ONLY).name)
             }
         }
-        source.setGeoJson(FeatureCollection.fromFeatures(features))
+        return FeatureCollection.fromFeatures(features)
     }
 
     /**
@@ -516,6 +549,9 @@ class MapLibreController(
     companion object {
         private const val TAG = "CalmMap"
         private const val FIT_MARGIN_DP = 48f
+
+        /** How long a Driving layer's made features are put back as they are: alerts that expire drop off after this. */
+        private const val FEATURES_KEEP_MS = 10 * 60_000L
 
         // Sources and layers defined in the Meridian styles (tools/map-style/build_styles.py).
         private const val PIN_SOURCE = "calm-pins"

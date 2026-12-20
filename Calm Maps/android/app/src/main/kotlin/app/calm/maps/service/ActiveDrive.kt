@@ -29,7 +29,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
@@ -70,6 +74,9 @@ object ActiveDrive {
      * Starts driving [route] for [trip], replacing any drive in progress: with GPS, or with [demo] the pretend car
      * ([DemoDrive]). Starts [NavigationService] when location may be used (the demo without permission runs without
      * it, so only while the screen is on).
+     *
+     * Quick, on the main thread: where the alerts lie on the route is worked out by the drive in the background
+     * ([DriveSession]), never here (ADR 0008 amendment 2026-12-20 (5)).
      */
     fun start(context: Context, trip: Trip, route: Route, demo: Boolean = false) {
         val app = context.applicationContext
@@ -90,7 +97,7 @@ object ActiveDrive {
             fixedLimits = demoDrive?.limits,
             // The demo uses its own made-up camera; a real drive looks ahead through the camera lists of the states
             // that are on, plus the user's own RBT markers (ADR 0008).
-            alerts = demoDrive?.let { d -> { listOfNotNull(d.camera) } } ?: realAlerts(app),
+            alerts = demoDrive?.let { d -> flowOf(listOfNotNull(d.camera)) } ?: realAlerts(app),
             demo = demo,
         )
         val guide = voice ?: VoiceGuide(app).also { voice = it }
@@ -236,13 +243,13 @@ object ActiveDrive {
     }
 }
 
-/** A real drive's alerts ahead: the camera lists of the states that are on, plus the user's own RBT markers. */
-private fun realAlerts(context: Context): () -> List<app.calm.maps.core.driving.Alert> {
+/**
+ * A real drive's alerts ahead: the camera lists of the states that are on, plus the user's own RBT markers, again
+ * whenever either changes (not on every fix: putting the lists together is work too). Put together off the main thread.
+ */
+private fun realAlerts(context: Context): Flow<List<app.calm.maps.core.driving.Alert>> {
     val driving = DrivingData.get(context)
-    return {
-        app.calm.maps.core.driving.alertsForDrive(
-            driving.cameras.current().alerts + driving.rbtMarkers.markers.value,
-            mobileSiteAlerts = driving.settings.mobileSiteAlerts.value,
-        )
-    }
+    return combine(driving.cameras.data, driving.rbtMarkers.markers, driving.settings.mobileSiteAlerts) { data, markers, mobile ->
+        app.calm.maps.core.driving.alertsForDrive(data.alerts + markers, mobileSiteAlerts = mobile)
+    }.flowOn(Dispatchers.Default)
 }

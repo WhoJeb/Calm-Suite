@@ -3,7 +3,7 @@ package app.calm.maps.service
 import app.calm.maps.core.driving.Alert
 import app.calm.maps.core.driving.AlertChip
 import app.calm.maps.core.driving.CameraChime
-import app.calm.maps.core.driving.nextAlertAhead
+import app.calm.maps.core.driving.RouteAlerts
 import app.calm.maps.core.driving.speedRing
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.guidance.ThenCardState
@@ -24,6 +24,7 @@ import app.calm.maps.data.routing.wholeMinutes
 import app.calm.maps.ui.navigation.navDistance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
@@ -34,9 +35,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDateTime
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToLong
 
 /**
@@ -50,10 +57,14 @@ import kotlin.math.roundToLong
  * After each route comes back, the route's speed limits are fetched once (one `/trace_attributes` call, waiting its
  * turn with every other router request); until then, and where the map has none, the ring shows "?".
  *
- * Runs on one dispatcher (the caller's), so its state needs no locks.
+ * Runs on one dispatcher (the caller's), so its state needs no locks. Making it is cheap: the costly part, where each
+ * alert lies on the route ([RouteAlerts]), is worked out on [work] once per route and alert list, and each fix only
+ * looks ahead from the car (ADR 0008 amendment 2026-12-20 (5)). Until it is ready (a moment after the start or a
+ * reroute) no alert chip shows.
  *
  * @param fixedLimits limits to use instead of fetching them (the demo drive's made-up ones).
- * @param alerts the alerts to look for ahead (cameras, hazards, RBT markers), read on every fix.
+ * @param alerts the alerts to look for ahead (cameras, hazards, RBT markers); a new list is worked out afresh.
+ * @param work where the alerts on the route are worked out: off the main thread.
  */
 class DriveSession(
     trip: Trip,
@@ -64,8 +75,9 @@ class DriveSession(
     private val text: GuidanceText,
     private val clock: Clock,
     private val fixedLimits: RouteSpeedLimits? = null,
-    private val alerts: () -> List<Alert> = { emptyList() },
+    private val alerts: Flow<List<Alert>> = flowOf(emptyList()),
     private val demo: Boolean = false,
+    private val work: CoroutineContext = Dispatchers.Default,
 ) {
     /** The trip still to drive: stops already reached drop off when it reroutes. */
     var trip: Trip = trip
@@ -84,6 +96,9 @@ class DriveSession(
     private var spokeStart = false
     private var spokeArrival = false
     private var chime = CameraChime.START
+
+    /** The alerts on [route], once worked out; null until then and straight after a reroute. */
+    private var ahead: RouteAlerts? = null
 
     /** Whether this trip is a drive: only drives get the speed ring and camera alerts. */
     private val driving = trip.mode == TravelMode.DRIVING
@@ -105,9 +120,24 @@ class DriveSession(
 
     /** Follows the fixes until they end or the caller cancels. */
     suspend fun run() = coroutineScope {
+        val preparing = if (driving) launch { prepareAlerts() } else null
         if (fixedLimits == null) launch { fetchLimits(route) }
         speakStart()
         fixes.collect { fix -> onFix(fix, this) }
+        preparing?.cancel()
+    }
+
+    /**
+     * Works out where the alerts lie on the route, off the main thread, each time the route or the alert list changes;
+     * a newer change drops work still under way for an older one.
+     */
+    private suspend fun prepareAlerts() {
+        combine(routeFlow, alerts.distinctUntilChanged(), ::Pair).collectLatest { (forRoute, list) ->
+            val prepared = withContext(work) { RouteAlerts(forRoute.geometry, list) }
+            if (route !== forRoute) return@collectLatest
+            ahead = prepared
+            publish()
+        }
     }
 
     private fun onFix(fix: GpsFix, scope: CoroutineScope) {
@@ -143,10 +173,8 @@ class DriveSession(
 
         val shapeScale = if (route.distanceMetres > 0) tracker.shapeLengthMetres / route.distanceMetres else 1.0
         val limit = limits.limitAt(progress.alongMetres)
-        val alert = if (!driving) null else nextAlertAhead(
-            route = route.geometry,
+        val alert = if (!driving) null else ahead?.takeIf { it.route === route.geometry }?.next(
             progressMetres = progress.alongShapeMetres,
-            alerts = alerts(),
             now = clock.instant(),
             limitAt = { shapeAlong -> limits.limitAt(if (shapeScale > 0) shapeAlong / shapeScale else shapeAlong) },
         )
@@ -222,6 +250,7 @@ class DriveSession(
 
     private fun useRoute(fresh: Route) {
         route = fresh
+        ahead = null
         routeFlow.value = fresh
         tracker = TripTracker(fresh, tracker.rules)
         progress = tracker.start

@@ -4,6 +4,8 @@ import app.calm.maps.core.trip.RoadEdge
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.RouteSpeedLimits
 import app.calm.maps.core.trip.TravelMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -38,13 +40,14 @@ class ValhallaSpeedLimits(
 ) : SpeedLimitProvider {
     override suspend fun limits(route: Route, mode: TravelMode): RouteSpeedLimits {
         if (route.geometry.size < 2) return RouteSpeedLimits.NONE
-        val body = TraceAttributesJson.request(route, mode).toString()
+        // The request carries the whole shape and the answer every edge: built and read off the main thread.
+        val body = withContext(Dispatchers.Default) { TraceAttributesJson.request(route, mode).toString() }
         val answer = try {
             limiter.throttle { post(settings.valhallaBaseUrl.trimEnd('/') + "/trace_attributes", body) }
         } catch (e: RoutingException) {
             return RouteSpeedLimits.NONE
         }
-        return RouteSpeedLimits.fromEdges(TraceAttributesJson.edges(answer), route.distanceMetres)
+        return withContext(Dispatchers.Default) { RouteSpeedLimits.fromEdges(TraceAttributesJson.edges(answer), route.distanceMetres) }
     }
 }
 

@@ -227,9 +227,10 @@ fun NavigationScreen(state: Screen.Navigation, navigator: Navigator) {
         map.setInsets(MapInsets(top = top, bottom = bottom))
     }
 
-    // Re-measured as the car moves on (every half kilometre), and whenever the words or the route change.
+    // Re-measured as the car moves on (every half kilometre), and whenever the words or the route change. Only worked
+    // out while searching: it looks along the whole route, and this runs on every frame of the drive.
     val alongText = along?.text?.trim()
-    val progressStep = route?.let { r -> frame?.position?.let { AlongRoute.alongOf(r.geometry, it) } }
+    val progressStep = if (alongText == null) null else route?.let { r -> frame?.position?.let { AlongRoute.alongOf(r.geometry, it) } }
         ?.let { (it / ALONG_REFRESH_METRES).toInt() }
     LaunchedEffect(alongText, route, progressStep) {
         val text = alongText ?: return@LaunchedEffect

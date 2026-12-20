@@ -165,3 +165,12 @@ The first amendment's "the default is VIC" is replaced. A fresh install has no c
 3. **Driving data lists the home state first**, then the rest in the usual order, and starts with a row "Home state: South Australia · Change". Change shows the states as chips, plus "Work it out", which goes back to the automatic order.
 
 The rule for when to turn a state on is `:core` `HomeStateCameras`, with tests.
+
+## Amendment 2026-12-20 (5): performance, alerts on the route are worked out once per route, off the main thread
+
+On 2026-12-20 the app froze and was killed (ANR) the moment Start was tapped on a route, on a phone with SA's street sites, camera usage and fixed cameras on. Starting a drive found the next alert ahead there and then, on the main thread. It did that by sampling every street site every 20 m and projecting each sample onto every segment of the route. It also did it again on every fix. With a few thousand street sites and a long route, that is billions of projections: about 28 s per fix on a desktop JVM in the test, more on a phone.
+
+1. **Once per route, not per fix.** `:core` `RouteAlerts` works out where each Alert starts along a route once, when the drive starts, reroutes, or the alert list changes. Each fix only looks ahead from the car through a sorted list. Point 1's rules (tolerance, direction, street-site overlap, zone ends) are unchanged, and a test checks the answers against the old way, alert for alert and metre for metre.
+2. **A corridor first.** The route's segments are filed in a grid of about 1 km cells (`:core` `RouteIndex`), each under every cell within the 30 m tolerance of it. An Alert whose shape touches no filled cell is passed over without looking at its points. The rest are projected only onto the segments in their own cell.
+3. **Off the main thread.** The drive works the alerts out on a background dispatcher. Starting a drive does no heavy work, so the navigation screen opens at once. Until the alerts are ready (well under a second) no chip shows. The camera lists' snapshot and the route's and speed limits' JSON are also put together off the main thread, and the map makes its Driving layers' features on a background thread and keeps them for style reloads.
+4. **The numbers**, from the test (a 5,000-point route, about 150 km, through 4,000 street sites, 2,000 point cameras and 50 zones): about 45 ms to set up once, then well under a millisecond per fix.
