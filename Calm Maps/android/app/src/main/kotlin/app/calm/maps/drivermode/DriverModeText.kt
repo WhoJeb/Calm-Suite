@@ -10,6 +10,12 @@ import kotlin.math.roundToInt
 object DriverModeText {
     data class Lines(val title: String, val text: String)
 
+    /** Tracks near you, with location not allowed (an Allow button follows). */
+    const val ALLOW_LOCATION = "Allow location to find tracks near you."
+
+    /** Tracks near you, with location allowed but no fix yet: the picker keeps trying. */
+    const val FINDING_YOU = "Finding where you are\u2026"
+
     /** A lap time to a tenth: "1:42.3", "58.0". */
     fun lapTime(millis: Long): String {
         val tenths = (millis + 50) / 100

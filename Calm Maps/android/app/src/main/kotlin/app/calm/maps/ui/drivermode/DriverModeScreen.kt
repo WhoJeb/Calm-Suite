@@ -39,6 +39,7 @@ import app.calm.maps.ui.Screen
 import app.calm.maps.ui.LocalAppContainer
 import app.calm.maps.ui.Navigator
 import app.calm.maps.ui.components.EndConfirm
+import app.calm.maps.ui.components.rememberAllowLocation
 import app.calm.maps.ui.map.CameraState
 import app.calm.maps.ui.map.LocalMapController
 import app.calm.maps.ui.map.MapInsets
@@ -57,9 +58,20 @@ sealed interface DriverStart {
 
 /** The tracks-near-you part of the picker. */
 sealed interface NearbyTracks {
+    /** Location isn't allowed: a note and an Allow button (ADR 0009 amendment 2026-12-20 (2)). */
+    data object NoPermission : NearbyTracks
+
+    /** Allowed, but no fix yet: the picker keeps trying. */
+    data object FindingYou : NearbyTracks
+
     data object Looking : NearbyTracks
     data class Found(val tracks: List<Pair<Course, Double>>) : NearbyTracks
     data class Unavailable(val message: String) : NearbyTracks
+
+    companion object {
+        /** What the picker shows while it has no fix: no permission, or still finding the phone. */
+        fun whileLocating(allowed: Boolean): NearbyTracks = if (allowed) FindingYou else NoPermission
+    }
 }
 
 /**
@@ -105,7 +117,8 @@ private fun Picker(navigator: Navigator) {
     val recorded by DriverMode.recorded.collectAsStateWithLifecycle()
     var start by remember { mutableStateOf<DriverStart?>(null) }
     var ticked by remember { mutableStateOf(false) }
-    var nearby by remember { mutableStateOf<NearbyTracks>(NearbyTracks.Looking) }
+    var nearby by remember { mutableStateOf<NearbyTracks>(NearbyTracks.FindingYou) }
+    val allowLocation = rememberAllowLocation()
     var here by remember { mutableStateOf<LatLng?>(null) }
     // A road route to ride along on: the drive in progress, or one being planned (ADR 0009 amendment).
     val drive by ActiveDrive.drive.collectAsStateWithLifecycle()
@@ -126,18 +139,22 @@ private fun Picker(navigator: Navigator) {
     }
 
     LaunchedEffect(Unit) { store.load() }
+    // Tracks near you need a fix: with no permission the note offers Allow; with no fix yet it keeps trying, however
+    // long that takes (indoors, a cold GPS), and looks for tracks once one comes.
     LaunchedEffect(Unit) {
-        val point = container.location.current()?.position
+        var point: LatLng? = null
+        while (point == null) {
+            val allowed = container.location.hasPermission()
+            nearby = NearbyTracks.whileLocating(allowed)
+            if (allowed) point = container.location.current()?.position else delay(PERMISSION_POLL_MS)
+        }
         here = point
-        nearby = if (point == null) {
-            NearbyTracks.Unavailable("Allow location to find tracks near you.")
-        } else {
-            try {
-                val tracks = OverpassCircuits().near(point)
-                NearbyTracks.Found(tracks.map { it to Geo.distanceMetres(point, it.points.first()) }.sortedBy { it.second })
-            } catch (e: CircuitsUnavailable) {
-                NearbyTracks.Unavailable(e.message ?: "Couldn't look for tracks.")
-            }
+        nearby = NearbyTracks.Looking
+        nearby = try {
+            val tracks = OverpassCircuits().near(point)
+            NearbyTracks.Found(tracks.map { it to Geo.distanceMetres(point, it.points.first()) }.sortedBy { it.second })
+        } catch (e: CircuitsUnavailable) {
+            NearbyTracks.Unavailable(e.message ?: "Couldn't look for tracks.")
         }
     }
     // A sighting lap that just closed comes back here as a course, ready to drive (through the same tick).
@@ -205,6 +222,7 @@ private fun Picker(navigator: Navigator) {
             onSaved = { course -> start = DriverStart.Drive(course, here?.let { Geo.distanceMetres(it, course.points.first()) }) },
             onRecord = { start = DriverStart.Record },
             onClose = { navigator.back() },
+            onAllowLocation = allowLocation,
             yourRoute = yourRoute,
             onYourRoute = { option -> if (RoutePacing.roadNoteSeen(context)) ride(option) else roadNoteFor = option },
         )
@@ -315,6 +333,10 @@ private fun Recording() {
 }
 
 private const val CLOCK_TICK_MS = 100L
+
+/** How often the picker looks whether location has been allowed. */
+private const val PERMISSION_POLL_MS = 2_000L
+
 private const val FOLLOW_ZOOM = 16.5
 private const val FOLLOW_EASE_MS = 900
 private const val CALLS_INSET_DP = 230f

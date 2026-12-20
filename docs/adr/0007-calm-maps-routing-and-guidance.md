@@ -116,3 +116,14 @@ A review from the driver's seat found four gaps in how a drive behaves. They are
 - **Back doesn't end the drive.** Back on the navigation screen asks "End the drive?". "Keep driving" is the default and the big button; "End" is the small one under it. The drive, the voice and the notification keep running while it shows. Back again, or no answer in 10 seconds, means Keep driving. The End button on the screen still ends the drive at once.
 - **Car-only parts show only when driving** (decision 9). On a walk or a ride there is no speed ring and no camera chip, and nothing chimes (ADR 0008 amendment 2026-12-20 (3)). The drive decides this from the trip's travel mode, in `DriveSession`.
 - **No parking spot at Home.** "Remember where I parked" never saves a spot within 150 m of the Home saved place. This covers both the end-of-drive rule and the Bluetooth rule. Otherwise every drive home showed "Car · 10 m" on Home. `ParkingRules` decides it, and it is tested.
+
+## Amendment 2026-12-20 (2): where a trip starts before there is a fix
+
+The route preview used to start "Your location" at the map's centre until a fix came. From a place card the map has just moved to the place, so the trip ran from the destination to itself. With location refused it stayed that way, and the row said "Map centre (no GPS fix yet)".
+
+- **The route preview never starts from the map's centre.** While the plan has a "Your location" stop and there is no fix, no route is asked for and Start stays off.
+- **Waiting:** location is allowed but there is no fix yet. The row says "Waiting for your location". The trip is routed as soon as a fix comes. A fix within 100 m is used at once. After 10 s of waiting any fix is used, and a sharper one that lands 30 m or more away replaces it once.
+- **Location is off:** permission was refused. The row says "Location is off". The sheet offers **Allow** (the system prompt, or the app's settings page if Android won't show the prompt again) and **Choose a start**. The route preview no longer asks for location on its own when it opens.
+- **Choose a start** opens search, as "+ Stop" does. The chosen place takes the place of "Your location", and the trip is routed from it. It is offered while waiting, too.
+- A fix is "now" if it is under 2 minutes old. Older last known positions are never routed from.
+- `:core` `TripStart` decides which start is used and what the row and sheet say, and is tested.

@@ -45,7 +45,7 @@ class FakeCandidateSource(
         /** Mockup 02's query, for previews. */
         const val DEMO_QUERY = "12 smith st"
 
-        /** Where the mockups' "you" stands (King St, Newtown), the same spot the map opens on. */
+        /** Where the mockups' "you" stands (King St, Newtown). */
         val NEWTOWN = LatLng(-33.8978, 151.1794)
 
         /** Mockup 04's dropped pin (−33.8978, 151.1801). */

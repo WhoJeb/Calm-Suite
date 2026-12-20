@@ -1,7 +1,6 @@
 package app.calm.maps.ui
 
 import androidx.lifecycle.ViewModel
-import app.calm.maps.core.geo.LatLng
 import app.calm.maps.ui.map.CameraState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,8 +23,11 @@ class MapsViewModel : ViewModel(), Navigator {
     /** The screen on top. */
     val screen: Screen get() = stack.value.last()
 
-    /** Where the map was last; starts on Newtown, Sydney (the suburb in the mockups) until location exists. */
-    var lastCamera: CameraState = CameraState(target = LatLng(-33.8978, 151.1794), zoom = 14.0)
+    /**
+     * Where the map was last in this run, so a recreated activity puts it back; null until the shell first sets it, on a
+     * cold start from the saved view or the phone's last known position (`MapStart`, ADR 0006 amendment 2026-12-20).
+     */
+    var lastCamera: CameraState? = null
 
     /** Whether the map has been taken to the phone's position yet; once per run of the app, on Home. */
     var centredOnUser: Boolean = false

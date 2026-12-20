@@ -1,6 +1,17 @@
 package app.calm.maps.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.LifecycleEventObserver
+import app.calm.maps.core.map.MapStart
+import app.calm.maps.data.location.PlatformLocationSource
+import app.calm.maps.data.settings.MapMemory
+import app.calm.maps.ui.map.CameraState
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -46,11 +57,44 @@ val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("No AppCo
  */
 @Composable
 fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel()) {
-    val map = rememberMapLibreController(viewModel.lastCamera)
+    val context = LocalContext.current
+    val memory = remember { MapMemory.get(context) }
+    // A cold start opens where the map was left, or where the phone was last seen if that's newer; a fresh install
+    // on the whole of Australia (ADR 0006 amendment 2026-12-20). A recreated activity keeps this run's camera.
+    val map = rememberMapLibreController(
+        remember {
+            viewModel.lastCamera ?: MapStart.choose(memory.savedView(), container.location.lastSeen())
+                .let { CameraState(it.centre, it.zoom) }
+                .also { viewModel.lastCamera = it }
+        },
+    )
     val stack by viewModel.backStack.collectAsStateWithLifecycle()
     val screen = stack.last()
 
-    LaunchedEffect(map) { map.camera.collect { viewModel.lastCamera = it } }
+    // Each settled view is kept for next time (at most every few seconds), and the last one when the app goes to the
+    // background.
+    LaunchedEffect(map) {
+        map.camera.drop(1).collect {
+            viewModel.lastCamera = it
+            memory.offer(it.target, it.zoom)
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, map) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) map.camera.value.let { memory.offer(it.target, it.zoom, now = true) }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // Location is asked for once, on first launch, with the locate button's own prompt. Refused, it isn't asked again
+    // here; the locate button and the route preview's Allow still ask.
+    val firstAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    LaunchedEffect(Unit) {
+        if (memory.locationAsked) return@LaunchedEffect
+        memory.markLocationAsked()
+        if (!container.location.hasPermission()) firstAsk.launch(PlatformLocationSource.PERMISSIONS)
+    }
     // Long-press drops a pin from any screen with the map in view, except while driving.
     LaunchedEffect(map) {
         map.events.collect { event ->
@@ -68,13 +112,12 @@ fun CalmMapsApp(container: AppContainer, viewModel: MapsViewModel = viewModel())
     }
     // "You are here": while the app is on screen and location is allowed, the dot follows the phone on every
     // screen but Navigation, which draws its own driving arrow. Waits quietly until permission is given.
-    val lifecycleOwner = LocalLifecycleOwner.current
     val driving = screen is Screen.Navigation
     LaunchedEffect(map, driving) {
         if (driving) return@LaunchedEffect
         while (!container.location.hasPermission()) delay(3_000)
         // The first position of a run takes the map there, once, if still on Home (not when a link or a screen has
-        // put the map somewhere on purpose): until then it sits on the mockups' Newtown.
+        // put the map somewhere on purpose): until then it sits on the view it opened on.
         fun centreOnce(at: app.calm.maps.core.geo.LatLng) {
             if (viewModel.centredOnUser) return
             viewModel.centredOnUser = true

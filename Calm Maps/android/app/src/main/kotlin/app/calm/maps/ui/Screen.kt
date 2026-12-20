@@ -15,9 +15,15 @@ sealed interface Screen {
     /**
      * Mockup 02. [query] is the text in the box when the screen opens (a pasted link, a chip's word). With
      * [pickStop], it was opened by the route preview's "+ Stop": the chosen result joins the trip being planned.
+     * With [pickStart], by the route preview's "Choose a start": the chosen result takes the place of "Your location".
      * With [voice], it was opened by Home's mic and starts listening straight away.
      */
-    data class Search(val query: String = "", val pickStop: Boolean = false, val voice: Boolean = false) : Screen
+    data class Search(
+        val query: String = "",
+        val pickStop: Boolean = false,
+        val voice: Boolean = false,
+        val pickStart: Boolean = false,
+    ) : Screen
 
     /** Mockup 03. */
     data class PlaceCard(val place: Place) : Screen

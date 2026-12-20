@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.calm.maps.core.place.Place
 import app.calm.maps.core.trip.Stop
+import app.calm.maps.core.trip.withStart
 import app.calm.maps.data.trips.TripPlanner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -114,6 +115,7 @@ import kotlinx.coroutines.launch
  *
  * Opened by the route preview's "+ Stop" ([Screen.Search.pickStop]), it picks a stop instead: tapping a result adds it
  * to the trip being planned ([TripPlanner]) and goes back to the preview, and there is no "Drop a pin instead".
+ * "Choose a start" ([Screen.Search.pickStart]) works the same way, but the result takes the place of "Your location".
  *
  * The mic in the box (or Home's, which opens this screen with [Screen.Search.voice]) searches by voice
  * ([VoiceSearch]): what was heard is cleaned up (`VoiceQuery`) and put in the box, so it is searched exactly like
@@ -196,6 +198,12 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
                 teaching = null
                 model.field = TextFieldValue(step.term, TextRange(step.term.length))
             }
+            return
+        }
+        if (state.pickStart) {
+            // "Choose a start" on the route preview: the trip starts from the place, not from "Your location".
+            planner.edit { it.withStart(Stop(place)) }
+            navigator.back()
             return
         }
         if (state.pickStop) {
@@ -310,10 +318,11 @@ fun SearchScreen(state: Screen.Search, navigator: Navigator) {
         },
         onBack = { navigator.back() },
         onClear = { if (model.field.text.isEmpty()) navigator.back() else { model.clear(); focus.requestFocus() } },
-        onDropPin = if (state.pickStop) null else ({ navigator.replace(Screen.DroppedPin(model.origin)) }),
+        onDropPin = if (state.pickStop || state.pickStart) null else ({ navigator.replace(Screen.DroppedPin(model.origin)) }),
         onSearchKey = { keyboard?.hide() },
         placeholder = when {
             picking != null -> "Search for the place you meant"
+            state.pickStart -> "Search for a start"
             state.pickStop -> "Search for a stop"
             else -> "Search places or addresses"
         },

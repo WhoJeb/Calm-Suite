@@ -190,4 +190,15 @@ The user will test against Organic Maps and report back (Q1), so the rules below
 - **The index is the biggest unknown in a city download's size.** Building the Victorian G-NAF index and Melbourne (ADR 0005) will show the real size, and whether FTS4's speed meets the 100 ms target.
 - **Still to confirm:** the home state (Victoria, assumed from the user's examples; confirm); G-NAF's licence limits; whether Stadia's free-plan terms allow keeping a result the user saved; Photon's fair-use limits for as-you-type search (the 400 ms debounce and 3-character minimum may need tuning).
 
+## Amendment 2026-12-20: where search looks before there is a fix
+
+A review found that every cold start put the map on Newtown, Sydney, the suburb in the mockups. Until a fix came, search ranked results around Newtown: "servo" in Adelaide gave Sydney servos. Decision 6's search point is unchanged; what changes is where the map opens, since the map's centre is the search point until a fix comes.
+
+- **The map opens where it was left.** Its centre and zoom are saved when the camera settles (at most every 5 s) and when the app goes to the background.
+- **Or where the phone was last seen, if that is newer.** The phone's last known position counts here at any age, if it is newer than the saved view. The map then opens on it at zoom 14. An old fix is only used for this first view, never as "you" for distances, and never to route from (ADR 0007 amendment 2026-12-20 (2)).
+- **A fresh install with neither opens on the whole of Australia**, not on Newtown.
+- **The first fix of a run still moves the map to you**, once, if Home is still on top.
+- **Location is asked for once, on first launch**, with the same system prompt as the locate button. If it is refused, the app doesn't ask again on its own. The locate button still asks, as before.
+- `:core` `MapStart` makes the choice and the save throttle, and is tested.
+
 Sources: [Android SQLite driver docs](https://developer.android.com/kotlin/multiplatform/sqlite), [androidx.sqlite releases](https://developer.android.com/jetpack/androidx/releases/sqlite), [Room 3 with FTS5 (Kotlin Slack)](https://slack-chats.kotlinlang.org/t/34195444/room-3-with-fts5), [Geocode.earth data sources](https://geocode.earth/data/), [G-NAF](https://data.gov.au/data/dataset/geocoded-national-address-file-g-naf).

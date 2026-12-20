@@ -11,6 +11,7 @@ import app.calm.maps.core.trip.Avoid
 import app.calm.maps.core.trip.Stop
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.core.trip.TripStart
 import app.calm.maps.data.routing.FakeRouteProvider
 import app.calm.maps.data.routing.routeChoices
 import app.calm.maps.ui.components.SheetHeight
@@ -70,3 +71,27 @@ private fun RoutePreviewTwoStops() = MockupRoutePreview(
     ),
     save = SaveState(),
 )
+
+/** Not in the mockups: location refused, so no route yet; Allow and "Choose a start" (ADR 0007 amendment 2026-12-20 (2)). */
+@Preview(name = "05 Route preview, location off, dark", widthDp = 412, heightDp = 892)
+@Composable
+private fun RoutePreviewLocationOff() = MeridianPalette(MeridianNight) {
+    val start = TripStart.LOCATION_OFF
+    Box(Modifier.fillMaxSize().background(Color(0xFF0F1A27))) {
+        RoutePreviewContent(
+            stops = listOf(StopRow(start.hereLabel!!, here = true), StopRow("Marlowe & Finch, 12 Smith St")),
+            mode = TravelMode.DRIVING,
+            modeMinutes = emptyMap(),
+            avoid = emptySet(),
+            choices = emptyList(),
+            selected = 0,
+            departAt = null,
+            loading = false,
+            error = null,
+            is24h = false,
+            sheet = rememberSheetState(SheetHeight.HALF, setOf(SheetHeight.HALF)),
+            actions = RoutePreviewActions(),
+            startNote = StartNote(start.sheetLabel!!, start.note!!, allow = start.offerAllow, choose = start.offerChoose),
+        )
+    }
+}
