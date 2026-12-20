@@ -132,7 +132,7 @@ _Avoid_: favourite (that's one list), bookmark.
 **Address fix** — The user's own correction of where an address is, made by nudging a pin to the right house. Searched first and kept for next time; can also be reported to OpenStreetMap.
 _Avoid_: override (that's a Calendar override), correction, edit.
 
-**City download** — A city or region kept on the phone so it works with no signal, built by the phone itself on Wi-Fi while charging. Holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). Downloading or updating one also fetches the driving data (camera lists and camera use) of the states it touches; that stays with the states, not the download. Updated monthly; neighbouring downloads join up.
+**City download** — A city or region kept on the phone so it works with no signal, built by the phone itself on Wi-Fi while charging. Holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). Downloading or updating one also fetches the driving data (camera lists and camera use) of the states it touches; that stays with the states, not the download. Updated monthly; an update downloads the map again only when Protomaps has a build at least 30 days newer, and otherwise rebuilds just the parts whose data is newer. Neighbouring downloads join up.
 _Avoid_: offline map (for the whole thing), region pack, extract (that's the raw OpenStreetMap input), tile pack.
 
 **Route area** — A group of city downloads that touch or overlap and share one set of route files, built from all their raw OpenStreetMap together, so a route can cross from one to the next. A download on its own is a route area of one.

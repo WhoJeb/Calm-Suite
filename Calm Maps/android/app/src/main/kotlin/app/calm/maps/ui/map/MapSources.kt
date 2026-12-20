@@ -24,8 +24,23 @@ object MapSources {
      */
     const val BASEMAP_URL = "pmtiles://$BUILD_URL"
 
-    /** The build's date, recorded as the map part's version in each city download. */
+    /**
+     * The pinned build's date. City downloads are cut from the newest build instead (`data/offline/NewestSources`),
+     * falling back to this one when Protomaps' build list can't be read; each records the build it was really cut from.
+     */
     val BUILD_VERSION: String = BUILD_URL.substringAfterLast('/').substringBefore('.')
+
+    /**
+     * Protomaps' public list of kept builds (free, no key): each build's date and basemap schema version
+     * (ADR 0005 amendment 2026-12-20 (2)).
+     */
+    const val BUILDS_LIST_URL = "https://build-metadata.protomaps.dev/builds.json"
+
+    /** The basemap schema the map styles are made for: only builds on this major version are used. */
+    const val SCHEMA_MAJOR = 4
+
+    /** A dated build's URL: `20261219` → `https://build.protomaps.com/20261219.pmtiles`. */
+    fun buildUrl(version: String): String = "https://build.protomaps.com/$version.pmtiles"
 
     /** The style's `protomaps` source for a downloaded city's map file. */
     fun localBasemapUrl(path: String): String = "pmtiles://file://$path"

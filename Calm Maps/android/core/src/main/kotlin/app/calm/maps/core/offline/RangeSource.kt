@@ -43,6 +43,7 @@ class HttpRangeSource(
             val code = connection.responseCode
             if (!connection.url.toString().startsWith("https://")) throw IOException("Redirected off HTTPS: ${connection.url}")
             if (code == 416) return ByteArray(0)
+            if (code == 404 || code == 410) throw SourceGone(url)
             if (code != 206) throw IOException("Map build answered $code to a range request")
             val out = ByteArrayOutputStream(length.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
             connection.inputStream.use { input ->
@@ -65,6 +66,13 @@ class HttpRangeSource(
         const val USER_AGENT = "CalmMaps/0.1 (personal offline maps; Android)"
     }
 }
+
+/**
+ * The archive isn't on the server any more (404 or 410): a dated Protomaps daily build is deleted after about a week.
+ * An [IOException], so callers that only retry still do; a download that knows better plans again against a build that
+ * is there.
+ */
+class SourceGone(url: String) : IOException("$url is no longer on the server")
 
 /** A PMTiles archive on disk, for checking a finished download. */
 class FileRangeSource(private val file: java.io.File) : RangeSource {

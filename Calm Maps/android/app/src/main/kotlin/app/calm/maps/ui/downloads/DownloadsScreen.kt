@@ -139,6 +139,10 @@ fun DownloadsScreen(navigator: Navigator) {
 
     val cities by downloads.cities.collectAsState(initial = emptyList())
     val mobileData by downloads.mobileDataAllowed.collectAsState()
+    val mobileDataCities by downloads.mobileDataCities.collectAsState()
+    // Update asks the sources first (a few seconds), then says what it found under the row.
+    var checking by remember { mutableStateOf(emptySet<String>()) }
+    var updateNotes by remember { mutableStateOf(emptyMap<String, String>()) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<CityCandidate>>(emptyList()) }
     var searchNote by remember { mutableStateOf<String?>(null) }
@@ -261,6 +265,9 @@ fun DownloadsScreen(navigator: Navigator) {
                 stateName = homeAddresses.stateName,
                 freeBytes = freeBytes,
                 mobileData = mobileData,
+                mobileDataCities = mobileDataCities,
+                checking = checking,
+                updateNotes = updateNotes,
                 query = query,
                 results = results,
                 searchNote = searchNote,
@@ -289,7 +296,23 @@ fun DownloadsScreen(navigator: Navigator) {
                     scope.launch { downloads.add(p.name, p.area, p.kind) }
                 },
                 onCancel = { pending = null },
-                onUpdate = { id -> scope.launch { downloads.update(id) } },
+                onUpdate = { id ->
+                    if (id !in checking) scope.launch {
+                        checking = checking + id
+                        updateNotes = updateNotes - id
+                        val outcome = try {
+                            downloads.update(id)
+                        } finally {
+                            checking = checking - id
+                        }
+                        val note = DownloadsText.updateNote(outcome) ?: return@launch
+                        updateNotes = updateNotes + (id to note)
+                        delay(UPDATE_NOTE_MILLIS)
+                        if (updateNotes[id] == note) updateNotes = updateNotes - id
+                    }
+                },
+                onBuildRoutesNow = { id -> scope.launch { downloads.buildRoutesNow(id) } },
+                onMobileDataFor = { id -> scope.launch { downloads.useMobileDataFor(id) } },
                 onDelete = { id -> scope.launch { downloads.delete(id); freeBytes = downloads.freeBytes() } },
                 onShow = { c -> map.fitBounds(listOf(LatLng(c.city.south, c.city.west), LatLng(c.city.north, c.city.east))) },
                 onMobileData = { on ->
@@ -312,6 +335,9 @@ fun DownloadsSheetContent(
     stateName: String,
     freeBytes: Long,
     mobileData: Boolean,
+    mobileDataCities: Set<String> = emptySet(),
+    checking: Set<String> = emptySet(),
+    updateNotes: Map<String, String> = emptyMap(),
     query: String,
     results: List<CityCandidate>,
     searchNote: String?,
@@ -332,6 +358,8 @@ fun DownloadsSheetContent(
     onUpdate: (String) -> Unit,
     onDelete: (String) -> Unit,
     onShow: (CityWithParts) -> Unit,
+    onBuildRoutesNow: (String) -> Unit = {},
+    onMobileDataFor: (String) -> Unit = {},
     onMobileData: (Boolean) -> Unit,
     onGetAddresses: () -> Unit,
     onDeleteAddresses: () -> Unit,
@@ -376,7 +404,13 @@ fun DownloadsSheetContent(
 
             if (cities.isNotEmpty()) {
                 SectionLabel("On this phone", top = 14.dp)
-                for (city in cities) CityRow(city, cameraStates, camerasHeld, mobileData, today, zone, onUpdate, onDelete, onShow)
+                for (city in cities) {
+                    val id = city.city.id
+                    CityRow(
+                        city, cameraStates, camerasHeld, mobileData || id in mobileDataCities, id in checking, updateNotes[id],
+                        today, zone, onUpdate, onDelete, onShow, onBuildRoutesNow, onMobileDataFor,
+                    )
+                }
             }
 
             SectionLabel("Add a city", top = 14.dp)
@@ -437,7 +471,8 @@ fun DownloadsSheetContent(
                 Toggle(on = mobileData, onChange = onMobileData)
             }
             Text(
-                "A downloaded city's map, search and directions work with no signal (its route files build on Wi-Fi while charging). Maps come " +
+                "A downloaded city's map, search and directions work with no signal (its route files build on Wi-Fi while charging, " +
+                    "or straight away with Build routes now). Maps come " +
                     "from Protomaps (© OpenStreetMap contributors) and are cut on this phone.",
                 style = rowSub.copy(color = c.ink2),
                 modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp),
@@ -600,18 +635,29 @@ private fun PendingCard(p: PendingDownload, freeBytes: Long, onConfirm: () -> Un
     }
 }
 
-/** One downloaded city: name, size and age (or progress), what works offline, and Update / Delete. */
+/**
+ * One downloaded city: name, size and age (or progress), what works offline, and Update / Delete. A row waiting for
+ * Wi-Fi offers mobile data for just this download; routes waiting for Wi-Fi and charging can be built now.
+ *
+ * @param mobileData whether this download may use mobile data (all downloads, or this one).
+ * @param checking Update is asking the sources whether anything is newer.
+ * @param note what the last Update found ("Map is up to date").
+ */
 @Composable
 private fun CityRow(
     city: CityWithParts,
     cameraStates: Set<AuState>,
     camerasHeld: Map<AuState, CamerasHeld>,
     mobileData: Boolean,
+    checking: Boolean,
+    note: String?,
     today: LocalDate,
     zone: ZoneId,
     onUpdate: (String) -> Unit,
     onDelete: (String) -> Unit,
     onShow: (CityWithParts) -> Unit,
+    onBuildRoutesNow: (String) -> Unit,
+    onMobileDataFor: (String) -> Unit,
 ) {
     val c = M.colors
     var confirmDelete by remember(city.city.id) { mutableStateOf(false) }
@@ -628,13 +674,13 @@ private fun CityRow(
             Column(Modifier.weight(1f)) {
                 Text(city.city.name, style = rowTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    DownloadsText.status(city, mobileData, today, zone),
-                    style = rowSub.copy(color = if (map?.state == PartState.FAILED) c.accentIcon else c.ink2),
+                    if (checking) "Checking for a newer map…" else DownloadsText.status(city, mobileData, today, zone),
+                    style = rowSub.copy(color = if (map?.state == PartState.FAILED && !checking) c.accentIcon else c.ink2),
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            if (!busy && ready) Chip("Update", style = ChipStyle.SOFT, icon = DownloadsIcons.Refresh, onClick = { onUpdate(city.city.id) })
-            if (map?.state == PartState.FAILED) Chip("Try again", style = ChipStyle.SOFT, onClick = { onUpdate(city.city.id) })
+            if (!busy && ready && !checking) Chip("Update", style = ChipStyle.SOFT, icon = DownloadsIcons.Refresh, onClick = { onUpdate(city.city.id) })
+            if (map?.state == PartState.FAILED && !checking) Chip("Try again", style = ChipStyle.SOFT, onClick = { onUpdate(city.city.id) })
             Box(
                 Modifier.size(34.dp).border(1.dp, c.hairline, CircleShape).clip(CircleShape).clickable { confirmDelete = !confirmDelete },
                 contentAlignment = Alignment.Center,
@@ -643,7 +689,26 @@ private fun CityRow(
             }
         }
         DownloadsText.progress(city)?.let { fraction -> ProgressBar(fraction, Modifier.padding(start = 56.dp, top = 8.dp)) }
+        if (note != null) {
+            Text(note, style = rowSub.copy(color = c.ink, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(start = 56.dp, top = 4.dp))
+        }
+        if (DownloadsText.waitsForWifi(city, mobileData)) {
+            Chip(
+                "Use mobile data for this one", style = ChipStyle.SOFT, icon = DownloadsIcons.Signal,
+                modifier = Modifier.padding(start = 56.dp, top = 8.dp), onClick = { onMobileDataFor(city.city.id) },
+            )
+        }
         Text(DownloadsText.parts(city), style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(start = 56.dp, top = 4.dp))
+        if (DownloadsText.canBuildRoutesNow(city)) {
+            Row(
+                Modifier.padding(start = 56.dp, top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Chip("Build routes now", style = ChipStyle.SOFT, onClick = { onBuildRoutesNow(city.city.id) })
+                Text(DownloadsText.BUILD_NOW_NOTE, style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.weight(1f))
+            }
+        }
         DownloadsText.cameras(city.city.area, cameraStates, camerasHeld)?.let {
             Text(it, style = rowSub.copy(fontSize = 11.5.sp, color = c.ink2), modifier = Modifier.padding(start = 56.dp, top = 2.dp))
         }
@@ -763,6 +828,9 @@ private val CARD_SHAPE = RoundedCornerShape(22.dp)
 
 /** A last fix this recent is good enough to say which city the phone is in. */
 private const val SUGGEST_FIX_AGE_MILLIS = 6 * 60 * 60_000L
+
+/** How long what Update found stays under the row. */
+private const val UPDATE_NOTE_MILLIS = 15_000L
 
 /** How many recent places count towards suggestions. */
 private const val SUGGEST_RECENTS = 20

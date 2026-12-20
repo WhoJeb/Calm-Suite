@@ -7,7 +7,13 @@ import app.calm.maps.data.offline.CityPart
 import app.calm.maps.data.offline.CityPartEntity
 import app.calm.maps.data.offline.CityWithParts
 import app.calm.maps.data.offline.PartState
+import app.calm.maps.data.offline.UpdateOutcome
+import app.calm.maps.data.offline.routes.RouteFilesPart
+import app.calm.maps.core.offline.CityUpdate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -74,7 +80,95 @@ class DownloadsTextTest {
     @Test
     fun thePartsLineSaysWhatWorksOfflineYet() {
         val c = city(map(PartState.READY, size = 1))
-        assertEquals("Map offline · search, addresses and routes later", DownloadsText.parts(c))
+        assertEquals("Map offline · search and addresses later · routes build on Wi-Fi while charging", DownloadsText.parts(c))
+    }
+
+    private fun routes(c: CityWithParts, state: PartState, error: String?) = c.copy(
+        parts = c.parts.map { if (it.part == CityPart.ROUTES) it.copy(state = state, error = error) else it },
+    )
+
+    private fun readyCity(): CityWithParts {
+        val c = city(map(PartState.READY, size = 1), updatedAt = millis(today))
+        return c.copy(parts = c.parts.map { if (it.part == CityPart.SEARCH || it.part == CityPart.ADDRESSES) it.copy(state = PartState.READY) else it })
+    }
+
+    @Test
+    fun routesWaitingSayWhenTheyBuildNotJustLater() {
+        val c = routes(readyCity(), PartState.QUEUED, RouteFilesPart.WAITING)
+        assertEquals("Map, search and addresses offline · routes build on Wi-Fi while charging", DownloadsText.parts(c))
+    }
+
+    @Test
+    fun routesTheUserChoseToBuildNowSaySo() {
+        val c = routes(readyCity(), PartState.QUEUED, RouteFilesPart.BUILDING_NOW)
+        assertEquals("Map, search and addresses offline · routes building now", DownloadsText.parts(c))
+    }
+
+    @Test
+    fun routesWaitingForSomethingElseSayWhat() {
+        val c = routes(readyCity(), PartState.QUEUED, "Waiting for a connection")
+        assertEquals("Map, search and addresses offline · routes waiting for a connection", DownloadsText.parts(c))
+    }
+
+    @Test
+    fun routesBeingBuiltAreLeftToTheStatusLine() {
+        val c = routes(readyCity(), PartState.RUNNING, null)
+        assertEquals("Map, search and addresses offline", DownloadsText.parts(c))
+        assertEquals("Building routes", DownloadsText.status(c, false, today, zone))
+    }
+
+    @Test
+    fun buildRoutesNowIsOfferedOnlyWhileRoutesWaitForWiFiAndCharging() {
+        assertTrue(DownloadsText.canBuildRoutesNow(routes(readyCity(), PartState.QUEUED, RouteFilesPart.WAITING)))
+        assertTrue(DownloadsText.canBuildRoutesNow(routes(readyCity(), PartState.QUEUED, null)))
+        assertFalse(DownloadsText.canBuildRoutesNow(routes(readyCity(), PartState.QUEUED, RouteFilesPart.BUILDING_NOW)))
+        assertFalse(DownloadsText.canBuildRoutesNow(routes(readyCity(), PartState.RUNNING, null)))
+        assertFalse(DownloadsText.canBuildRoutesNow(routes(readyCity(), PartState.READY, null)))
+        // No builder on this phone: nothing to start.
+        assertFalse(DownloadsText.canBuildRoutesNow(readyCity()))
+        // Still downloading: the city's own job comes first.
+        val downloading = routes(city(map(PartState.RUNNING, done = 1, total = 2)), PartState.QUEUED, RouteFilesPart.WAITING)
+        assertFalse(DownloadsText.canBuildRoutesNow(downloading))
+    }
+
+    @Test
+    fun theWaitingForWiFiRowOffersMobileDataForThatOne() {
+        assertTrue(DownloadsText.waitsForWifi(city(map(PartState.QUEUED)), mobileData = false))
+        assertFalse(DownloadsText.waitsForWifi(city(map(PartState.QUEUED)), mobileData = true))
+        assertFalse(DownloadsText.waitsForWifi(city(map(PartState.RUNNING, done = 1, total = 2)), mobileData = false))
+        assertFalse(DownloadsText.waitsForWifi(city(map(PartState.READY, size = 1)), mobileData = false))
+    }
+
+    @Test
+    fun anUpdateThatKeepsTheMapSaysItsUpToDateAndWhatItRefreshed() {
+        assertEquals(
+            "Map is up to date · camera lists checked",
+            DownloadsText.updateNote(UpdateOutcome.NoNewerMap(emptySet(), camerasChecked = true, checkedOnline = true)),
+        )
+        assertEquals(
+            "Map is up to date · updating search",
+            DownloadsText.updateNote(UpdateOutcome.NoNewerMap(setOf(CityUpdate.Part.SEARCH), camerasChecked = false, checkedOnline = true)),
+        )
+        assertEquals(
+            "Map is up to date · updating search, addresses and routes",
+            DownloadsText.updateNote(
+                UpdateOutcome.NoNewerMap(CityUpdate.Part.entries.toSet(), camerasChecked = false, checkedOnline = true),
+            ),
+        )
+        assertEquals("Map is up to date", DownloadsText.updateNote(UpdateOutcome.NoNewerMap(emptySet(), false, true)))
+    }
+
+    @Test
+    fun anUpdateThatCouldntAskProtomapsDoesntClaimTheMapIsNewest() {
+        assertEquals(
+            "Couldn't check for a newer map · camera lists checked",
+            DownloadsText.updateNote(UpdateOutcome.NoNewerMap(emptySet(), camerasChecked = true, checkedOnline = false)),
+        )
+    }
+
+    @Test
+    fun aNewMapNeedsNoNoteTheRowShowsItDownloading() {
+        assertNull(DownloadsText.updateNote(UpdateOutcome.Started))
     }
 
     @Test

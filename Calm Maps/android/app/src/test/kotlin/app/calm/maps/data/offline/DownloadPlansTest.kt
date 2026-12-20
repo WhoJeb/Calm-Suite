@@ -49,6 +49,15 @@ class DownloadPlansTest {
     }
 
     @Test
+    fun `build routes now drops Wi-Fi and charging, but is still WorkManager runs that fit under the limit`() {
+        val plan = DownloadPlans.routesNow()
+        assertEquals(Scheduler.WORK_MANAGER, plan.scheduler)
+        assertEquals(Network.ANY, plan.network)
+        assertFalse(plan.charging)
+        assertTrue(plan.storageNotLow)
+    }
+
+    @Test
     fun `when Android won't take a user-initiated job (the app isn't on screen), the same work runs as a plain job`() {
         val plan = DownloadPlans.city(mobileData = false)
         val fallback = DownloadPlans.fallback(plan)

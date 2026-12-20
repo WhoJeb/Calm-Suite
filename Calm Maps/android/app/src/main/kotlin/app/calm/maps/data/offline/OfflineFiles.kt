@@ -67,5 +67,11 @@ class OfflineFiles(val root: File) {
         // The map part's working files, inside the building folder.
         const val PLAN_FILE = "map.plan"
         const val PROGRESS_FILE = "map.progress"
+
+        /** The Protomaps build the map is cut from (`20261219`), saved with the plan so a resumed job reads the same one. */
+        const val SOURCE_FILE = "map.source"
+
+        /** Present when an update keeps the map and rebuilds only some parts ([CityRefresh]). */
+        const val REFRESH_FILE = "refresh.json"
     }
 }

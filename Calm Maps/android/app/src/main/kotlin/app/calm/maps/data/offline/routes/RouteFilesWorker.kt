@@ -73,7 +73,7 @@ class RouteFilesWorker(context: Context, params: WorkerParameters) : CoroutineWo
             when (build(cityId, name, url, area, building, registry)) {
                 Run.FINISHED -> Result.success()
                 Run.CONTINUES -> {
-                    registry?.waiting(RouteFilesPart.WAITING)
+                    registry?.waiting(if (anyConditions) RouteFilesPart.BUILDING_NOW else RouteFilesPart.WAITING)
                     routeFiles.continueBuild(cityId, name, area, url, anyConditions)
                     Result.success()
                 }

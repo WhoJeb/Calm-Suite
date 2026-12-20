@@ -116,6 +116,7 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`â€
   - Suggested places from where you are and the places you use, replacing the fixed city list.
   - The search box has its own card.
   - Each download turns on its states' camera lists, and from 2026-12-20 fetches them as part of the download: every list, SA's fixed cameras and SA's camera use, on the download's own network rule.
+  - From 2026-12-20, maps are cut from the newest Protomaps build. Update re-downloads the map only when a build at least 30 days newer is out; otherwise it refreshes just the parts with newer data. "Build routes now" and "Use mobile data for this one" sit on the city's row. See ADR 0005's second amendment of 2026-12-20.
 - **Mobile camera alerts switch** in Driving data.
 - **Compass button** on Home when the map is turned. The map library's own compass, hidden under the status bar, is gone.
 - **Offline routing confirmed on the Pixel:** Melbourne's route files built on the phone, and trips are answered from them.

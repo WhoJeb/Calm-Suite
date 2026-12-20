@@ -14,7 +14,8 @@ package app.calm.maps.data.offline
  * - When Android won't take one (the app isn't on screen), the same job runs as a plain one ([fallback]): stopped after
  *   about 10 minutes and run again, picking up from its checkpoints each time.
  * - **What the phone does on its own** (route files, on Wi-Fi while charging) stays with WorkManager
- *   ([Scheduler.WORK_MANAGER]) and splits itself into runs that each fit under the limit ([routes]).
+ *   ([Scheduler.WORK_MANAGER]) and splits itself into runs that each fit under the limit ([routes]). So does
+ *   "Build routes now" ([routesNow]), which only drops the conditions.
  */
 object DownloadPlans {
     enum class Scheduler { USER_INITIATED_JOB, REGULAR_JOB, WORK_MANAGER }
@@ -52,6 +53,13 @@ object DownloadPlans {
 
     /** Route files: built when the phone is on Wi-Fi and charging, so never "started by the user" as Android means it. */
     fun routes() = Plan(Scheduler.WORK_MANAGER, Network.UNMETERED, charging = true, storageNotLow = true)
+
+    /**
+     * Route files the user asked for with "Build routes now" (ADR 0005 amendment 2026-12-20 (2)): any connection and
+     * no charging. Still WorkManager runs that each fit under the limit, because the build is a chain of steps in its
+     * own process, not one transfer.
+     */
+    fun routesNow() = Plan(Scheduler.WORK_MANAGER, Network.ANY, charging = false, storageNotLow = true)
 
     /** The same work as a plain job, when a user-initiated one can't be scheduled. */
     fun fallback(plan: Plan): Plan = plan.copy(scheduler = Scheduler.REGULAR_JOB)

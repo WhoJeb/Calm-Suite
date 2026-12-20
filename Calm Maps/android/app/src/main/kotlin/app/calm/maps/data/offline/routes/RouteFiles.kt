@@ -37,7 +37,9 @@ class RouteFiles private constructor(context: Context) {
     /**
      * Queues the route build for a city: on Wi-Fi and while charging ([DownloadPlans.routes], ADR 0005 decision 2), in
      * the background, with the download notification when Android allows it. A build already queued or running for it
-     * is kept. [anyConditions] (debug trigger only) needs just a connection.
+     * is kept. [anyConditions] ("Build routes now", and the debug trigger) needs just a connection
+     * ([DownloadPlans.routesNow]) and replaces a build that was waiting for Wi-Fi and charging; it carries on from that
+     * build's done markers.
      */
     fun enqueue(
         cityId: String, name: String, area: Bbox, osmUrl: String = OsmSearchBuilder.bbbikeUrl(name), anyConditions: Boolean = false,
@@ -58,16 +60,12 @@ class RouteFiles private constructor(context: Context) {
     }
 
     private fun request(cityId: String, name: String, area: Bbox, osmUrl: String, anyConditions: Boolean): OneTimeWorkRequest {
-        val plan = DownloadPlans.routes()
-        val constraints = if (anyConditions) {
-            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-        } else {
-            Constraints.Builder()
-                .setRequiredNetworkType(if (plan.network == DownloadPlans.Network.UNMETERED) NetworkType.UNMETERED else NetworkType.CONNECTED)
-                .setRequiresCharging(plan.charging)
-                .setRequiresStorageNotLow(plan.storageNotLow)
-                .build()
-        }
+        val plan = if (anyConditions) DownloadPlans.routesNow() else DownloadPlans.routes()
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(if (plan.network == DownloadPlans.Network.UNMETERED) NetworkType.UNMETERED else NetworkType.CONNECTED)
+            .setRequiresCharging(plan.charging)
+            .setRequiresStorageNotLow(plan.storageNotLow)
+            .build()
         return OneTimeWorkRequestBuilder<RouteFilesWorker>()
             .setConstraints(constraints)
             .setInputData(
@@ -125,6 +123,10 @@ class RouteFilesPart(private val routeFiles: RouteFiles) : CityPartBuilder {
     }
 
     companion object {
+        /** The ROUTES row's note while the build waits for its conditions ("Routes build on Wi-Fi while charging"). */
         const val WAITING = "Waiting for Wi-Fi and charging"
+
+        /** The ROUTES row's note once the user chose "Build routes now", kept between the build's runs. */
+        const val BUILDING_NOW = "Building now"
     }
 }
