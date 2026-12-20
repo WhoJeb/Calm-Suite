@@ -76,15 +76,20 @@ data class Place(
     val attributes: Map<String, String> = emptyMap(),
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
+    /**
+     * Kept as a saved place though nothing else keeps it: it was taken out of its last list, or its list was
+     * deleted (ADR 0006 amendment 2026-12-20).
+     */
+    val kept: Boolean = false,
 ) {
     val lat: Double get() = point.lat
     val lng: Double get() = point.lng
 
     val addressKey: String get() = address.addressKey
 
-    /** In the own-places layer for its own sake: saved in a list, labelled, noted, or an address fix. */
+    /** In the own-places layer for its own sake: saved in a list, labelled, noted, an address fix, or [kept]. */
     val isOwn: Boolean
-        get() = lists.isNotEmpty() || label != null || note != null || correctedByUser
+        get() = lists.isNotEmpty() || label != null || note != null || correctedByUser || kept
 
     /** A place (named or categorised), as opposed to a bare address. Places get a third result line. */
     val isNamedPlace: Boolean

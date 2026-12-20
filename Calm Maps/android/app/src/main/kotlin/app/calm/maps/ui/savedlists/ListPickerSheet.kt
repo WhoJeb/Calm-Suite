@@ -184,13 +184,22 @@ private fun NewListRow(onClick: () -> Unit) {
 
 /**
  * The new list's name, colour (the five list colours) and icon, on a raised panel like mockup 08's open list.
- * [onCreate] makes it; the picker then ticks the place into it.
+ * [onCreate] makes it; the picker then ticks the place into it. The same form edits a list ([createLabel] "Save").
+ * The button is faded until the list has a name.
  */
 @Composable
-fun NewListForm(draft: NewListDraft, onDraft: (NewListDraft) -> Unit, onCreate: () -> Unit, onCancel: () -> Unit) {
+fun NewListForm(
+    draft: NewListDraft,
+    onDraft: (NewListDraft) -> Unit,
+    onCreate: () -> Unit,
+    onCancel: () -> Unit,
+    createLabel: String = "Make list",
+    createIcon: ImageVector = CalmIcons.Plus,
+    focusName: Boolean = true,
+) {
     val c = M.colors
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(Unit) { if (focusName) focus.requestFocus() }
     Column(
         Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().background(c.surface2, RoundedCornerShape(18.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -226,7 +235,10 @@ fun NewListForm(draft: NewListDraft, onDraft: (NewListDraft) -> Unit, onCreate: 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton("Cancel", onCancel, Modifier.weight(1f))
-            OutlinedButton("Make list", { if (draft.canCreate) onCreate() }, Modifier.weight(1f), icon = CalmIcons.Plus)
+            OutlinedButton(
+                createLabel, { if (draft.canCreate) onCreate() }, Modifier.weight(1f),
+                icon = createIcon, enabled = draft.canCreate,
+            )
         }
     }
 }

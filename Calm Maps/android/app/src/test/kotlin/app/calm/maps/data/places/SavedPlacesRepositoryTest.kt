@@ -128,6 +128,165 @@ class SavedPlacesRepositoryTest {
     }
 
     @Test
+    fun `removing from a list keeps the place in its other lists, with its name, note and Home`() = runTest {
+        val favs = repository.addList("Favourites", ListColour.ROSE, ListIcon.HEART)
+        val want = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val saved = repository.save(house, SaveChoice(label = "Mum's", note = "Side gate", lists = setOf(favs.id, want.id), home = true))
+        repository.removeFromList(saved.id!!, favs.id)
+        assertTrue(repository.placesIn(favs.id).first().isEmpty())
+        assertEquals(listOf(saved.id), repository.placesIn(want.id).first().map { it.id })
+        val stored = repository.place(saved.id!!).first()!!
+        assertEquals("Mum's", stored.label)
+        assertEquals("Side gate", stored.note)
+        assertEquals(setOf(want.id), stored.lists)
+        assertEquals(saved.id, repository.home.first()?.id)
+    }
+
+    @Test
+    fun `a place taken out of its last list stays saved and is never pruned`() = runTest {
+        val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val saved = repository.save(cafe, SaveChoice(lists = setOf(list.id)))
+        repository.removeFromList(saved.id!!, list.id)
+        val stored = repository.place(saved.id!!).first()!!
+        assertTrue(stored.lists.isEmpty())
+        assertTrue(stored.kept)
+        assertEquals(listOf(saved.id), repository.places.first().map { it.id })
+        repeat(StoredPlaces.RECENTS_CAP + 1) { i ->
+            repository.recordUse(Place(LatLng(-33.0 - i * 0.001, 151.0), name = "Spot $i", source = PlaceSource.USER))
+        }
+        assertTrue(saved.id in repository.allStored().map { it.id })
+    }
+
+    @Test
+    fun `a place something else keeps isn't marked kept when it leaves a list`() = runTest {
+        val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val home = repository.save(house, SaveChoice(lists = setOf(list.id), home = true))
+        repository.removeFromList(home.id!!, list.id)
+        assertFalse(repository.place(home.id!!).first()!!.kept)
+        // So moving Home elsewhere later lets it go back to being a recent, as before.
+        repository.save(cafe, SaveChoice(home = true))
+        assertFalse(home.id in repository.places.first().map { it.id })
+    }
+
+    @Test
+    fun `saving a kept place with nothing ticked makes it a recent again`() = runTest {
+        val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val saved = repository.save(cafe, SaveChoice(lists = setOf(list.id)))
+        repository.removeFromList(saved.id!!, list.id)
+        repository.save(saved, SaveChoice())
+        assertTrue(repository.places.first().isEmpty())
+        assertFalse(repository.place(saved.id!!).first()!!.kept)
+    }
+
+    @Test
+    fun `undo puts a removed place back where it was in the list`() = runTest {
+        val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val first = repository.save(cafe, SaveChoice(lists = setOf(list.id)))
+        val second = repository.save(house, SaveChoice(lists = setOf(list.id)))
+        val removal = repository.removeFromList(first.id!!, list.id)
+        repository.restore(removal)
+        assertEquals(listOf(first.id, second.id), repository.placesIn(list.id).first().map { it.id })
+        assertEquals(setOf(list.id), repository.place(first.id!!).first()!!.lists)
+    }
+
+    @Test
+    fun `undo after deleting a place brings back its lists, name, note, Home and taught words`() = runTest {
+        val favs = repository.addList("Favourites", ListColour.ROSE, ListIcon.HEART)
+        val want = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val other = repository.save(cafe, SaveChoice(lists = setOf(favs.id)))
+        val saved = repository.save(house, SaveChoice(note = "Side gate", lists = setOf(favs.id, want.id), home = true))
+        repository.addAlias(UserAlias("mums", AliasTarget.PLACE, saved.id.toString(), Instant.EPOCH))
+        val removal = repository.delete(saved.id!!)
+        assertNull(repository.home.first())
+        assertNull(repository.place(saved.id!!).first())
+
+        repository.restore(removal)
+        val back = repository.place(saved.id!!).first()!!
+        assertEquals("Home", back.label)
+        assertEquals("Side gate", back.note)
+        assertEquals(setOf(favs.id, want.id), back.lists)
+        assertEquals(saved.id, repository.home.first()?.id)
+        assertEquals(listOf(other.id, saved.id), repository.placesIn(favs.id).first().map { it.id })
+        assertEquals(listOf("mums"), repository.aliases.first().map { it.term })
+    }
+
+    @Test
+    fun `undo doesn't take Home back from a place given it since`() = runTest {
+        val old = repository.save(house, SaveChoice(home = true))
+        val removal = repository.delete(old.id!!)
+        val now = repository.save(cafe, SaveChoice(home = true))
+        repository.restore(removal)
+        assertEquals(now.id, repository.home.first()?.id)
+        assertTrue(old.id in repository.allStored().map { it.id })
+        // It doesn't come back called "Home" either.
+        assertNull(repository.place(old.id!!).first()!!.label)
+    }
+
+    @Test
+    fun `a list can be renamed and given a new colour and icon`() = runTest {
+        val list = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val saved = repository.save(cafe, SaveChoice(lists = setOf(list.id)))
+        repository.editList(list.id, " Coffee ", ListColour.TERRACOTTA, ListIcon.CUP)
+        val edited = repository.lists.first().single()
+        assertEquals(SavedList(list.id, "Coffee", ListColour.TERRACOTTA, ListIcon.CUP), edited)
+        assertEquals(listOf(saved.id), repository.placesIn(list.id).first().map { it.id })
+        // A blank name keeps the old one.
+        repository.editList(list.id, "  ", ListColour.GREEN, ListIcon.CUP)
+        assertEquals("Coffee", repository.lists.first().single().name)
+        assertEquals(ListColour.GREEN, repository.lists.first().single().colour)
+    }
+
+    @Test
+    fun `editing a list keeps its place in the order and whether it shows`() = runTest {
+        val a = repository.addList("A", ListColour.BLUE, ListIcon.FLAG)
+        repository.addList("B", ListColour.GREEN, ListIcon.STAR)
+        repository.setShownOnMap(a.id, false)
+        repository.editList(a.id, "A2", ListColour.ROSE, ListIcon.HEART)
+        assertEquals(listOf("A2", "B"), repository.lists.first().map { it.name })
+        assertFalse(repository.lists.first().first().shownOnMap)
+    }
+
+    @Test
+    fun `deleting a list keeps its places saved and leaves other lists alone`() = runTest {
+        val favs = repository.addList("Favourites", ListColour.ROSE, ListIcon.HEART)
+        val want = repository.addList("Want to go", ListColour.BLUE, ListIcon.FLAG)
+        val both = repository.save(cafe, SaveChoice(lists = setOf(favs.id, want.id)))
+        val only = repository.save(house, SaveChoice(lists = setOf(want.id)))
+        repository.deleteList(want.id)
+        assertEquals(listOf("Favourites"), repository.lists.first().map { it.name })
+        assertEquals(listOf(both.id), repository.placesIn(favs.id).first().map { it.id })
+        assertEquals(setOf(both.id, only.id), repository.places.first().map { it.id }.toSet())
+        assertTrue(repository.place(only.id!!).first()!!.lists.isEmpty())
+    }
+
+    @Test
+    fun `undo after deleting a list brings it back with its places in order`() = runTest {
+        val a = repository.addList("A", ListColour.ROSE, ListIcon.HEART)
+        val b = repository.addList("B", ListColour.BLUE, ListIcon.FLAG)
+        repository.addList("C", ListColour.GREEN, ListIcon.STAR)
+        repository.setShownOnMap(b.id, false)
+        val first = repository.save(cafe, SaveChoice(lists = setOf(b.id)))
+        val second = repository.save(house, SaveChoice(lists = setOf(a.id, b.id)))
+        val removal = repository.deleteList(b.id)
+        repository.restore(removal)
+        assertEquals(listOf("A", "B", "C"), repository.lists.first().map { it.name })
+        assertEquals(b.copy(shownOnMap = false), repository.lists.first()[1])
+        assertEquals(listOf(first.id, second.id), repository.placesIn(b.id).first().map { it.id })
+        assertEquals(setOf(a.id, b.id), repository.place(second.id!!).first()!!.lists)
+    }
+
+    @Test
+    fun `removing from a list it isn't in, or deleting a list that's gone, changes nothing`() = runTest {
+        val list = repository.addList("A", ListColour.ROSE, ListIcon.HEART)
+        val saved = repository.save(cafe, SaveChoice(label = "Cookies"))
+        repository.restore(repository.removeFromList(saved.id!!, list.id))
+        repository.restore(repository.deleteList("gone"))
+        assertEquals(listOf("A"), repository.lists.first().map { it.name })
+        assertEquals("Cookies", repository.place(saved.id!!).first()!!.label)
+        assertTrue(repository.place(saved.id!!).first()!!.lists.isEmpty())
+    }
+
+    @Test
     fun `hiding a list keeps its places`() = runTest {
         val list = repository.addList("Tassie trip", ListColour.VIOLET, ListIcon.STAR)
         repository.save(cafe, SaveChoice(lists = setOf(list.id)))

@@ -141,6 +141,7 @@ Pins work like Google Maps: drop one anywhere, see its address at once, and save
 - **Lists:** saved places go in lists you name (Home, Work, Favourites, Want to go, a trip). Each list has its own colour and icon on the map.
 - **Labels and notes:** give a pin a name ("Mum's", "Side gate parking") and a note. Labelled pins come up first in search.
 - **Show or hide lists:** switch each list's pins on or off on the map.
+- **Look after lists:** rename a list, change its colour and icon, share it as text, or delete it (its places stay saved). Inside a list, a place can be removed from that list alone or deleted everywhere. Every removal can be undone. The Saved screen shows Home, Work, every list, and other saved places in no list.
 - **Share:** send a pin as a link that opens in any maps app, or import a pin someone sends you.
 - **Home and Work:** one-tap shortcuts at the top of search.
 

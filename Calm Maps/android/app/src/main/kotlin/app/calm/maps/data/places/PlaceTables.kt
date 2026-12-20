@@ -1,5 +1,6 @@
 package app.calm.maps.data.places
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -49,6 +50,8 @@ data class PlaceEntity(
     val addressKey: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Kept as saved with nothing else keeping it (taken out of its last list); version 5, [SavedPlacesSchema]. */
+    @ColumnInfo(defaultValue = "0") val kept: Boolean = false,
 )
 
 /** A saved list: name, one of the five colours, an icon, and whether its pins are hidden on the map. */

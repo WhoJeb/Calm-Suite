@@ -45,6 +45,25 @@ data class SaveChoice(
 )
 
 /**
+ * What one removal took away (a place from a list, a whole place, a whole list), row for row, so
+ * [SavedPlacesRepository.restore] can put back exactly that: the place as it was (label, note, kept), its lists at
+ * their old positions, Home or Work, and the words taught for it. Empty when nothing was removed.
+ */
+class Removal internal constructor(
+    internal val places: List<PlaceEntity> = emptyList(),
+    internal val lists: List<SavedListEntity> = emptyList(),
+    internal val memberships: List<PlaceListEntity> = emptyList(),
+    internal val roles: List<PlaceRoleEntity> = emptyList(),
+    internal val aliases: List<AliasEntity> = emptyList(),
+) {
+    val isEmpty: Boolean get() = places.isEmpty() && lists.isEmpty() && memberships.isEmpty()
+
+    companion object {
+        val NONE = Removal()
+    }
+}
+
+/**
  * The user's own places and lists: saved places, Home and Work, recents and the aliases they taught search (the
  * "own places" search layer, mockup 08's saved lists). Stored in Room ([StoredSavedPlacesRepository] over
  * [CalmMapsDatabase], ADR 0004 decision 7). Reads are flows so screens redraw when anything changes.
@@ -83,6 +102,24 @@ interface SavedPlacesRepository {
     /** Adds an empty list at the end and returns it. */
     suspend fun addList(name: String, colour: ListColour, icon: ListIcon): SavedList
 
+    /** Renames a list and gives it [colour] and [icon]; a blank [name] keeps the old one. Its places and order stay. */
+    suspend fun editList(listId: String, name: String, colour: ListColour, icon: ListIcon)
+
+    /**
+     * Deletes a list. Its places stay saved: one left in no list, with nothing else keeping it, becomes
+     * [kept][Place.kept]. Returns what [restore] needs to undo it.
+     */
+    suspend fun deleteList(listId: String): Removal
+
+    /**
+     * Takes a place out of one list only. It stays in its other lists and keeps its label, note and Home or Work; if
+     * nothing else keeps it, it stays saved as [kept][Place.kept]. Returns what [restore] needs to undo it.
+     */
+    suspend fun removeFromList(placeId: UUID, listId: String): Removal
+
+    /** Puts back what a removal took. Home or Work comes back only if no other place has been given it since. */
+    suspend fun restore(removal: Removal)
+
     /**
      * The user opened, routed to or shared [place]: stores it if it isn't yet, marks it used now, and returns the
      * stored place (ADR 0006 decision 1, "stored only once used"). Prunes recents past the cap.
@@ -92,8 +129,11 @@ interface SavedPlacesRepository {
     /** Saves [place] as [choice] says (label, note, lists, Home, Work); counts as a use. Returns the stored place. */
     suspend fun save(place: Place, choice: SaveChoice): Place
 
-    /** Deletes a stored place: out of every list, no longer Home or Work, gone from recents. */
-    suspend fun delete(id: UUID)
+    /**
+     * Deletes a stored place: out of every list, no longer Home or Work, gone from recents, its taught words
+     * forgotten. Returns what [restore] needs to undo it.
+     */
+    suspend fun delete(id: UUID): Removal
 
     /** Adds or replaces a taught word. */
     suspend fun addAlias(alias: UserAlias)
@@ -177,6 +217,67 @@ class StoredSavedPlacesRepository(
         list
     }
 
+    override suspend fun editList(listId: String, name: String, colour: ListColour, icon: ListIcon) = writes.withLock {
+        val row = dao.lists().firstOrNull { it.id == listId } ?: return@withLock
+        dao.upsertList(row.copy(name = name.trim().ifEmpty { row.name }, colour = colour.name, icon = icon.name))
+    }
+
+    override suspend fun deleteList(listId: String): Removal = writes.withLock {
+        var removal = Removal.NONE
+        transact {
+            val list = dao.lists().firstOrNull { it.id == listId } ?: return@transact
+            val members = dao.memberships().filter { it.listId == listId }
+            val ids = members.map { it.placeId }.toSet()
+            val rows = dao.places().filter { it.id in ids }
+            markKeptIfLoose(rows, leaving = listId)
+            dao.deleteList(listId)
+            removal = Removal(places = rows, lists = listOf(list), memberships = members)
+        }
+        removal
+    }
+
+    override suspend fun removeFromList(placeId: UUID, listId: String): Removal = writes.withLock {
+        var removal = Removal.NONE
+        transact {
+            val id = placeId.toString()
+            val member = dao.memberships().firstOrNull { it.placeId == id && it.listId == listId } ?: return@transact
+            val row = dao.places().firstOrNull { it.id == id } ?: return@transact
+            markKeptIfLoose(listOf(row), leaving = listId)
+            dao.removeMembership(id, listId)
+            removal = Removal(places = listOf(row), memberships = listOf(member))
+        }
+        removal
+    }
+
+    override suspend fun restore(removal: Removal) = writes.withLock {
+        if (removal.isEmpty) return@withLock
+        transact {
+            // Places: a deleted one comes back whole; one still here gets back only what the removal changed.
+            val now = dao.places().associateBy { it.id }
+            for (row in removal.places) dao.upsertPlace(now[row.id]?.copy(kept = row.kept) ?: row)
+            removal.lists.forEach { dao.upsertList(it) }
+
+            val placeIds = dao.places().map { it.id }.toSet()
+            val listIds = dao.lists().map { it.id }.toSet()
+            val memberships = removal.memberships.filter { it.placeId in placeIds && it.listId in listIds }
+            if (memberships.isNotEmpty()) dao.insertMemberships(memberships)
+
+            val taken = roleMap(dao.roles())
+            for (row in removal.roles) {
+                val role = PlaceRole.entries.firstOrNull { it.name == row.role } ?: continue
+                if (role !in taken && row.placeId in placeIds) {
+                    dao.upsertRole(row)
+                } else if (taken[role] != row.placeId) {
+                    // Someone else is Home now: the restored place doesn't come back called "Home".
+                    dropRoleLabel(dao.places().firstOrNull { it.id == row.placeId }, role)
+                }
+            }
+
+            val aliases = dao.aliases().map { it.key }.toSet()
+            removal.aliases.filter { it.key !in aliases }.forEach { dao.upsertAlias(it) }
+        }
+    }
+
     override suspend fun recordUse(place: Place): Place = writes.withLock {
         var result: Place? = null
         transact {
@@ -191,7 +292,8 @@ class StoredSavedPlacesRepository(
         transact {
             val used = use(place)
             val id = used.id!!
-            val updated = used.copy(label = choice.label?.trim()?.ifEmpty { null }, note = choice.note?.trim()?.ifEmpty { null })
+            // The picker says what keeps a place, so a place it saves is never merely kept.
+            val updated = used.copy(label = choice.label?.trim()?.ifEmpty { null }, note = choice.note?.trim()?.ifEmpty { null }, kept = false)
             dao.upsertPlace(PlaceRows.toEntity(updated, id, clock.instant()))
 
             // Lists: keep the place where it was in lists it stays in; new lists get it at the end.
@@ -213,11 +315,21 @@ class StoredSavedPlacesRepository(
         result!!
     }
 
-    override suspend fun delete(id: UUID) = writes.withLock {
+    override suspend fun delete(id: UUID): Removal = writes.withLock {
+        var removal = Removal.NONE
         transact {
-            dao.deletePlaces(listOf(id.toString()))
-            dao.deletePlaceAliases(listOf(id.toString()))
+            val key = id.toString()
+            val row = dao.places().firstOrNull { it.id == key } ?: return@transact
+            removal = Removal(
+                places = listOf(row),
+                memberships = dao.memberships().filter { it.placeId == key },
+                roles = dao.roles().filter { it.placeId == key },
+                aliases = dao.aliases().filter { it.targetKind == AliasTarget.PLACE.name && it.target == key },
+            )
+            dao.deletePlaces(listOf(key))
+            dao.deletePlaceAliases(listOf(key))
         }
+        removal
     }
 
     override suspend fun addAlias(alias: UserAlias) = dao.upsertAlias(PlaceRows.toEntity(alias))
@@ -225,6 +337,21 @@ class StoredSavedPlacesRepository(
     override suspend fun deleteAlias(term: String) = dao.deleteAlias(PlaceRows.aliasKey(term))
 
     // ---- Inside a transaction --------------------------------------------------------------------------------
+
+    /**
+     * Marks [rows] kept when leaving [leaving] would leave them with nothing keeping them: no other list, label,
+     * note, address fix or role. A place something else keeps isn't marked, so it goes back to being a recent when
+     * that goes, as before.
+     */
+    private suspend fun markKeptIfLoose(rows: List<PlaceEntity>, leaving: String) {
+        val memberships = dao.memberships()
+        val roleIds = dao.roles().map { it.placeId }.toSet()
+        for (row in rows) {
+            val otherList = memberships.any { it.placeId == row.id && it.listId != leaving }
+            val keptOtherwise = otherList || row.label != null || row.note != null || row.correctedByUser || row.id in roleIds
+            if (!keptOtherwise && !row.kept) dao.upsertPlace(row.copy(kept = true))
+        }
+    }
 
     /** Stores [place] (or finds it), marks it used now, and returns it as stored. */
     private suspend fun use(place: Place): Place {

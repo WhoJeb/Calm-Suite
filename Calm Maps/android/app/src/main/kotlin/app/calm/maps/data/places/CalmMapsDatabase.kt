@@ -20,7 +20,9 @@ import app.calm.maps.data.parking.ParkedCarSchema
 /**
  * The app's one Room database (ADR 0004 decision 7). Places, lists, Home and Work, recents and the user's aliases
  * now; trips since version 2 ([TripTablesMigration]); the city download registry since version 3
- * ([CityDownloadsSchema]); the parked car since version 4 ([ParkedCarSchema]); camera lists and settings join it later as new tables (and a new version with a migration).
+ * ([CityDownloadsSchema]); the parked car since version 4 ([ParkedCarSchema]); `place.kept` since version 5
+ * ([SavedPlacesSchema]); camera lists and settings join it later as new tables (and a new version with a migration).
+ * Migrations only ever add: there is no destructive fallback, so saved places always survive an update.
  */
 @Database(
     entities = [
@@ -31,7 +33,8 @@ import app.calm.maps.data.parking.ParkedCarSchema
         // Version 4: the parked car (spec "Remember where I parked"), migration in ParkedCarSchema.
         ParkedCarEntity::class,
     ],
-    version = 4,
+    // Version 5: `place.kept` (ADR 0006 amendment 2026-12-20), migration in SavedPlacesSchema.
+    version = 5,
     exportSchema = true,
 )
 abstract class CalmMapsDatabase : RoomDatabase() {
@@ -48,7 +51,10 @@ abstract class CalmMapsDatabase : RoomDatabase() {
 
         fun open(context: Context): CalmMapsDatabase =
             Room.databaseBuilder(context.applicationContext, CalmMapsDatabase::class.java, FILE)
-                .addMigrations(TripTablesMigration(1, 2), CityDownloadsSchema.MIGRATION_2_3, ParkedCarSchema.MIGRATION_3_4)
+                .addMigrations(
+                    TripTablesMigration(1, 2), CityDownloadsSchema.MIGRATION_2_3, ParkedCarSchema.MIGRATION_3_4,
+                    SavedPlacesSchema.MIGRATION_4_5,
+                )
                 .build()
     }
 }

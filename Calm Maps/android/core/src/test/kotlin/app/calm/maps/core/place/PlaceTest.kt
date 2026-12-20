@@ -48,6 +48,14 @@ class PlaceTest {
     }
 
     @Test
+    fun aPlaceKeptAsSavedInNoListIsStillAnOwnPlace() {
+        // Taken out of its last list, or its list deleted: still saved (ADR 0006 amendment 2026-12-20).
+        val base = Place(point = LatLng(-33.8978, 151.1794), address = newtown, source = PlaceSource.OSM)
+        assertFalse(base.kept)
+        assertTrue(base.copy(kept = true).isOwn)
+    }
+
+    @Test
     fun aPlaceIsANamedOrCategorisedSpotAndAnAddressIsNeither() {
         val address = Place(point = LatLng(-33.8978, 151.1794), address = newtown, source = PlaceSource.GNAF)
         assertFalse(address.isNamedPlace)

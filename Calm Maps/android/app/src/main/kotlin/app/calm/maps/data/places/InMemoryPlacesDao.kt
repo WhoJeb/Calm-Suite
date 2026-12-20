@@ -52,6 +52,13 @@ class InMemoryPlacesDao : PlacesDao {
         t.copy(lists = t.lists + (id to list.copy(hiddenOnMap = hidden)))
     }
 
+    override suspend fun removeMembership(placeId: String, listId: String) =
+        tables.update { t -> t.copy(memberships = t.memberships.filter { !(it.placeId == placeId && it.listId == listId) }) }
+
+    override suspend fun deleteList(id: String) = tables.update { t ->
+        t.copy(lists = t.lists - id, memberships = t.memberships.filter { it.listId != id })
+    }
+
     override suspend fun clearMemberships(placeId: String) =
         tables.update { t -> t.copy(memberships = t.memberships.filter { it.placeId != placeId }) }
 
