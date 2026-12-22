@@ -1,7 +1,7 @@
 # Calm Maps — Android app
 
 Kotlin + Jetpack Compose, MapLibre Native Android, kotlinx.serialization, coroutines.
-Package `app.calm.maps`, minSdk 34, compile/target SDK 36, version 0.1.0. Everything runs on the phone.
+Package `app.calm.maps`, minSdk 34, compile/target SDK 36, version 0.2.0. Everything runs on the phone.
 
 The visual contract is `Calm Maps/design/mockups.html` (Meridian: navy / peach / Inter).
 
