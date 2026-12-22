@@ -8,8 +8,8 @@ import org.junit.Test
 class AddressesTipTest {
     @Test
     fun theTipNamesTheHomeState() {
-        assertEquals("Get South Australia's addresses for exact address search", addressesTip("SA"))
-        assertEquals("Get Victoria's addresses for exact address search", addressesTip("VIC"))
+        assertEquals("Download South Australia's addresses to search with no signal", addressesTip("SA"))
+        assertEquals("Download Victoria's addresses to search with no signal", addressesTip("VIC"))
     }
 
     @Test

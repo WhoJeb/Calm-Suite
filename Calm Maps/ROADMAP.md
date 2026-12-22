@@ -129,6 +129,13 @@ The full design is in [spec.md](spec.md); the decisions are in `docs/adr/0003`�
 - **Nitro**, a street-racing look, is now the default. It has a black map, a neon route, angled corners and condensed italic type, in three colourways: Nitro (orange + cyan), Underglow (pink + violet) and Volt (lime + cyan). Meridian is one tap away in Layers → Look. Nitro also has "Glow and speed lines" and "Chase-cam while driving" (the map tilts to 60°). See ADR 0011.
 - **Racetrack in Driver mode:** a course shows as a 10 m track with white edges, kerbs on the inside of corners, apex dots and a racing line coloured brake / corner / throttle. It is worked out on the phone (minimum curvature, then a road-car speed guide). Closed courses only: never on road routes with pace notes. See ADR 0009 amendment (3).
 
+## Built 2026-12-22: after the first real drives
+- **Online or downloaded:** every Australian address is searchable online, so the state address download is only for no signal. The download card offers "Use online".
+- **Avoid right turns** (and U-turns) by going around the block, on by default. See ADR 0007's amendment of 2026-12-22.
+- **Pulled over:** stopping at a servo routes you on from the servo.
+- **Speed ring** no longer jumps while parked.
+- Not yet tried on the Pixel or on a drive.
+
 ## Known gaps
 - **School zones aren't used by the speed ring yet,** though term dates are built in.
 - **Peak-hour slowdowns use Victoria's holidays** in every state.

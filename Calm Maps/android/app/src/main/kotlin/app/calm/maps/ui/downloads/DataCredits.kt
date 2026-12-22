@@ -53,6 +53,12 @@ object DataCredits {
         )
         add(
             DataCredit(
+                "National Address Points", "Online search for exact Australian addresses",
+                "Digital Atlas of Australia (Geoscience Australia). " + IndexCredits.GNAF,
+            ),
+        )
+        add(
+            DataCredit(
                 "FOSSGIS", "Online directions and speed limits",
                 "Valhalla on FOSSGIS e.V.'s public server (${RoutingSettings.DEFAULT_VALHALLA_BASE_URL.removePrefix("https://")}), " +
                     "with OpenStreetMap data",

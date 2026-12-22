@@ -24,6 +24,8 @@ import app.calm.maps.data.index.HomeAddresses
 import app.calm.maps.data.index.gnaf.GnafAddressesBuilder
 import app.calm.maps.data.index.osm.OsmSearchBuilder
 import app.calm.maps.data.offline.CityPartBuilders
+import app.calm.maps.data.search.NationalAddressSource
+import app.calm.maps.data.search.OnlineLayers
 import app.calm.maps.data.search.PhotonCandidateSource
 import app.calm.maps.core.guidance.HookTurnList
 import java.time.Clock
@@ -84,8 +86,8 @@ class AppContainer(context: Context) {
     /** The search layers on the phone: own places first, then the on-phone index. */
     val localSearch: CandidateSource = CandidateSources.of(OwnPlacesSource(savedPlaces::allStored), onPhoneIndex)
 
-    /** The online search layer (Photon; Stadia's free plan as the fallback later), ADR 0006 decision 2.3. */
-    val onlineSearch: CandidateSource = PhotonCandidateSource()
+    /** The online search layer: Photon for places, the national address service for exact addresses (ADR 0006). */
+    val onlineSearch: CandidateSource = OnlineLayers(PhotonCandidateSource(), NationalAddressSource())
 
     init {
         // A city download builds its search index and, in another Australian state, that state's addresses (ADR 0005).

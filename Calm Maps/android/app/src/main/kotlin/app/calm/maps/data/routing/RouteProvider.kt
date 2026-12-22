@@ -20,6 +20,13 @@ interface RouteProvider {
      * @throws RoutingException when no route can be found or the router can't be reached.
      */
     suspend fun routes(start: LatLng, trip: Trip, departure: LocalDateTime, choices: Boolean = true): List<Route>
+
+    /**
+     * One route for a car already under way at [start], moving towards [heading] (degrees from north; null when it is
+     * stopped or that isn't known), so it isn't sent back the way it came when it could carry on.
+     */
+    suspend fun reroute(start: LatLng, trip: Trip, departure: LocalDateTime, heading: Double?): List<Route> =
+        routes(start, trip, departure, choices = false)
 }
 
 /** A route request that failed, with a message fit to show ("No route found between these places"). */

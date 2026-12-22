@@ -172,7 +172,8 @@ object DownloadsText {
     fun addresses(s: HomeAddressStatus, stateName: String, estimatedBytes: Long?, mobileData: Boolean, today: LocalDate, zone: ZoneId): String {
         val charging = "best while charging"
         return when (s.state) {
-            HomeAddressState.NONE -> (estimatedBytes?.let { "About ${size(it)} · finds" } ?: "Finds") + " every street address in $stateName"
+            HomeAddressState.NONE -> "Searched online. Download to search with no signal" +
+                (estimatedBytes?.let { " · about ${size(it)}" } ?: "")
             HomeAddressState.QUEUED -> "${s.error ?: if (mobileData) "Waiting for a connection" else "Waiting for Wi-Fi"} · $charging"
             HomeAddressState.RUNNING -> {
                 val doing = if (s.onPhone) "Updating" else "Getting addresses"

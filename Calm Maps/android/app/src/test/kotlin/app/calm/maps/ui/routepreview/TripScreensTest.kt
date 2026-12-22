@@ -6,6 +6,7 @@ import app.calm.maps.core.place.Place
 import app.calm.maps.core.place.PlaceSource
 import app.calm.maps.core.trip.ActiveTrip
 import app.calm.maps.core.trip.Stop
+import app.calm.maps.core.trip.Avoid
 import app.calm.maps.core.trip.Trip
 import app.calm.maps.ui.savedlists.tripLine
 import org.junit.Assert.assertEquals
@@ -20,7 +21,7 @@ class TripScreensTest {
 
     @Test
     fun aTripFromAPlaceCardStartsFromYourLocation() {
-        assertEquals(Trip(listOf(Stop.here(now), mums)), initialPlan(Trip(listOf(mums)), now))
+        assertEquals(Trip(listOf(Stop.here(now), mums), avoid = setOf(Avoid.RIGHT_TURNS)), initialPlan(Trip(listOf(mums)), now))
     }
 
     @Test

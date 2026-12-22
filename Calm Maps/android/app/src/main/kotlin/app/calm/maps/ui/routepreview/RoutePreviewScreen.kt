@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import app.calm.maps.data.routing.RoutingException
+import app.calm.maps.data.routing.preferredRoute
 import app.calm.maps.data.routing.routeChoices
 import app.calm.maps.data.routing.wholeMinutes
 import app.calm.maps.ui.LocalAppContainer
@@ -170,7 +171,7 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
         try {
             routes = if (ask == null) emptyList() else provider.routes(ask.start, ask.trip, leaving)
             routesFor = ask
-            selected = 0
+            selected = if (ask?.trip?.mode == TravelMode.DRIVING) preferredRoute(routes, ask.trip.avoid) else 0
             routes.minOfOrNull { it.durationSeconds }?.let { modeMinutes[plan.mode] = wholeMinutes(it) }
         } catch (e: CancellationException) {
             throw e
@@ -321,10 +322,12 @@ fun RoutePreviewScreen(state: Screen.RoutePreview, navigator: Navigator) {
 
 /**
  * The plan a route preview opens with: [trip] as it is when it has a "Your location" stop of its own (a saved or
- * resumed plan, moved to [here]); else "Your location" at [here], then [trip]'s stops.
+ * resumed plan, moved to [here]); else "Your location" at [here], then [trip]'s stops, avoiding right turns across traffic
+ * until the chip is turned off.
  */
 internal fun initialPlan(trip: Trip, here: LatLng): Trip =
-    if (trip.stops.any { it.isHere }) trip.withHereAt(here) else trip.add(Stop.here(here), at = 0)
+    if (trip.stops.any { it.isHere }) trip.withHereAt(here)
+    else trip.add(Stop.here(here), at = 0).let { it.copy(avoid = it.avoid + Avoid.RIGHT_TURNS) }
 
 /** How often to look whether location has been allowed elsewhere. */
 private const val PERMISSION_POLL_MILLIS = 2_000L

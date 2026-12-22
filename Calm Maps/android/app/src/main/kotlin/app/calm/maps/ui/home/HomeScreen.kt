@@ -206,7 +206,7 @@ private fun rememberDriveTime(driveTimes: DriveTimes, place: Place?, start: LatL
 
 /** Home's one-time addresses tip for the home state [stateCode] (`SA`), or null while no home state is known. */
 fun addressesTip(stateCode: String?): String? =
-    stateCode?.let { "Get ${HomeAddresses.nameOf(it)}'s addresses for exact address search" }
+    stateCode?.let { "Download ${HomeAddresses.nameOf(it)}'s addresses to search with no signal" }
 
 /** Everything Home draws over the map, positioned as in the 412×892 mockup and moved clear of the system bars. */
 @Composable

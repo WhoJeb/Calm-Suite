@@ -226,3 +226,9 @@ The same review found that going home took three taps and setting Home took abou
 - **Setting Home or Work is a pick.** "Set Home" opens search in a pick mode, like "+ Stop": the header says "Choose your Home", and tapping a result makes it Home and goes back to Home. A snackbar says "Home is now 12 Smith St", with Undo, which gives Home back to the place that had it (or no place). When there is a location fix, "Use where I am" sits at the top: the spot where you are, with the address standing there if one is within 30 m. The place keeps its lists, label and note; the old Home loses only the role. There is no "Drop a pin instead" in pick mode. A pin's own Save still offers Home and Work.
 - **A list chip on Home opens its list.** The Saved screen opens with that list expanded and its pins framed.
 - **Replacing Home or Work says so.** In the list picker, when another place is Home, the Home row's subtitle names it: "Replaces 12 Smith St". The same for Work. A place is named by its name, else its street address.
+
+## Amendment 2026-12-22: every address, online
+
+- The state address download (about 475 MB for Victoria) is now only for searching with no signal. Online, exact addresses come from the Digital Atlas of Australia's **National Address Points** (G-NAF, CC BY 4.0, free, no key), asked at the same time as Photon (`NationalAddressSource`, `OnlineLayers`). If one can't answer, the other's results show.
+- It is asked only for a house number and a street, always by exact number and street name. That takes about 0.2 s; looser queries took 10 s or timed out. With a suburb or postcode an address is found anywhere in Australia; without one, within about 65 km of the search point. Misspelt streets and "closest house" still need the download.
+- The typed address is sent to that service, as it already was to Photon.

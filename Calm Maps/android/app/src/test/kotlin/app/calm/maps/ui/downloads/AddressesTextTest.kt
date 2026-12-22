@@ -19,14 +19,14 @@ class AddressesTextTest {
 
     @Test
     fun beforeAnythingDownloadsItSaysWhatItIsAndHowBig() {
-        assertEquals("About 475 MB · finds every street address in Victoria", status(HomeAddressStatus()))
+        assertEquals("Searched online. Download to search with no signal · about 475 MB", status(HomeAddressStatus()))
     }
 
     @Test
     fun aStateNotMeasuredYetGetsNoSizeRatherThanAGuess() {
         assertNull(HomeAddresses.estimatedBytes("SA"))
         assertEquals(
-            "Finds every street address in South Australia",
+            "Searched online. Download to search with no signal",
             DownloadsText.addresses(HomeAddressStatus(), "South Australia", HomeAddresses.estimatedBytes("SA"), false, today, zone),
         )
     }

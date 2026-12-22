@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -327,11 +329,16 @@ private fun RouteSheet(
                     )
                 }
             }
-            if (mode == TravelMode.DRIVING) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AvoidChip(RoutePreviewIcons.Toll, "Avoid tolls", Avoid.TOLLS in avoid) { actions.onToggleAvoid(Avoid.TOLLS) }
-                    AvoidChip(RoutePreviewIcons.Motorway, "Avoid motorways", Avoid.MOTORWAYS in avoid) { actions.onToggleAvoid(Avoid.MOTORWAYS) }
-                }
+        }
+        // A row of their own that scrolls: three chips don't fit beside the count.
+        if (mode == TravelMode.DRIVING) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AvoidChip(RoutePreviewIcons.RightTurn, "Avoid right turns", Avoid.RIGHT_TURNS in avoid) { actions.onToggleAvoid(Avoid.RIGHT_TURNS) }
+                AvoidChip(RoutePreviewIcons.Toll, "Avoid tolls", Avoid.TOLLS in avoid) { actions.onToggleAvoid(Avoid.TOLLS) }
+                AvoidChip(RoutePreviewIcons.Motorway, "Avoid motorways", Avoid.MOTORWAYS in avoid) { actions.onToggleAvoid(Avoid.MOTORWAYS) }
             }
         }
 
@@ -539,7 +546,11 @@ private fun detailLine(choice: RouteChoice, boldVia: Boolean) = buildAnnotatedSt
         append(" · via ")
         if (boldVia) withStyle(SpanStyle(color = c.ink, fontWeight = FontWeight.SemiBold)) { append(via) } else append(via)
     }
-    if (choice.fewestTurns) append(" · fewest turns")
+    when {
+        choice.fewerRightTurns == 1 -> append(" · 1 fewer right turn")
+        choice.fewerRightTurns > 1 -> append(" · ${choice.fewerRightTurns} fewer right turns")
+        choice.fewestTurns -> append(" · fewest turns")
+    }
 }
 
 /** Depart at: a time today (or tomorrow, if it has passed), or back to leaving now. Not in the mockup. */

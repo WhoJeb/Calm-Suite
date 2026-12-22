@@ -136,3 +136,16 @@ The route preview used to start "Your location" at the map's centre until a fix 
 - A fix is "now" if it is under 2 minutes old. Older last known positions are never routed from.
 - **The navigation screen follows the same rule** when it has to route a drive itself (reopened with no drive, or Driver mode's "Your route to …"). It uses the plan's chosen start if there is one, else a fix. With neither it shows "Waiting for your location" (or "Location is off") and keeps waiting. It never uses the map's centre. `:core` `DriveStart` decides it, and is tested.
 - `:core` `TripStart` decides which start is used and what the row and sheet say, and is tested.
+
+## Amendment 2026-12-22: right turns, U-turns, and pulling over
+
+From the user's first real drives.
+
+- **Avoid right turns** is a chip on the route preview, on for every new trip (`Avoid.RIGHT_TURNS`). Valhalla has no such option, and raising its turn penalty changed none of three Melbourne trips. So `:core` `CrossingTurns` compares routes itself: a right turn across traffic counts as 2 minutes, a U-turn as 4. For each one the app asks again with a `through` point just before the junction on the road being turned onto, facing the way the route goes, which means going around the block. It is kept only if it wins on that count, and never adds more than 10 minutes to the whole trip (the user's cap, so several turns can't add up to a long detour).
+  - Tries: online 2 for route choices (one request a second), and 1 on a reroute, only for a U-turn. On the phone 6 and 3.
+  - The fastest route stays among the choices. The other says "1 fewer right turn".
+  - Right turns count only in Australia and New Zealand. A right turn with a green arrow counts too, because the answer doesn't say which have one.
+  - Checked live: on three trips across Melbourne and Adelaide, one swapped a right turn for 109 s more. The others had no way around worth it. Changing Valhalla's own turn cost in the on-phone library would do better, for downloaded areas only. Not done.
+- **Reroutes send the car's heading** when it is moving, so the route carries on instead of assuming the car can turn on the spot.
+- **Pulled over.** More than 15 m from the route (or the fix's accuracy, if larger) the car is drawn where it is, not on the road. Stopped there for 10 s, the trip is routed again from that spot, once per stop. The voice waits until the car moves. Within 100 m of the trip's own next stop nothing is rerouted.
+- **Speed without a speed.** A Wi-Fi fix carries no speed. Dividing its distance from the last GPS fix by the moment between them made the ring jump while parked. Now the receiver's last speed holds for 5 s, and after that two fixes count as movement only when further apart than their errors.

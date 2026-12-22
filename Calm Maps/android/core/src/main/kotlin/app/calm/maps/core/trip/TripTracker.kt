@@ -27,6 +27,11 @@ data class GpsFix(
  * @property maxUsableAccuracyMetres fixes vaguer than this don't start or end the off-route clock.
  * @property arrivalMetres this close to the destination, along the route or as the crow flies, is arrived.
  * @property backtrackMetres how far back along the route a fix may snap (GPS jitter); progress itself never goes back.
+ * @property besideRoadMetres a car further than this from the route (or than the fix is accurate to) is off the road
+ *   itself: in a servo or a car park, though not yet [offRouteMetres] away.
+ * @property stoppedMps slower than this is stopped.
+ * @property pulledOverSeconds stopped beside the road for this long is pulled over.
+ * @property speedHoldSeconds how long the receiver's last speed stands in for fixes that come without one.
  * @property minReachMetres how far ahead of the last progress a fix may snap, at least; more at speed and after a gap.
  */
 data class TrackingRules(
@@ -36,6 +41,10 @@ data class TrackingRules(
     val arrivalMetres: Double = 30.0,
     val backtrackMetres: Double = 30.0,
     val minReachMetres: Double = 200.0,
+    val besideRoadMetres: Double = 15.0,
+    val stoppedMps: Double = 1.5,
+    val pulledOverSeconds: Double = 10.0,
+    val speedHoldSeconds: Double = 5.0,
 )
 
 /** Where the trip is on its route. */
@@ -73,6 +82,14 @@ data class TripProgress(
     val alongShapeMetres: Double = alongMetres,
     /** When the fixes first went further than [TrackingRules.offRouteMetres] from the route; null while on it. */
     val offRouteSinceMillis: Long? = null,
+    /** When the receiver last gave a speed; null if it never has. */
+    val speedAtMillis: Long? = null,
+    /** Off the road itself, though maybe not off the route: draw the car where it is, not on the road. */
+    val besideRoad: Boolean = false,
+    /** When the car stopped beside the road; null while it moves or is on the road. */
+    val stoppedBesideSinceMillis: Long? = null,
+    /** Stopped beside the road for [TrackingRules.pulledOverSeconds]: at a servo, a shop, a rest stop. */
+    val pulledOver: Boolean = false,
 )
 
 /**
@@ -99,7 +116,7 @@ class TripTracker(val route: Route, val rules: TrackingRules = TrackingRules()) 
     val start: TripProgress = progressAt(alongShape = 0.0, offset = 0.0, speed = 0.0, status = TrackingStatus.ON_ROUTE, fix = null)
 
     fun update(previous: TripProgress, fix: GpsFix): TripProgress {
-        if (previous.status == TrackingStatus.ARRIVED) return previous.copy(fix = fix, speedMps = speedOf(previous, fix))
+        if (previous.status == TrackingStatus.ARRIVED) return previous.copy(fix = fix, speedMps = speedOf(previous, fix), speedAtMillis = speedAt(previous, fix))
         val speed = speedOf(previous, fix)
         val previousShape = previous.alongMetres / scale
         val snap = snap(fix, previous, speed)
@@ -123,16 +140,42 @@ class TripTracker(val route: Route, val rules: TrackingRules = TrackingRules()) 
             !usable && previous.status == TrackingStatus.OFF_ROUTE -> TrackingStatus.OFF_ROUTE
             else -> TrackingStatus.ON_ROUTE
         }
-        return progressAt(if (nearEnd) shapeLength else alongShape, snap.side, speed, status, fix, offSince)
+        val beside = usable && snap.side > maxOf(rules.besideRoadMetres, fix.accuracyMetres ?: 0.0)
+        // A vague fix (under the servo's roof) neither starts nor ends a stop.
+        val stoppedSince = when {
+            speed >= rules.stoppedMps || nearEnd -> null
+            beside -> previous.stoppedBesideSinceMillis ?: fix.timeMillis
+            usable && snap.side <= rules.besideRoadMetres -> null
+            else -> previous.stoppedBesideSinceMillis
+        }
+        return progressAt(if (nearEnd) shapeLength else alongShape, snap.side, speed, status, fix, offSince).copy(
+            speedAtMillis = speedAt(previous, fix),
+            besideRoad = beside,
+            stoppedBesideSinceMillis = stoppedSince,
+            pulledOver = stoppedSince != null && fix.timeMillis - stoppedSince >= rules.pulledOverSeconds * 1000,
+        )
     }
 
-    /** The receiver's speed, else the distance between the last two fixes over the time between them. */
+    /**
+     * The receiver's speed. A fix without one (Wi-Fi and mobile towers never give it) keeps the receiver's last speed
+     * for a few seconds: measured from the GPS fix before it, the gap between two sources a moment apart reads as a high
+     * speed, and the ring jumped between 0 and that while parked. After that, the distance between the last two fixes
+     * over the time between them, and only when they are further apart than they could be by error alone.
+     */
     private fun speedOf(previous: TripProgress, fix: GpsFix): Double {
         fix.speedMps?.let { return it }
         val last = previous.fix ?: return 0.0
+        val measured = previous.speedAtMillis
+        if (measured != null && fix.timeMillis - measured <= rules.speedHoldSeconds * 1000) return previous.speedMps
         val seconds = (fix.timeMillis - last.timeMillis) / 1000.0
-        return if (seconds <= 0.0) previous.speedMps else flatDistance(last.position, fix.position) / seconds
+        if (seconds < MIN_SPEED_SECONDS) return previous.speedMps
+        val moved = flatDistance(last.position, fix.position)
+        val error = (last.accuracyMetres ?: 0.0) + (fix.accuracyMetres ?: 0.0)
+        return if (moved <= error) 0.0 else moved / seconds
     }
+
+    private fun speedAt(previous: TripProgress, fix: GpsFix): Long? =
+        if (fix.speedMps != null) fix.timeMillis else previous.speedAtMillis
 
     private fun progressAt(
         alongShape: Double,
@@ -247,6 +290,9 @@ class TripTracker(val route: Route, val rules: TrackingRules = TrackingRules()) 
     }
 
     private companion object {
+        /** Fixes closer together than this say nothing about speed. */
+        const val MIN_SPEED_SECONDS = 0.9
+
         /** Where [p] falls on segment [a]–[b]: the fraction along it (0–1) and the distance to the side, in metres. */
         fun projectOnto(a: LatLng, b: LatLng, p: LatLng): Pair<Double, Double> {
             val cosLat = cos(a.lat * PI / 180.0)

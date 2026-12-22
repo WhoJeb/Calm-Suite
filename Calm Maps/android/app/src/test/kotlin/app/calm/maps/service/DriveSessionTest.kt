@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -208,6 +209,56 @@ class DriveSessionTest {
         assertEquals("one try, then a wait before the next", 1, asked)
         assertTrue(route === s.currentRoute.value)
         assertFalse(s.frames.value.rerouting)
+    }
+
+    /** Records where it was asked to reroute from and which way the car was heading. */
+    private class Rerouter(val asked: MutableList<Pair<LatLng, Double?>> = mutableListOf()) : RouteProvider {
+        override suspend fun routes(start: LatLng, trip: Trip, departure: LocalDateTime, choices: Boolean) =
+            FakeRouteProvider().routes(start, trip, departure, choices)
+
+        override suspend fun reroute(start: LatLng, trip: Trip, departure: LocalDateTime, heading: Double?): List<Route> {
+            asked += start to heading
+            return routes(start, trip, departure, choices = false)
+        }
+    }
+
+    @Test
+    fun `pulled in at a servo, the way on starts from the servo, once, and the car is drawn there`() = runTest {
+        val routes = Rerouter()
+        val servo = { t: Long -> fixAt(100.0, 25.0, t).copy(speedMps = 0.0) }
+        val s = session(kingSt(), flow {
+            emit(fixAt(80.0, 0.0, t = 0))
+            for (t in 5L..14L) emit(servo(t))
+            assertEquals("drawn at the servo, not on the road", servo(5).position, s0!!.frames.value.position)
+            for (t in 15L..300L step 5) emit(servo(t))
+        }, routes = routes).also { s0 = it }
+        s.run()
+        assertEquals(listOf(servo(15).position to null), routes.asked)
+    }
+
+    private var s0: DriveSession? = null
+
+    @Test
+    fun `waiting at the lights doesn't reroute`() = runTest {
+        val routes = Rerouter()
+        session(kingSt(), flow { for (t in 0L..90L step 5) emit(fixAt(100.0, 5.0, t).copy(speedMps = 0.0)) }, routes = routes).run()
+        assertTrue(routes.asked.isEmpty())
+    }
+
+    @Test
+    fun `stopped at the trip's own next stop doesn't reroute`() = runTest {
+        val routes = Rerouter()
+        val twoStops = trip.add(Stop(fixAt(100.0, 25.0, 0).position), at = 0)
+        session(kingSt(), flow { for (t in 0L..90L step 5) emit(fixAt(100.0, 25.0, t).copy(speedMps = 0.0)) }, routes = routes, trip = twoStops).run()
+        assertTrue(routes.asked.isEmpty())
+    }
+
+    @Test
+    fun `a reroute on the move says which way the car is going`() = runTest {
+        val routes = Rerouter()
+        val fixes = flowOf(fixAt(50.0, 0.0, 0), fixAt(110.0, 80.0, 5), fixAt(110.0, 160.0, 12)).map { it.copy(bearingDegrees = 10.0) }
+        session(kingSt(), fixes, routes = routes).run()
+        assertEquals(10.0, routes.asked.single().second!!, 0.0)
     }
 
     /** A fix [x] metres east and [y] north of the fake routes' start, at second [t]. */

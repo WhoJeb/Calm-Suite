@@ -5,6 +5,8 @@ import app.calm.maps.core.geo.METRES_PER_DEGREE
 import kotlin.math.cos
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Following a GPS fix along a route: snapping, progress, the next manoeuvre, going off route and arriving.
@@ -183,6 +185,46 @@ class TripTrackerTest {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    @Test
+    fun `parked, a Wi-Fi fix between GPS fixes doesn't make the speed jump`() {
+        val tracker = TripTracker(oneTurn)
+        var p = tracker.update(tracker.start, fix(100.0, 0.0, t = 10, speed = 0.0))
+        for (i in 0 until 20) {
+            val now = 11_000L + i * 1_000L
+            p = tracker.update(p, GpsFix(at(100.0, 0.0), now, speedMps = 0.0, accuracyMetres = 12.0))
+            // 25 m off and 300 ms later: 83 m/s when divided out.
+            p = tracker.update(p, GpsFix(at(125.0, 0.0), now + 300, speedMps = null, accuracyMetres = 11.0))
+            assertEquals(0.0, p.speedMps, 0.0)
+        }
+    }
+
+    @Test
+    fun `with GPS gone, fixes that differ by less than their error are standing still`() {
+        val tracker = TripTracker(oneTurn)
+        var p = tracker.update(tracker.start, fix(100.0, 0.0, t = 0, speed = 0.0))
+        p = tracker.update(p, GpsFix(at(100.0, 0.0), 10_000, accuracyMetres = 20.0))
+        p = tracker.update(p, GpsFix(at(130.0, 0.0), 11_000, accuracyMetres = 20.0))
+        assertEquals(0.0, p.speedMps, 0.0)
+    }
+
+    @Test
+    fun `stopped beside the road for 10 s is pulled over, at the lights or driving past is not`() {
+        val tracker = TripTracker(oneTurn)
+        var p = tracker.update(tracker.start, fix(100.0, 25.0, t = 0, speed = 0.0))
+        assertTrue(p.besideRoad)
+        assertFalse(p.pulledOver)
+        p = tracker.update(p, fix(100.0, 25.0, t = 10, speed = 0.0))
+        assertTrue(p.pulledOver)
+        assertEquals(TrackingStatus.ON_ROUTE, p.status)
+        p = tracker.update(p, fix(105.0, 25.0, t = 11, speed = 4.0))
+        assertFalse(p.pulledOver)
+
+        p = tracker.update(tracker.start, fix(100.0, 4.0, t = 0, speed = 0.0))
+        p = tracker.update(p, fix(100.0, 4.0, t = 60, speed = 0.0))
+        assertFalse(p.besideRoad)
+        assertFalse(p.pulledOver)
+    }
 
     private fun fix(x: Double, y: Double, t: Long, speed: Double? = 12.0, accuracy: Double? = 5.0, bearing: Double? = null) =
         GpsFix(at(x, y), timeMillis = t * 1000, speedMps = speed, bearingDegrees = bearing, accuracyMetres = accuracy)

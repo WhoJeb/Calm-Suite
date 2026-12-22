@@ -34,8 +34,11 @@ data class Stop(
 
 enum class TravelMode { DRIVING, WALKING, CYCLING }
 
-/** What the router should avoid where it can (a preference, not a ban; ADR 0007 decision 10). */
-enum class Avoid { TOLLS, MOTORWAYS, FERRIES }
+/**
+ * What the router should avoid where it can (a preference, not a ban; ADR 0007 decision 10). [RIGHT_TURNS] is right turns
+ * across traffic and U-turns ([CrossingTurns]).
+ */
+enum class Avoid { TOLLS, MOTORWAYS, FERRIES, RIGHT_TURNS }
 
 /**
  * An ordered list of stops to travel through (GLOSSARY "Trip"). The trip starts where you are;

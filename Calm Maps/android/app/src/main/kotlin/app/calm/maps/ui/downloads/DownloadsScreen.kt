@@ -630,12 +630,16 @@ private fun PendingCard(p: PendingDownload, freeBytes: Long, onConfirm: () -> Un
             is PendingDownload.Estimate.Failed -> e.why
         }
         Text(line, style = rowTitle.copy(fontSize = 14.sp, color = c.ink), modifier = Modifier.padding(top = 10.dp))
+        Text(
+            "Map, search and directions work here online without it. Download it to use them with no signal.",
+            style = rowSub.copy(color = c.ink2), modifier = Modifier.padding(top = 4.dp),
+        )
         val ready = (p.estimate as? PendingDownload.Estimate.Ready)?.value?.takeIf { it.fits }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (ready != null) {
                 PrimaryButton("Download", onConfirm, Modifier.weight(1f), icon = DownloadsIcons.Download)
             }
-            Chip("Cancel", style = ChipStyle.OUTLINED, onClick = onCancel)
+            Chip("Use online", style = ChipStyle.OUTLINED, onClick = onCancel)
         }
     }
 }

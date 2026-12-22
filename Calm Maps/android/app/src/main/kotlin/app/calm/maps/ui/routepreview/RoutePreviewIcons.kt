@@ -27,6 +27,7 @@ internal object RoutePreviewIcons {
     val Plus = line("M12 5v14M5 12h14")
     val Toll = line("M12 3.5v17M16 7.5h-5.2a2.8 2.8 0 0 0 0 5.6h2.4a2.8 2.8 0 0 1 0 5.6H7.5")
     val Motorway = line("M8 3.5 5 20.5M16 3.5l3 17M12 4.5v2.5M12 10.5v3M12 17v3")
+    val RightTurn = line("M6 20v-7a4 4 0 0 1 4-4h9", "m15 5 4 4-4 4")
     val Check = line("m5 12.5 4.5 4.5L19 7.5")
     val Clock = line(circle(12f, 12f, 8.8f), "M12 7.2V12l3.2 2")
     val Close = line("M18 6 6 18M6 6l12 12")

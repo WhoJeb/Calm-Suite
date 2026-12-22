@@ -5,6 +5,7 @@ import app.calm.maps.core.driving.AlertChip
 import app.calm.maps.core.driving.CameraChime
 import app.calm.maps.core.driving.RouteAlerts
 import app.calm.maps.core.driving.speedRing
+import app.calm.maps.core.geo.Geo
 import app.calm.maps.core.guidance.GuidanceText
 import app.calm.maps.core.guidance.ThenCardState
 import app.calm.maps.core.guidance.VoiceCues
@@ -95,6 +96,9 @@ class DriveSession(
     private var lastRerouteAt = Long.MIN_VALUE / 2
     private var spokeStart = false
     private var spokeArrival = false
+
+    /** This stop beside the road has been dealt with; cleared once the car drives on along the route. */
+    private var stopHandled = false
     private var chime = CameraChime.START
 
     /** The alerts on [route], once worked out; null until then and straight after a reroute. */
@@ -144,11 +148,26 @@ class DriveSession(
         lastFix = fix
         progress = tracker.update(progress, fix)
         val nowMillis = clock.millis()
-        if (progress.status == TrackingStatus.OFF_ROUTE && rerouteJob?.isActive != true &&
+        // Parked with a way on already found: a big car park can be off that route too, and asking again won't help.
+        val waitingToLeave = stopHandled && progress.speedMps < tracker.rules.stoppedMps
+        if (progress.status == TrackingStatus.OFF_ROUTE && !waitingToLeave && rerouteJob?.isActive != true &&
             nowMillis - lastRerouteAt >= REROUTE_RETRY_MILLIS
         ) {
             lastRerouteAt = nowMillis
-            rerouteJob = scope.launch { reroute(fix) }
+            val parked = driving && progress.pulledOver
+            rerouteJob = scope.launch { if (reroute(fix) && parked) stopHandled = true }
+        } else if (driving && progress.pulledOver && !stopHandled && rerouteJob?.isActive != true) {
+            // Pulled in at a servo or a shop: the way on starts from here, not from the road outside. Not when this is
+            // the trip's own next stop, whose next leg already starts here.
+            val nextStop = trip.stops.getOrNull(progress.legIndex)?.position
+            if (nextStop != null && Geo.distanceMetres(nextStop, fix.position) <= AT_STOP_METRES) {
+                stopHandled = true
+            } else if (nowMillis - lastRerouteAt >= REROUTE_RETRY_MILLIS) {
+                lastRerouteAt = nowMillis
+                rerouteJob = scope.launch { stopHandled = reroute(fix) }
+            }
+        } else if (!progress.besideRoad && progress.speedMps >= DRIVING_MPS) {
+            stopHandled = false
         }
         val next = publish()
         speak(next)
@@ -179,7 +198,7 @@ class DriveSession(
             limitAt = { shapeAlong -> limits.limitAt(if (shapeScale > 0) shapeAlong / shapeScale else shapeAlong) },
         )
         val fix = lastFix
-        val onRoad = fix == null || progress.offsetMetres <= tracker.rules.offRouteMetres
+        val onRoad = fix == null || (!progress.besideRoad && progress.offsetMetres <= tracker.rules.offRouteMetres)
         val arrived = progress.status == TrackingStatus.ARRIVED
         return NavFrame(
             cards = step.cards,
@@ -208,6 +227,8 @@ class DriveSession(
             return
         }
         if (frame.rerouting) return
+        // Parked beside the road: the first line of the way on waits until the car moves off.
+        if (stopHandled && progress.speedMps < tracker.rules.stoppedMps) return
         val limit = limits.limitAt(progress.alongMetres)
         val step = cues.update(progress.maneuverIndex, progress.distanceToManeuverMetres, progress.speedMps, limit)
         cues = step.cues
@@ -223,14 +244,18 @@ class DriveSession(
         spokenFlow.tryEmit(text.spokenLine(first.cards))
     }
 
-    /** A new route from where the car is to the stops not yet reached, leaving now. On failure, tries again later. */
-    private suspend fun reroute(fix: GpsFix) {
+    /**
+     * A new route from where the car is to the stops not yet reached, leaving now; false if there was none to be had
+     * (it is tried again later).
+     */
+    private suspend fun reroute(fix: GpsFix): Boolean {
         val remaining = trip.copy(stops = trip.stops.drop(progress.legIndex), departure = null)
-        if (remaining.stops.isEmpty()) return
+        if (remaining.stops.isEmpty()) return false
+        val heading = fix.bearingDegrees?.takeIf { progress.speedMps >= DRIVING_MPS }
         rerouting = true
         frameFlow.value = frameFlow.value.copy(rerouting = true)
         val fresh = try {
-            routes.routes(fix.position, remaining, LocalDateTime.now(clock), choices = false).firstOrNull()
+            routes.reroute(fix.position, remaining, LocalDateTime.now(clock), heading).firstOrNull()
         } catch (e: CancellationException) {
             throw e
         } catch (e: RoutingException) {
@@ -239,13 +264,14 @@ class DriveSession(
             rerouting = false
         } ?: run {
             frameFlow.value = frameFlow.value.copy(rerouting = false)
-            return
+            return false
         }
         trip = remaining
         useRoute(fresh)
         lastFix?.let { progress = tracker.update(progress, it) }
         publish()
         if (fixedLimits == null) fetchLimits(fresh)
+        return true
     }
 
     private fun useRoute(fresh: Route) {
@@ -270,5 +296,11 @@ class DriveSession(
     companion object {
         /** After a failed reroute (no signal), wait this long before asking again. */
         const val REROUTE_RETRY_MILLIS = 10_000L
+
+        /** Pulled over this close to the trip's next stop is being at it. */
+        const val AT_STOP_METRES = 100.0
+
+        /** Faster than this (about 11 km/h), the car is driving and its direction means something. */
+        const val DRIVING_MPS = 3.0
     }
 }

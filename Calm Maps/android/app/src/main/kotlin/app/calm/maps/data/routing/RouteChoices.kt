@@ -3,6 +3,8 @@ package app.calm.maps.data.routing
 import app.calm.maps.core.search.ResultLineFormatter
 import app.calm.maps.core.trip.ManeuverModifier
 import app.calm.maps.core.trip.ManeuverType
+import app.calm.maps.core.trip.Avoid
+import app.calm.maps.core.trip.CrossingTurns
 import app.calm.maps.core.trip.Route
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
@@ -26,6 +28,8 @@ data class RouteChoice(
     val arrival: LocalDateTime,
     val fastest: Boolean,
     val fewestTurns: Boolean,
+    /** How many right turns across traffic this choice saves over the fastest. */
+    val fewerRightTurns: Int = 0,
 )
 
 /** The choices for [routes] leaving at [departure], fastest first. */
@@ -34,6 +38,7 @@ fun routeChoices(routes: List<Route>, departure: LocalDateTime): List<RouteChoic
     val sorted = routes.sortedBy { it.durationSeconds }
     val fastestMinutes = wholeMinutes(sorted.first().durationSeconds)
     val turns = sorted.map { turnCount(it) }
+    val rights = sorted.map(CrossingTurns::rightTurns)
     return sorted.mapIndexed { i, route ->
         val minutes = wholeMinutes(route.durationSeconds)
         RouteChoice(
@@ -45,7 +50,17 @@ fun routeChoices(routes: List<Route>, departure: LocalDateTime): List<RouteChoic
             arrival = departure.plusSeconds(route.durationSeconds.roundToLong()),
             fastest = i == 0,
             fewestTurns = i > 0 && turns.indices.all { j -> j == i || turns[i] < turns[j] },
+            fewerRightTurns = (rights.first() - rights[i]).coerceAtLeast(0),
         )
+    }
+}
+
+/** Which of [routes] is picked to begin with: the fastest, or with [Avoid.RIGHT_TURNS] the best by [CrossingTurns.isBetter]. */
+fun preferredRoute(routes: List<Route>, avoid: Set<Avoid>): Int {
+    if (Avoid.RIGHT_TURNS !in avoid || routes.isEmpty()) return 0
+    val fastest = routes.indices.minBy { routes[it].durationSeconds }
+    return routes.indices.fold(fastest) { best, i ->
+        if (CrossingTurns.isBetter(routes[i], routes[best], routes[fastest].durationSeconds)) i else best
     }
 }
 

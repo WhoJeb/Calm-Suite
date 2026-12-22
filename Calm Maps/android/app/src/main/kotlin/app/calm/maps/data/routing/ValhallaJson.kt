@@ -11,6 +11,7 @@ import app.calm.maps.core.trip.ManeuverType
 import app.calm.maps.core.trip.Route
 import app.calm.maps.core.trip.TravelMode
 import app.calm.maps.core.trip.Trip
+import app.calm.maps.core.trip.ViaPoint
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.LocalDateTime
+import kotlin.math.roundToInt
 import java.time.format.DateTimeFormatter
 
 /**
@@ -41,6 +43,8 @@ object ValhallaJson {
     /**
      * The request body: every stop a `break` (each ends a leg, ADR 0007 decision 3), `date_time` type 1 with the
      * departure in the first stop's local time (decision 4), avoid options as `use_*` = 0 (decision 10), metric units.
+     * [heading] is which way the car is moving, so the route carries on that way where it can. [vias] are points to pass
+     * through on the way (by leg, in driving order): `through`, so they end no leg and allow no U-turn.
      * [alternates] asks for up to that many extra routes; Valhalla ignores it for multi-stop trips.
      */
     fun request(
@@ -49,14 +53,31 @@ object ValhallaJson {
         departure: LocalDateTime,
         alternates: Int = 0,
         avoid: Set<Avoid> = trip.avoid,
+        heading: Double? = null,
+        vias: List<Pair<Int, ViaPoint>> = emptyList(),
     ): JsonObject = buildJsonObject {
         putJsonArray("locations") {
-            for (point in listOf(start) + trip.stops.map { it.position }) {
+            (listOf(start) + trip.stops.map { it.position }).forEachIndexed { i, point ->
                 add(buildJsonObject {
                     put("lat", point.lat)
                     put("lon", point.lng)
                     put("type", "break")
+                    if (i == 0 && heading != null) {
+                        put("heading", heading.roundToInt() % 360)
+                        put("heading_tolerance", HEADING_TOLERANCE)
+                    }
                 })
+                for ((_, via) in vias.filter { it.first == i }) {
+                    add(buildJsonObject {
+                        put("lat", via.point.lat)
+                        put("lon", via.point.lng)
+                        put("type", "through")
+                        put("heading", via.heading)
+                        put("heading_tolerance", VIA_HEADING_TOLERANCE)
+                        // Only the road itself will do: with none here (a T-junction) there's no way around.
+                        put("search_cutoff", VIA_REACH_METRES)
+                    })
+                }
             }
         }
         val costing = costing(trip.mode)
@@ -80,6 +101,10 @@ object ValhallaJson {
         // Manoeuvres only: Calm Maps words its own instructions (ADR 0007 decision 6).
         put("directions_type", "maneuvers")
     }
+
+    private const val HEADING_TOLERANCE = 60
+    private const val VIA_HEADING_TOLERANCE = 40
+    private const val VIA_REACH_METRES = 20
 
     fun costing(mode: TravelMode): String = when (mode) {
         TravelMode.DRIVING -> "auto"

@@ -44,10 +44,15 @@ class ValhallaOfflineRouteProvider(private val call: suspend (action: String, bo
     private val delegate = ValhallaOnlineRouteProvider(
         limiter = RateLimiter(intervalMillis = 0),
         post = { _, body -> call("route", body) },
+        choiceDetours = 6,
+        quickDetours = 3,
     )
 
     override suspend fun routes(start: LatLng, trip: Trip, departure: LocalDateTime, choices: Boolean): List<Route> =
         delegate.routes(start, trip, departure, choices)
+
+    override suspend fun reroute(start: LatLng, trip: Trip, departure: LocalDateTime, heading: Double?): List<Route> =
+        delegate.reroute(start, trip, departure, heading)
 }
 
 /**
@@ -65,18 +70,24 @@ class OfflineFirstRouteProvider(
     /** The routes that came from the phone, so the route preview can say "Offline route". Weak: routes come and go. */
     private val fromPhone: MutableSet<Route> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
-    override suspend fun routes(start: LatLng, trip: Trip, departure: LocalDateTime, choices: Boolean): List<Route> {
+    override suspend fun routes(start: LatLng, trip: Trip, departure: LocalDateTime, choices: Boolean): List<Route> =
+        phoneFirst(start, trip) { it.routes(start, trip, departure, choices) }
+
+    override suspend fun reroute(start: LatLng, trip: Trip, departure: LocalDateTime, heading: Double?): List<Route> =
+        phoneFirst(start, trip) { it.reroute(start, trip, departure, heading) }
+
+    private suspend fun phoneFirst(start: LatLng, trip: Trip, ask: suspend (RouteProvider) -> List<Route>): List<Route> {
         val area = OfflineRouteChoice.areaFor(areas(), listOf(start) + trip.stops.map { it.position })
-        val router = area?.let(offline) ?: return online.routes(start, trip, departure, choices)
+        val router = area?.let(offline) ?: return ask(online)
         val failure = try {
-            return router.routes(start, trip, departure, choices).onEach { fromPhone += it }
+            return ask(router).onEach { fromPhone += it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: RoutingException) {
             e
         }
         return try {
-            online.routes(start, trip, departure, choices)
+            ask(online)
         } catch (e: RoutingException) {
             throw failure
         }
