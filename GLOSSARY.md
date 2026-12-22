@@ -117,3 +117,89 @@ _Avoid_: status, health, sync state.
 
 **Shift snapshot** — The one JSON object the backend computes for the current shift (`GET /api/snapshot`) and every theme draws. All derived facts live here; themes only format. See ADR 0002.
 _Avoid_: dashboard data, state, view model.
+
+## Maps
+
+**Place** — The one record for any spot the app knows: a dropped pin, a search result, a recent, Home and Work, a parking spot, a trip stop. Holds a location, an address and optional name, note, category and saved lists. Calm Calendar stores event locations the same way (place plus address, not free text).
+_Avoid_: pin (for the record; a pin is how a place is drawn), POI, location, marker (except RBT marker).
+
+**Saved list** — A named list of places with its own colour and icon, shown or hidden on the map as a whole (Home, Work, Favourites, Want to go, a trip). A place can be in several lists.
+_Avoid_: collection, folder, bookmark list, label (that's a Calendar label).
+
+**Saved place** — A place the user keeps: in a saved list, named or noted by them, Home or Work, or taken out of its last list without being deleted (then only Delete place un-saves it). Never pruned from recents. The Saved screen shows the ones in no list as "Other saved places".
+_Avoid_: favourite (that's one list), bookmark.
+
+**Address fix** — The user's own correction of where an address is, made by nudging a pin to the right house. Searched first and kept for next time; can also be reported to OpenStreetMap.
+_Avoid_: override (that's a Calendar override), correction, edit.
+
+**City download** — A city or region kept on the phone so it works with no signal, built by the phone itself on Wi-Fi while charging. Holds three parts: the **map** (Protomaps tiles), the **search index** (addresses and places) and the **route files** (Valhalla tiles). Downloading or updating one also fetches the driving data (camera lists and camera use) of the states it touches; that stays with the states, not the download. Updated monthly; an update downloads the map again only when Protomaps has a build at least 30 days newer, and otherwise rebuilds just the parts whose data is newer. Neighbouring downloads join up.
+_Avoid_: offline map (for the whole thing), region pack, extract (that's the raw OpenStreetMap input), tile pack.
+
+**Home state** — The Australian state whose street addresses the app offers to keep on the phone and whose cameras it turns on first. Worked out, never assumed: the user's choice, else Home's saved place, else the last one worked out, else where the phone first was, else the downloaded cities' state, else unknown (ADR 0005 amendment 2026-12-20 (3)).
+_Avoid_: home region, default state, my state.
+
+**Route area** — A group of city downloads that touch or overlap and share one set of route files, built from all their raw OpenStreetMap together, so a route can cross from one to the next. A download on its own is a route area of one.
+_Avoid_: routing region, graph, tile set.
+
+**Search layer** — One of three places search looks, in order: **own places** (saved places and address fixes), the **on-phone index** (city downloads and the home state's G-NAF addresses), and **online** (Photon, then Stadia's free plan). Results look the same from every layer.
+_Avoid_: provider, backend, tier, source (that's a Dashboard source).
+
+**Alias** — An Australian word the search maps to a category or brand ("servo" → petrol stations, "bottle-o" → liquor stores, "Maccas" → McDonald's). Built in, and the user can add their own. Together they are the **Australian vocabulary**.
+_Avoid_: synonym, slang, keyword, tag.
+
+**Result lines** — The lines every search result shows: line 1 the name (or house number and street), line 2 the address, suburb, state, postcode, then distance and direction. Places get a third line with category and open-now, and their distance and direction move there (as in mockup 02).
+_Avoid_: subtitle, description, snippet.
+
+**Trip** — An ordered list of stops to drive (or walk, cycle, ride) through; every route is a trip, even with one stop. Can be reordered, reversed, saved, and made from a saved list.
+_Avoid_: route (that's the path the router returns for a trip), journey, itinerary.
+
+**Stop** — One place in a trip, in order.
+_Avoid_: waypoint, destination (except for the last stop), leg (the path between two stops).
+
+**Turn card** — The large card on the navigation screen showing the next manoeuvre and the distance to it. Solid peach.
+_Avoid_: banner, instruction panel, maneuver view.
+
+**Then card** — The smaller card under the turn card showing up to two following turns, only when they come close (about 150 m in town or 10 s at speed).
+_Avoid_: next-next turn, secondary instruction, upcoming card.
+
+**Speed ring** — The round, sign-like badge in a corner of the driving screen: the speed limit in the middle, a ring that fills as speed nears the limit (full at the limit, red over it), current speed underneath, "?" when the limit is unknown. Shown with or without a route.
+_Avoid_: speedometer, speed badge, limit sign.
+
+**Alert** — A warning about something ahead on the road, shown as a chip beside the speed ring with a chime (voice optional): a **camera alert**, a **hazard alert** (crash, roadworks, flood, fire, closure) or the user's own **RBT marker**, and later weather. One alerts system serves all kinds; each kind can be switched on or off per state. Not a Dashboard flag.
+_Avoid_: notification, warning (alone), flag (that's the Dashboard's).
+
+**Camera site** — One published speed camera location: fixed, red-light or point-to-point, as a point; or a mobile camera site, usually a named street stretch, drawn shaded rather than as a fake exact spot. Where a state's own list can't be read (SA's fixed cameras), the points come from OpenStreetMap.
+_Avoid_: speed trap, camera (alone, for a mobile site).
+
+**Mobile camera hotspot** — A stretch of road where mobile cameras were actually used within the **hotspot window**, shaded in three steps by how many days they were used there (SA, from its camera offence reports). Where a state publishes only approved sites (VIC, NSW, QLD, ACT), those show faintly and only when zoomed in to street level.
+_Avoid_: heatmap, speed trap zone, approved site (that's any site on a list, used or not).
+
+**Hotspot window** — How far back hotspots look for camera use: 5 days to 24 months, 12 months by default. It counts back from the newest day in the data, not from today, because fines are published weeks late.
+_Avoid_: range, period, time filter.
+
+**RBT marker** — A one-tap "RBT seen here" mark for a breath test the user saw. Kept on the phone only, never shared, fades after a few hours.
+_Avoid_: report, sighting, police alert.
+
+**Base map** — The map drawn under everything else: **simple** (the app's own Meridian style, light or dark, works offline) or **satellite** (online only). Exactly one at a time.
+_Avoid_: map style (that's the styling of the simple map), theme, map type.
+
+**Layer** — Something drawn on top of the base map that can be switched on or off on its own: speed cameras, mobile camera hotspots, road hazards, RBT markers, rain radar, saved lists.
+_Avoid_: overlay, view (that's a Notes view), filter.
+
+**Driver mode** — Reads the road ahead as rally-style pace notes ("6 right into 3 left"), timed in seconds ahead so calls come sooner as the car speeds up. On closed courses (track days, motorkhana, khanacross) it runs alone, from an OpenStreetMap circuit or a sighting lap, and every start is confirmed. On a navigation route it rides along with the drive as pace notes on the road (ADR 0009 and its amendment).
+_Avoid_: flow mode, rally mode, co-driver, pace notes (for the mode; pace notes are what it reads).
+
+**Pace note** — One Driver mode call: a corner's grade and direction ("6 right"), with "long", "tightens", "opens" or "don't cut" when the shape says so, and up to three close corners chained with "into" or "and". The grade comes from the corner's tightest radius on the user's 1–6 or 1–10 scale, 1 the tightest. The distance ("in 200") is added as it is said. On a road route, a junction turn is a pace note too, worded by how far it turns ("keep right", "square left", "roundabout, exit 2"), not graded.
+_Avoid_: call (alone, for the note; a call is saying it), instruction, cue (that's navigation's voice timing), corner (a note can hold several).
+
+**Pace notes on the road** — Pace notes for a navigation route, switched on from the route preview, the navigation screen or Driver mode's "Your route to …". They are an extra voice layer: the drive keeps its turn card, rerouting, speed ring and alerts, and the pace call takes the place of the turn prompt at the turn. A one-time note says the calls describe the road's shape, not a safe speed (ADR 0009 amendment).
+_Avoid_: road mode, Driver mode on the road (Driver mode on its own means a course), rally navigation.
+
+**Calm voice** — Calm Maps' own spoken voice: a natural-sounding British English voice (Cori, Alba or a Northern English man) made on the phone by a small neural text-to-speech model, downloaded once (about 67 MB). The other choice is the **phone's voice** (the phone's own text-to-speech), which also takes over if Calm voice can't start (ADR 0010).
+_Avoid_: AI voice, language model, natural voice (alone), TTS (for this one).
+
+**Voice level** — How much the voice says while driving and in Driver mode: **All** (everything), **Important** (only the prompt close to each turn, stops, arrival, cameras and pace calls) or **Off** (silent, camera chime too). The voice button cycles through them; remembered across drives (ADR 0010 decision 10).
+_Avoid_: mute (that's Off), volume (the phone's own), verbosity.
+
+**Sighting lap** — One slow drive round a course that isn't mapped, while the phone records the line to build pace notes from. It closes by itself on returning to the start, or with Finish for a point-to-point course. Saved, so the course can be driven again.
+_Avoid_: recon, practice lap, recording (alone), track (that's the GPX feature).

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Meridian day, as in Calm Maps/design/mockups.html: the window behind the first frame. -->
+    <color name="sand">#EFE9DF</color>
+    <color name="ink">#1A1A1A</color>
+    <color name="accent">#F29B7A</color>
+</resources>

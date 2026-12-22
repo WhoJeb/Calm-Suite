@@ -1,0 +1,16 @@
+{
+ "encoded_polyline": "ztecgAcqaosGvA~GhEbWf@nCvCjQbEnTbCpMnDvPZxAZxApBpI^bBHX\\rAtJbh@lMfq@vHz`@z@rEZ`B^bBn@zCn@~CmBp@w@VeBj@cBl@_InC{b@bOeDhAuBt@mA`@wR~GyE`B_YvJmC`AkA^w@X_AZoAh@qJrDwFvBmPnGgH`C}DrAyA`@aA^ch@vRuJ~CqC`Ay@Tk@RiA^_Bd@_HbC{K|DgGxBqT|HmBp@gAVch@hQ}IzCoCdAyDxAmBr@yMvEoc@lO}Al@_Bh@kRlHyEhBwWjJm@RkCbAq@Xo@N_Bh@sAiHe@aCqE_VsHo_@wFkWiDwPeCaMiAgGmBuJAmCi@uCq@TcA\\ks@dW{@ZwDrA}Bx@us@fWaA\\eC|@gF`BwAf@sYnK{QvGcHdCiDlAgEhB_DdBgBx@uExBoNzE_A\\aChAcG`Cm@lKqDpo@StDSnDuEv}@}Bdc@}@pPc@hIE|@WxDhBR|Fh@lJ~@tJ~@zJhAtYbDhWxCvJbATgEzBqa@nA{T",
+ "shape_format": "polyline6",
+ "costing": "auto",
+ "shape_match": "edge_walk",
+ "filters": {
+  "attributes": [
+   "edge.speed_limit",
+   "edge.names",
+   "edge.length"
+  ],
+  "action": "include"
+ },
+ "units": "kilometers",
+ "id": "calm-maps-sample"
+}

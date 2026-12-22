@@ -1,0 +1,16 @@
+Calm voice (ADR 0010): what it is made of, and the licences.
+
+In the APK
+- sherpa-onnx v1.13.8, libsherpa-onnx-jni.so and kotlin-api/Tts.kt — Apache-2.0 (LICENSE-sherpa-onnx.txt).
+  https://github.com/k2-fsa/sherpa-onnx
+- ONNX Runtime 1.28.2, linked into that library — MIT. https://github.com/microsoft/onnxruntime
+- espeak-ng, linked into that library for phonemes — GPL-3.0-or-later. https://github.com/espeak-ng/espeak-ng
+  Calm Maps is built by its user for himself. If it is ever distributed, it must be under GPL-3.0-compatible terms,
+  or move to a sherpa-onnx without espeak-ng (2.x) and an external phonemiser.
+- Apache Commons Compress 1.28.0 (unpacking voices) — Apache-2.0.
+
+Downloaded on demand (one at a time), Piper voices converted by sherpa-onnx
+- Cori (en_GB, medium) — recordings by Cori Samuel for LibriVox, public domain; voice trained by Bryce Beattie.
+- Alba (en_GB, medium) — University of Edinburgh voice data (https://datashare.ed.ac.uk/handle/10283/3270), CC BY 4.0.
+- Northern English male (en_GB, medium) — OpenSLR 83 (http://www.openslr.org/83/), CC BY-SA 4.0.
+Each voice archive also carries espeak-ng's data (GPL-3.0-or-later).

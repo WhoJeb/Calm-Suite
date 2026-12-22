@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calm Maps launcher icon (placeholder until a design/icons/calm-maps.svg exists):
+     a peach pin over two hairline roads, inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#293A4B" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M30,70 L78,58 M42,36 L58,80" />
+    <path android:fillColor="#FFB99F"
+        android:pathData="M54,30 C45.2,30 38,37 38,45.6 C38,56.8 54,72 54,72 C54,72 70,56.8 70,45.6 C70,37 62.8,30 54,30 Z" />
+    <path android:fillColor="#0B1420" android:pathData="M48,45.5 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+</vector>

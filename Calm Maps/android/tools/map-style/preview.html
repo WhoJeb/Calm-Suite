@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calm Maps · Meridian style preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Checks the app's map styles in MapLibre GL JS, with the same online source, glyphs and icons the app uses.
+  Serve "Calm Maps/android" over HTTP (python3 -m http.server 8790 from that folder) and open
+  http://localhost:8790/tools/map-style/preview.html?theme=dark|light|satellite&scene=home|layers|route|none
+  Optional: &lat=&lng=&zoom=  &source=<pmtiles:// or tilejson URL>  &phone=1 (a 412 x 892 frame, like the mockups)
+  build.protomaps.com sends no CORS headers, so a browser can't read it directly (the phone can: MapLibre Native
+  doesn't check CORS). Pass &source= a local copy or extract (pmtiles extract), or a proxy that adds the header.
+-->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/pmtiles@4/dist/pmtiles.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #060C14; font-family: Inter, system-ui, sans-serif; }
+  #map { position: absolute; inset: 0; }
+  body.phone #map { position: relative; width: 412px; height: 892px; margin: 0; border-radius: 0; }
+  #status { position: absolute; left: 8px; bottom: 8px; z-index: 2; font: 12px monospace; color: #8B96A4;
+            background: rgba(6,12,20,.7); padding: 4px 8px; border-radius: 6px; max-width: 90%; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="status">loading…</div>
+<script>
+const q = new URLSearchParams(location.search);
+const theme = q.get("theme") || "dark";
+const scene = q.get("scene") || "home";
+if (q.get("phone")) document.body.classList.add("phone");
+const ASSETS = new URL("../../app/src/main/assets/", location.href).href;
+const status = (t) => { document.getElementById("status").textContent = t; };
+
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
+
+// --- Map images: a port of MapIcons.kt (keep the two in step) -------------------------------------------------
+let ICONS = {}, COLORS = {};
+const DPR = Math.max(2, window.devicePixelRatio || 1);
+function canvas(w, h) {
+  const c = document.createElement("canvas"); c.width = w * DPR; c.height = h * DPR;
+  const ctx = c.getContext("2d"); ctx.scale(DPR, DPR); ctx.lineCap = "round"; ctx.lineJoin = "round"; return [c, ctx];
+}
+function strokeIcon(ctx, name, x, y, size, color, width) {
+  const paths = ICONS[name]; if (!paths) return;
+  ctx.save(); ctx.translate(x, y); ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const d of paths) ctx.stroke(new Path2D(d));
+  ctx.restore();
+}
+const PIN = "M0 0C-2.5-6-14-12.5-14-24A14 14 0 1 1 14-24C14-12.5 2.5-6 0 0Z";
+const DROPPED = "M0 0C-3-8-19-16-19-32A19 19 0 1 1 19-32C19-16 3-8 0 0Z";
+const isPeach = (hex) => ["FFB99F", "F29B7A"].includes(hex.toUpperCase());
+const peachInk = () => theme === "light" ? "#1A1A1A" : "#0B1420";
+
+function drawPin(hex, icon) {
+  const [c, ctx] = canvas(32, 46);
+  ctx.translate(16, 41);
+  ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.beginPath(); ctx.ellipse(0, 1, 7, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  const p = new Path2D(PIN);
+  ctx.fillStyle = "#" + hex; ctx.fill(p);
+  ctx.strokeStyle = COLORS.bg; ctx.lineWidth = 2.2; ctx.stroke(p);
+  const ink = isPeach(hex) ? peachInk() : "#FFFFFF";
+  if (icon === "dot") { ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, -24, 4.5, 0, Math.PI * 2); ctx.fill(); }
+  else strokeIcon(ctx, icon, -8.5, -32.5, 17, ink, 2.6);
+  return c;
+}
+function drawDropped() {
+  const [c, ctx] = canvas(44, 58);
+  ctx.translate(22, 53);
+  ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(0, 1, 9, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+  const p = new Path2D(DROPPED);
+  ctx.fillStyle = COLORS.peach; ctx.fill(p);
+  ctx.strokeStyle = peachInk(); ctx.lineWidth = 2.5; ctx.stroke(p);
+  ctx.fillStyle = peachInk(); ctx.beginPath(); ctx.arc(0, -32, 6.5, 0, Math.PI * 2); ctx.fill();
+  return c;
+}
+function drawMarker(icon, edge, iconColor) {
+  const [c, ctx] = canvas(32, 38);
+  ctx.translate(16, 33);
+  ctx.fillStyle = edge; ctx.fill(new Path2D("M0 4 -5 -2h10z"));
+  const r = new Path2D(); r.roundRect(-14, -30, 28, 28, 9);
+  ctx.fillStyle = COLORS.surface; ctx.fill(r); ctx.strokeStyle = edge; ctx.lineWidth = 1.8; ctx.stroke(r);
+  strokeIcon(ctx, icon, -9, -25, 18, iconColor, 2.2);
+  return c;
+}
+function drawPoi(icon) {
+  const [c, ctx] = canvas(24, 24);
+  ctx.translate(12, 12);
+  ctx.fillStyle = COLORS.poi; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+  strokeIcon(ctx, icon, -7, -7, 14, COLORS.poiic, 2.4);
+  return c;
+}
+function imageFor(id) {
+  let m;
+  if ((m = id.match(/^poi-(.+)$/))) return drawPoi(m[1]);
+  if (id === "calm-pin-dropped") return drawDropped();
+  if ((m = id.match(/^calm-pin-([0-9A-Fa-f]{6})-(.+)$/))) return drawPin(m[1], m[2]);
+  if (id === "calm-camera") return drawMarker("camera", COLORS.peach, COLORS.peach);
+  if (id === "calm-hazard") return drawMarker("hazard", COLORS.ink2, COLORS.ink);
+  return null;
+}
+
+// --- Demo overlays (Melbourne CBD), standing in for what the screens push through MapController ---------------
+const F = (lng, lat, props) => ({ type: "Feature", geometry: { type: "Point", coordinates: [lng, lat] }, properties: props });
+const L = (coords, props) => ({ type: "Feature", geometry: { type: "LineString", coordinates: coords }, properties: props });
+const FC = (features) => ({ type: "FeatureCollection", features });
+const pinsHome = [
+  F(144.9628, -37.8105, { group: "list:fav", icon: "calm-pin-D9607F-heart", label: "Mum's" }),
+  F(144.9560, -37.8163, { group: "list:work", icon: "calm-pin-27916D-brief", label: "Site 14" }),
+  F(144.9712, -37.8118, { group: "list:want", icon: "calm-pin-B36AD6-star" }),
+  F(144.9668, -37.8178, { group: "list:cafes", icon: "calm-pin-CF6A50-cup" }),
+  F(144.9600, -37.8140, { group: "list:go", icon: "calm-pin-3D8BD8-flag", label: "Marlowe & Finch" }),
+];
+const scenes = {
+  home: { center: [144.9631, -37.8136], zoom: 15.6, data: { "calm-pins": FC(pinsHome) } },
+  place: { center: [144.9600, -37.8140], zoom: 16.4, data: { "calm-pins": FC([
+    F(144.9600, -37.8140, { group: "selected", icon: "calm-pin-FFB99F-cup", z: 1 })]) } },
+  drop: { center: [144.9650, -37.8150], zoom: 16.4, data: { "calm-pins": FC([
+    F(144.9650, -37.8150, { group: "dropped", icon: "calm-pin-dropped", z: 1 })]) } },
+  route: { center: [144.9640, -37.8140], zoom: 14.6, data: {
+    "calm-routes": FC([
+      L([[144.9712, -37.8168], [144.9668, -37.8155], [144.9640, -37.8105], [144.9600, -37.8140]], { selected: false }),
+      L([[144.9712, -37.8168], [144.9690, -37.8215], [144.9580, -37.8185], [144.9600, -37.8140]], { selected: false }),
+      L([[144.9712, -37.8168], [144.9690, -37.8162], [144.9645, -37.8175], [144.9620, -37.8130], [144.9600, -37.8140]], { selected: true }),
+    ]),
+    "calm-pins": FC([F(144.9600, -37.8140, { group: "selected", icon: "calm-pin-FFB99F-cup" })]) } },
+  layers: { center: [144.9631, -37.8136], zoom: 15.6, visible: true, data: {
+    "calm-pins": FC([pinsHome[0], pinsHome[4]]),
+    "calm-layer-rbt-markers": FC([F(144.9700, -37.8100, { opacity: 0.85 })]),
+    "calm-layer-speed-cameras": FC([F(144.9655, -37.8160, {}), F(144.9585, -37.8105, {})]),
+    "calm-layer-road-hazards": FC([F(144.9540, -37.8180, {})]),
+    "calm-layer-mobile-camera-hotspots": FC([
+      L([[144.9671, -37.8183], [144.9636, -37.8100], [144.9614, -37.8048]], {}),
+      L([[144.9550, -37.8170], [144.9700, -37.8128]], {})]) } },
+  none: { center: [144.9631, -37.8136], zoom: 15.6, data: {} },
+};
+
+async function main() {
+  ICONS = (await (await fetch(ASSETS + "styles/icons.json")).json()).icons;
+  const style = await (await fetch(ASSETS + `styles/meridian-${theme}.json`)).json();
+  COLORS = style.metadata["calm:colors"];
+  style.glyphs = ASSETS + "glyphs/{fontstack}/{range}.pbf";
+  if (q.get("source")) style.sources.protomaps.url = q.get("source");
+  const sc = scenes[scene] || scenes.home;
+  const map = new maplibregl.Map({
+    container: "map", style, hash: true, attributionControl: { compact: false },
+    center: [+(q.get("lng") || sc.center[0]), +(q.get("lat") || sc.center[1])], zoom: +(q.get("zoom") || sc.zoom),
+  });
+  window.map = map;
+  map.on("styleimagemissing", (e) => {
+    const c = imageFor(e.id);
+    if (c) map.addImage(e.id, c.getContext("2d").getImageData(0, 0, c.width, c.height), { pixelRatio: DPR });
+  });
+  map.on("error", (e) => { console.error(e.error); status("error: " + (e.error && e.error.message)); });
+  map.on("load", () => {
+    for (const [id, data] of Object.entries(sc.data)) map.getSource(id).setData(data);
+    if (sc.visible) for (const l of map.getStyle().layers) if (l.id.startsWith("calm-layer-")) map.setLayoutProperty(l.id, "visibility", "visible");
+  });
+  map.on("idle", () => status(`${style.name} · z${map.getZoom().toFixed(1)} · ${style.sources.protomaps.url}`));
+}
+main();
+</script>
+</body>
+</html>

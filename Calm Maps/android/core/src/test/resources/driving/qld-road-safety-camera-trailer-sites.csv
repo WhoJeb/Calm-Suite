@@ -1,0 +1,126 @@
+Site Code,Location Name,Status Description
+TCO187901,"Bruce Hwy, Kallangur",Active
+TCO187902,"Gympie Arterial Rd, Bald Hills [NB]",Parked
+TCO187903,"Old Northern Rd, Albany Creek [NB]",Parked
+TCO187906,"Anzac Ave, Kallangur",Parked
+TCO187908,"Sandgate Rd, Virginia [NB]",Active
+TCO187909,"Sandgate Rd, Virginia [SB]",Active
+TCO187910,"Deagon Deviation, Brighton [NB]",Active
+TCO187911,"Gympie Arterial Rd, Bald Hills [SB]",Active
+TCO187912,"Old Northern Rd, Everton Park [NB]*",Active
+TCO187913,"Old Northern Rd, Everton Park [SB]",Active
+TCO187914,"Old Northern Rd, Everton Park [NB]",Active
+TCO187915,"Waterworks Rd (Mount Nebo Rd), The Gap [WB]",Active
+TCO187916,"Mount Nebo Rd, The Gap [EB]",Active
+TCO187917,"Mount Nebo Rd, The Gap [NB/SB]",Active
+TCO187918,"Mount Nebo Rd, Upper Kedron [EB/WB]",Active
+TCO187919,"Mount Glorious Rd, Mount Nebo [EB/WB]",Active
+TCO286901,"Ham Rd, Mansfield [School Zone]",Parked
+TCO286903,"North Rd, Wynnum West [School Zone]",Active
+TCO286904,"Samuel Street, Camp Hill",Parked
+TCO287901,"Pacific Mwy, Eight Mile Plains",Parked
+TCO287902,"Pacific Mwy, Holland Park West",Parked
+TCO287903,"Ham Rd, Mansfield",Parked
+TCO287904,"Logan Mwy, Parkinson",Parked
+TCO287905,"Johnson Rd, Forest Lake",Parked
+TCO287907,"Logan Mwy, Kingston [EB]",Active
+TCO287908,"Logan Mwy, Kingston [WB]",Active
+TCO287909,"Old Cleveland Rd, Belmont [EB]",Parked
+TCO287911,"Johnson Rd, Forestdale",Parked
+TCO287912,"Centenary Hwy, Forest Lake",Active
+TCO287913,"Centenary Hwy, Wacol",Parked
+TCO287915,"Beaudesert Rd, Archerfield",Active
+TCO287916,"Beaudesert Rd, Calamvale ",Parked
+TCO287917,"Pacific Mwy, Buranda",Active
+TCO287918,"Ipswich Mwy, Darra ",Parked
+TCO287919,"Ipswich Mwy, Rocklea",Parked
+TCO287920,"Mount Gravatt Capalaba Rd, MacKenzie ",Parked
+TCO287921,"Centenary Hwy, Ellen Grove",Active
+TCO287923,"Pacific Mwy, Tarragindi [NB] ",Parked
+TCO287924,"Pacific Mwy, Greenslopes [SB]",Active
+TCO287925,"Pacific Mwy, Woolloongabba [SB]",Active
+TCO287926,"Pacific Motorway, Eight Mile Plains [NB]  ",Parked
+TCO386901,"Wembley Rd, Logan Central [1 School Zone]",Parked
+TCO386902,"Wembley Rd, Logan Central [2 School Zone]",Parked
+TCO386903,"Mount Lindesay Highway, Jimboomba [School Zone]",Parked
+TCO386904,"Somerset Dr, Mudgeeraba [School Zone]",Parked
+TCO386905,"Alexander Drive, Highland Park [WB] [School Zone]",Parked
+TCO386906,"Goodna Road, Greenbank [School Zone]",Parked
+TCO386907,"Reedy Creek Road, Burleigh Waters [School Zone]",Parked
+TCO386908,"Mount Lindesay Highway, Woodhill [School Zone]",Parked
+TCO386909,"Gold Coast Highway, Miami [School zone]",Active
+TCO387901,"Pacific Mwy, Pimpama",Active
+TCO387903,"Pacific Motorway, Carrara",Parked
+TCO387904,"Mount Lindesay Hwy, Gleneagle",Parked
+TCO387905,"Mount Lindesay Highway, Jimboomba [Targeted]",Parked
+TCO387906,"Pacific Mwy, Eagleby [35D]",Parked
+TCO387908,"Pacific Mwy, Ormeau [45D]",Active
+TCO387909,"Pacific Mwy, Pimpama [49A]",Parked
+TCO387910,"Pacific Mwy, Coomera [SB] [54E]",Active
+TCO387911,"Pacific Mwy, Helensvale [SB] [60A]",Active
+TCO387912,"Pacific Mwy, Gaven [NB] [66C]",Active
+TCO387913,"Pacific Mwy, Oxenford [60D]",Active
+TCO387914,"Pacific Mwy, Oxenford [57A]",Parked
+TCO387915,"Pacific Mwy, Upper Coomera [54F]",Active
+TCO387916,"Pacific Mwy, Pimpama [54H]",Parked
+TCO387917,"Pacific Mwy, Pimpama [49G]",Parked
+TCO387918,"Pacific Mwy, Yatala [41F]",Active
+TCO387919,"Pacific Mwy, Daisy Hill [2]",Parked
+TCO387920,"Pacific Mwy, Slacks Creek [NB]",Active
+TCO387923,"Pacific Mwy, Worongary [SB]",Parked
+TCO387925,"Mount Lindesay Hwy, Woodhill",Parked
+TCO387926,"Mount Lindesay Hwy, Jimboomba [NB/SB]",Active
+TCO387927,"Pacific Mwy, Ormeau [41D] [SB] ",Parked
+TCO387930,"Mount Lindesday Hwy, Park Ridge South [NB/SB]",Parked
+TCO387932,"Pacific Mwy, Elanora [NB] ",Parked
+TCO387933,"Pacific Mwy, Palm Beach [SB] ",Parked
+TCO387934,"Gold Coast Hwy, Surfers Paradise [SB]",Active
+TCO387935,"Bundall Rd, Surfers Paradise [SB]",Active
+TCO387936,"Tallebudgera Connection Rd, Tallebudgera [NB/SB]",Active
+TCO387937,"Mount Lindesay Hwy, Jimboomba [NB]",Active
+TCO486903,"Pitt Rd, Burpengary [WB] [school zone]",Active
+TCO486901,"Brisbane Rd, Bundamba [School Zone]",Active
+TCO486902,"Elizabeth Ave, Clontarf [NB/SB]",Parked
+TCO486904,"New England Hwy, Harlaxton [School Zone]",Active
+TCO486905,"New England Hwy, Highfields",Parked
+TCO486906,"Bridge St, Wilsonton [EB] [School Zone]",Parked
+TCO486907,"Bridge St, Wilsonton [School Zone - Westbound]",Parked
+TCO486908,"Pratten St, Warwick [School Zone]",Parked
+TCO487901,"Warrego Hwy, Brassall",Parked
+TCO487902,"Cunningham Highway, Ebbw Vale",Parked
+TCO487903,"Brisbane Rd, Bundamba",Parked
+TCO487904,"Warrego Hwy, Karalee",Parked
+TCO487905,"Cunningham Highway, Purga",Active
+TCO487906,"Warrego Hwy, Crowley Vale [EB]",Active
+TCO487907,"Warrego Hwy, Gatton",Parked
+TCO487908,"Warrego Hwy, Crowley Vale [2]",Parked
+TCO487909,"Warrego Hwy, Minden",Active
+TCO487910,"Centenary Hwy, Springfield Lakes",Active
+TCO487911,"Cunningham Highway, Aratula",Active
+TCO487912,"Warrego Hwy, Plainland",Parked
+TCO487913,"Warrego Hwy, Gatton [EB]",Active
+TCO487914,"Warrego Hwy, Redwood [Redflex MR101]",Parked
+TCO487915,"Centenary Hwy, White Rock",Parked
+TCO487916,"Cunningham Highway, Womina",Active
+TCO487917,"New England Hwy, The Glen",Parked
+TCO487918,"Cunningham Hwy, Willowvale [Bi-directional]",Parked
+TCO487919,"Warrego Hwy, Hatton Vale [EB]",Active
+TCO586901,"Yandina Coolum Rd, Coolum Beach [School Zone]",Parked
+TCO586902,"Coronation Ave, Nambour [School Zone]",Parked
+TCO586903,"Windsor Rd, Burnside [School Zone]",Parked
+TCO586904,"Anzac Avenue, Kippa Ring [school zone]",Parked
+TCO587901,"Sunshine Mwy, Buderim",Parked
+TCO587902,"Bruce Hwy, Tanawha",Parked
+TCO587903,"Bruce Hwy, Mons",Parked
+TCO587904,"Bruce Hwy, Palmview",Parked
+TCO587905,"Bruce Hwy, Parklands [Northbound]",Parked
+TCO587906,"Bruce Hwy, Parklands [Southbound]",Parked
+TCO587907,"Sunshine Mwy, Coolum Beach",Parked
+TCO587908,"Sunshine Mwy, Bli Bli",Active
+TCO587909,"Bruce Hwy, Woombye",Active
+TCO587910,"Bruce Hwy, Kiels Mountain",Active
+TCO587911,"Bruce Hwy, Burpengary East",Active
+TCO587912,"Bruce Hwy, Elimbah [NB]",Parked
+TCO587914,"Cotterill Ave, Bongaree [EB/WB]",Parked
+TCO587915,"Bruce Hwy, Nirimba [SB]",Active
+TCO587916,"Bruce Hwy, Beerwah [NB]",Active

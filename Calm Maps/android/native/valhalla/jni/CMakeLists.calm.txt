@@ -1,0 +1,13 @@
+
+# ---- Calm Maps (appended by native/valhalla/build.sh): the app's one JNI library, linked like Valhalla's own tools.
+if(CALM_MAPS_JNI_DIR)
+  add_library(calmvalhalla SHARED ${CALM_MAPS_JNI_DIR}/calm_valhalla_jni.cc)
+  target_link_libraries(calmvalhalla PRIVATE valhalla log)
+  # GEOS, PROJ and SpatiaLite ask for "-lc++", which the NDK resolves to libc++_shared.so. Point it at the static
+  # libc++ instead, so the app ships one self-contained .so.
+  file(WRITE ${CMAKE_BINARY_DIR}/calm-stl/libc++.so "INPUT(-lc++_static -lc++abi)\n")
+  target_link_directories(calmvalhalla BEFORE PRIVATE ${CMAKE_BINARY_DIR}/calm-stl)
+  target_link_options(calmvalhalla PRIVATE
+    -Wl,--version-script=${CALM_MAPS_JNI_DIR}/exports.map -Wl,--gc-sections -Wl,--exclude-libs,ALL
+    -Wl,-z,max-page-size=16384)
+endif()
